@@ -72,7 +72,7 @@ def test_mixed_terminators_and_closing_quote() -> None:
     [
         (
             "A. Wait... Go.",
-            8,
+            9,
             [("A.", 0, 2), (" Wait...", 2, 10), (" Go.", 10, 14)],
         ),
         (
