@@ -338,6 +338,8 @@ report:
   formats: [json, csv, html]
 ```
 
+`corpus.chunker.type` は `recursive_characters`（デフォルト、`FixedSizeChunker` が文字数で決定的に分割）と `sentence_boundary`（`SentenceBoundaryChunker`）のいずれかとする。`sentence_boundary` ではチャンクが文境界で終わるよう文を `size` 文字まで詰め込み、`overlap` は次のチャンクの冒頭に繰り返す末尾の文の文字数の上限として扱う。`size` を超える単文は `size` 文字で分割する。空白だけの断片は独立したチャンクにせず隣接部分へ結合するため、チャンクが `size` を超えるのは隣接する空白分だけである。どちらの type でも、`size` は正の整数、`overlap` は `0 <= overlap < size` を満たす整数であることを検証する。type は Runner の manifest の `chunking.type` に記録され、同じチャンク設定は `chunk_hash` の計算にも使う。
+
 `schema_version` は必須にする。未知フィールドは原則エラーとし、タイプミスした設定が黙って無視されることを防ぐ。
 
 E5系のようにquery/document prefixを要求するモデルがあるため、Dense設定は両方のpromptを明示的に持つ。モデル名だけから暗黙推論してよいのは既知モデル用presetを選んだ場合だけとし、実際に使ったpromptをmanifestへ残す。
