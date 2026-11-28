@@ -67,6 +67,34 @@ def test_mixed_terminators_and_closing_quote() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("text", "size", "expected"),
+    [
+        ("Wait... Go.", 7, [("Wait...", 0, 7), (" Go.", 7, 11)]),
+        ("Really?! Yes.", 8, [("Really?!", 0, 8), (" Yes.", 8, 13)]),
+        ("すごい!? 次。", 5, [("すごい!?", 0, 5), (" 次。", 5, 8)]),
+    ],
+)
+def test_consecutive_terminators_form_one_sentence_end(
+    text: str, size: int, expected: list[tuple[str, int, int]]
+) -> None:
+    chunks = SentenceBoundaryChunker(size=size, overlap=0).chunk(
+        [Document(id="doc-1", text=text)]
+    )
+
+    assert _tuples(chunks) == expected
+
+
+def test_leading_whitespace_spanning_multiple_pieces_is_kept_with_first_sentence() -> (
+    None
+):
+    chunks = SentenceBoundaryChunker(size=3, overlap=0).chunk(
+        [Document(id="doc-1", text="        abc.")]
+    )
+
+    assert _tuples(chunks) == [("        a", 0, 9), ("bc.", 9, 12)]
+
+
 def test_decimal_point_is_not_a_sentence_boundary() -> None:
     chunks = SentenceBoundaryChunker(size=17, overlap=0).chunk(
         [Document(id="doc-1", text="Pi is 3.14 today. Done.")]
