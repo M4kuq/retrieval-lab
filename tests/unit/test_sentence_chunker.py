@@ -70,9 +70,21 @@ def test_mixed_terminators_and_closing_quote() -> None:
 @pytest.mark.parametrize(
     ("text", "size", "expected"),
     [
-        ("Wait... Go.", 7, [("Wait...", 0, 7), (" Go.", 7, 11)]),
-        ("Really?! Yes.", 8, [("Really?!", 0, 8), (" Yes.", 8, 13)]),
-        ("すごい!? 次。", 5, [("すごい!?", 0, 5), (" 次。", 5, 8)]),
+        (
+            "A. Wait... Go.",
+            8,
+            [("A.", 0, 2), (" Wait...", 2, 10), (" Go.", 10, 14)],
+        ),
+        (
+            "A. Really?! Yes.",
+            10,
+            [("A.", 0, 2), (" Really?!", 2, 11), (" Yes.", 11, 16)],
+        ),
+        (
+            "A。すごい!? 次。",
+            6,
+            [("A。", 0, 2), ("すごい!?", 2, 7), (" 次。", 7, 10)],
+        ),
     ],
 )
 def test_consecutive_terminators_form_one_sentence_end(
