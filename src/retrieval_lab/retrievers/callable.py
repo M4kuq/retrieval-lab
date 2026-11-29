@@ -360,10 +360,7 @@ def _evaluation_ids(
             else item.parent_document_id or item.id
         )
         if identifier in seen:
-            if relevance_level == "chunk":
-                raise RetrieverContractError(
-                    f"duplicate chunk evaluation ID: {identifier!r}"
-                )
+            assert relevance_level == "document"
             continue
         seen.add(identifier)
         identifiers.append(identifier)
