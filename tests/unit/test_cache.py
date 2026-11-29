@@ -396,6 +396,22 @@ def test_atomic_write_replaces_from_the_same_directory(
     assert not calls[0][0].exists()
 
 
+@pytest.mark.parametrize(
+    "payload",
+    [{"text": "\ud800"}, {"value": float("nan")}, {"value": float("inf")}],
+)
+def test_atomic_write_rejects_payloads_that_are_not_canonical_json(
+    tmp_path: Path, payload: dict[str, object]
+) -> None:
+    target = tmp_path / "cache" / "artifact.json"
+
+    with pytest.raises(EvaluationError, match="cache artifact is not canonical JSON"):
+        cache_module._atomic_write(target, payload)  # type: ignore[arg-type]
+
+    assert not target.exists()
+    assert list(target.parent.iterdir()) == []
+
+
 def test_cache_parent_creation_failures_are_typed(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
