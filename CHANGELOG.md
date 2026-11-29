@@ -18,6 +18,12 @@ Versioning once the first public release is published.
   record the chunker type under `chunking.type`, and the chunk hash
   settings include it, so result files written before this change are
   not comparable with new runs.
+- The README now documents both chunking strategies in a dedicated
+  Chunking strategies section: the direct `SentenceBoundaryChunker`
+  usage and the `sentence_boundary` YAML type were previously only
+  described in the design documents, while the README showed only the
+  default `recursive_characters` configuration. A packaging test pins
+  both strategies in that section.
 
 Changes since 0.1.0rc1, developed under the internal v0.2–v0.4 milestones.
 The package version remains 0.1.0rc1 until the next release candidate is

@@ -70,6 +70,39 @@ Loading and validation reject duplicate IDs, blank records, invalid UTF-8 or JSO
 invalid relevance grades, and gold IDs that do not exist in the corpus. Errors
 include the source path and line when available.
 
+## Chunking strategies
+
+Documents are chunked before indexing, and the chunking strategy is part of
+what a comparison can vary. Two deterministic strategies are built in:
+
+- `FixedSizeChunker` (YAML type `recursive_characters`, the default) splits
+  text at a fixed character `size`, repeating up to `overlap` characters at
+  the start of the next chunk.
+- `SentenceBoundaryChunker` (YAML type `sentence_boundary`) packs Japanese
+  and English sentences up to `size` characters so chunks end on sentence
+  boundaries, repeating trailing sentences within an `overlap` character
+  budget. A single sentence longer than `size` is split at `size`.
+
+Pass a chunker to `EvaluationRunner` directly:
+
+```python
+from retrieval_lab import EvaluationRunner, SentenceBoundaryChunker
+
+runner = EvaluationRunner.from_dataset(
+    documents=documents,
+    dataset=dataset,
+    strategies=["keyword", "bm25"],
+    top_k=[1, 3],
+    chunker=SentenceBoundaryChunker(size=512, overlap=64),
+)
+```
+
+or select it in YAML configuration with `type: sentence_boundary` under
+`corpus.chunker` (see Strict YAML configuration below). Both strategies
+require a positive integer `size` and `0 <= overlap < size`. The run
+manifest records the strategy under `chunking.type`, and the type is part
+of the chunk hash, so runs using different strategies are not comparable.
+
 ## Evaluate existing search results
 
 Existing search APIs and vector databases can be evaluated without building an

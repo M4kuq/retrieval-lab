@@ -72,6 +72,18 @@ def test_readme_install_guidance_uses_the_distribution_name() -> None:
     assert all(target == "retrieval-lab-sdk" for target in targets)
 
 
+def test_readme_documents_both_chunking_strategies() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Chunking strategies", 1)[1].split("\n## ", 1)[0]
+    for name in (
+        "FixedSizeChunker",
+        "recursive_characters",
+        "SentenceBoundaryChunker",
+        "sentence_boundary",
+    ):
+        assert name in section
+
+
 def test_readme_quick_start_block_runs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
