@@ -684,11 +684,11 @@ def test_async_document_collapse_and_chunk_relevance() -> None:
     )
 
 
-def test_async_chunk_duplicate_evaluation_ids_are_rejected() -> None:
+def test_async_chunk_duplicate_item_ids_are_rejected_by_item_validation() -> None:
     async def duplicate(query: str, *, top_k: int) -> list[RetrievedItem]:
         return [RetrievedItem("chunk-a"), RetrievedItem("chunk-a")]
 
-    with pytest.raises(RetrieverContractError, match="duplicate"):
+    with pytest.raises(RetrieverContractError, match="duplicate item IDs"):
         _run(
             evaluate_async_retrievers(
                 dataset=_chunk_dataset(),
