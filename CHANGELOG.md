@@ -25,6 +25,16 @@ cut.
 
 ### Removed
 
+- The `parser.error("a command is required")` fallback at the end of
+  the CLI dispatch in `main`, which was unreachable. `build_parser`
+  registers the subparsers as required, so `parse_args` exits before
+  dispatch when no command is given, and argparse restricts
+  `args.command` to the registered commands (`compare`, `dataset`,
+  `gate`, `init`, `inspect`, `run`, `validate`). `main` returns from
+  every other branch, so only `dataset` can remain; the dispatch now
+  asserts that invariant. Observable behaviour is unchanged, and the
+  CLI tests pin both the no-command usage error and the registered
+  command set the invariant relies on.
 - The duplicate chunk evaluation ID guard in the callable retrievers'
   `_evaluation_ids`, which was unreachable through
   `evaluate_retrievers` and `evaluate_async_retrievers`. Both entry

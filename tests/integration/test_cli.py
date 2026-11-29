@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 from importlib import metadata as importlib_metadata
 from pathlib import Path
@@ -469,6 +470,24 @@ def test_cli_without_command_reports_usage_error(
         main([])
     assert raised.value.code == 2
     assert "the following arguments are required: command" in (capsys.readouterr().err)
+
+
+def test_cli_parser_registers_only_commands_dispatched_by_main() -> None:
+    parser = cli_app.build_parser()
+    subparsers = next(
+        action
+        for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    assert sorted(subparsers.choices) == [
+        "compare",
+        "dataset",
+        "gate",
+        "init",
+        "inspect",
+        "run",
+        "validate",
+    ]
 
 
 def test_cli_maps_builtin_exceptions_to_input_error(
