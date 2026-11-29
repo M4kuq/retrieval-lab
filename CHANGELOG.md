@@ -25,6 +25,20 @@ cut.
 
 ### Removed
 
+- The duplicate chunk evaluation ID guard in the callable retrievers'
+  `_evaluation_ids`, which was unreachable through
+  `evaluate_retrievers` and `evaluate_async_retrievers`. Both entry
+  points pass every ranking through `_validate_items`, which rejects
+  duplicate item IDs, and `_normalize_scored_items`, which preserves
+  item IDs (it only reorders items and reassigns ranks), and the
+  chunk-level evaluation ID is exactly the item ID, so a repeated
+  identifier can only occur at document level, where later chunks of
+  the same document collapse away; the branch now asserts that
+  invariant. Observable behaviour is unchanged, and the callable
+  retriever tests pin that duplicate item IDs are rejected by item
+  validation in both the sync and async evaluators, and that
+  document-level rankings collapse repeated parent documents to their
+  first occurrence.
 - The error-wrapping guard around `Document` construction in text
   corpus loading, which was unreachable through `load_documents`. The
   loader is the only caller and hands the constructor a source taken
