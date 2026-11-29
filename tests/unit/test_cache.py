@@ -34,6 +34,7 @@ from retrieval_lab.artifacts.cache import (
     write_chunk_artifact,
     write_dense_index_artifact,
 )
+from retrieval_lab.domain import JSONValue
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
 from retrieval_lab.models import Chunk
 
@@ -401,12 +402,12 @@ def test_atomic_write_replaces_from_the_same_directory(
     [{"text": "\ud800"}, {"value": float("nan")}, {"value": float("inf")}],
 )
 def test_atomic_write_rejects_payloads_that_are_not_canonical_json(
-    tmp_path: Path, payload: dict[str, object]
+    tmp_path: Path, payload: dict[str, JSONValue]
 ) -> None:
     target = tmp_path / "cache" / "artifact.json"
 
     with pytest.raises(EvaluationError, match="cache artifact is not canonical JSON"):
-        cache_module._atomic_write(target, payload)  # type: ignore[arg-type]
+        cache_module._atomic_write(target, payload)
 
     assert not target.exists()
     assert list(target.parent.iterdir()) == []
