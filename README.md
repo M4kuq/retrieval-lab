@@ -99,9 +99,14 @@ runner = EvaluationRunner.from_dataset(
 
 or select it in YAML configuration with `type: sentence_boundary` under
 `corpus.chunker` (see Strict YAML configuration below). Both strategies
-require a positive integer `size` and `0 <= overlap < size`. The run
-manifest records the strategy under `chunking.type`, and the type is part
-of the chunk hash, so runs using different strategies are not comparable.
+require a positive integer `size` and an integer `overlap` satisfying
+`0 <= overlap < size`. With either strategy a chunk can exceed `size`
+only by an adjacent whitespace run, which is folded into a neighbouring
+chunk instead of forming a chunk of its own. The run manifest records
+the strategy under `chunking.type`, and the type is part of the chunk
+hash: for chunk-level relevance, runs with different chunk hashes are
+incomparable, while for document-level relevance the difference is
+reported as an experimental variable.
 
 ## Evaluate existing search results
 
