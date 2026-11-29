@@ -148,9 +148,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             _emit_gate(gate_output, json_output=args.json_output)
             return 0 if gate_output.report.passed else 1
-        if args.command == "dataset":
-            return run_dataset_command(args)
-        parser.error("a command is required")
+        assert args.command == "dataset"
+        return run_dataset_command(args)
     except (ConfigurationError, CorpusValidationError, DatasetValidationError) as exc:
         _write_error(_input_error_message(exc), debug=_is_debug(args))
         return 2
