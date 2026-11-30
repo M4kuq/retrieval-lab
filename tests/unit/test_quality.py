@@ -460,6 +460,26 @@ def test_quality_engine_rejects_invalid_inputs_and_nonfinite_values() -> None:
         )
 
 
+def test_quality_engine_rejects_non_numeric_candidate_values() -> None:
+    for injected in ("0.5", True):
+        candidate = _result(0.5)
+        metrics = candidate.metrics["bm25"]
+        object.__setattr__(
+            metrics,
+            "metrics_by_cutoff",
+            {1: {"recall": injected}},
+        )
+        with pytest.raises(EvaluationError, match="must be a finite number"):
+            evaluate_quality_gates(
+                candidate,
+                (
+                    QualityGateConfig(
+                        retriever="bm25", metric="recall@1", min_value=0.1
+                    ),
+                ),
+            )
+
+
 def test_incomparable_baseline_propagates() -> None:
     with pytest.raises(IncomparableRunError):
         evaluate_quality_gates(
