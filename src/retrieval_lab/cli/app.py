@@ -61,6 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     validate = commands.add_parser("validate", help="validate config and inputs")
     validate.add_argument("-c", "--config", required=True, type=Path)
+    validate.add_argument("--json", dest="json_output", action="store_true")
     validate.add_argument("--debug", action="store_true")
 
     run = commands.add_parser("run", help="run an evaluation and save reports")
@@ -117,6 +118,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.command == "validate":
             validated = validate_config_inputs(args.config)
+            if args.json_output:
+                print(validated.to_json(), end="")
+                return 0
             retrievers = ", ".join(validated.retriever_names)
             print(
                 f"Configuration valid ({validated.document_count} documents, "

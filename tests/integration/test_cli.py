@@ -61,6 +61,16 @@ def test_init_validate_and_run_commands(
     assert main(["validate", "--config", str(config)]) == 0
     assert "Configuration valid" in capsys.readouterr().out
 
+    assert main(["validate", "--config", str(config), "--json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {
+        "command": "validate",
+        "document_count": 1,
+        "query_count": 1,
+        "retrievers": ["keyword", "bm25"],
+    }
+    assert captured.err == ""
+
     output_dir = project / "artifacts"
     assert (
         main(
@@ -406,6 +416,13 @@ def test_cli_malformed_config_is_exit_two_without_details(
     config.write_text("not: [valid", encoding="utf-8")
 
     assert main(["validate", "-c", str(config)]) == 2
+    captured = capsys.readouterr()
+
+    assert captured.out == ""
+    assert captured.err == "retrieval-lab: configuration or input error\n"
+    assert str(config) not in captured.err
+
+    assert main(["validate", "-c", str(config), "--json"]) == 2
     captured = capsys.readouterr()
 
     assert captured.out == ""
