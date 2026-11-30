@@ -601,11 +601,7 @@ class EvaluationRunner:
             ranked_documents = collapse_to_documents(ranked_chunks)
             retrieved_ids = tuple(item.document_id for item in ranked_documents)
         else:
-            if not query.relevant_chunk_ids:
-                raise DatasetValidationError(
-                    f"EvaluationQuery[{query.id!r}] has no chunk relevance for "
-                    "this chunk-level runner"
-                )
+            assert query.relevant_chunk_ids
             retrieved_ids = tuple(item.chunk_id for item in ranked_chunks)
         if self._relevance_level == "document":
             return evaluate_cutoff_rankings(
