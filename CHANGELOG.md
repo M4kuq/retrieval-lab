@@ -30,6 +30,16 @@ cut.
 
 ### Removed
 
+- The chunk-level no-relevance guard in
+  `EvaluationRunner._evaluate_query`, which was unreachable. A
+  chunk-level runner only exists when a dataset is supplied, and
+  `EvaluationDataset` rejects any query without positive chunk
+  relevance at construction; the queries-only constructor path always
+  runs at document level, where the corresponding guard stays in
+  place because a query can carry chunk relevance only. The branch
+  now asserts that invariant. Observable behaviour is unchanged, and
+  the dataset tests pin the construction-time rejection at both
+  relevance levels.
 - The `parser.error("a command is required")` fallback at the end of
   the CLI dispatch in `main`, which was unreachable. `build_parser`
   registers the subparsers as required, so `parse_args` exits before

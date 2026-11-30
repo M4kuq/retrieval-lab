@@ -77,6 +77,11 @@ def test_constructor_requires_relevance_at_selected_level() -> None:
     with pytest.raises(DatasetValidationError, match="document relevance"):
         EvaluationDataset([query], relevance_level="document")
 
+    document_only = EvaluationQuery("q-2", "query", relevant_document_ids={"doc-1"})
+
+    with pytest.raises(DatasetValidationError, match="chunk relevance"):
+        EvaluationDataset([document_only], relevance_level="chunk")
+
 
 @pytest.mark.parametrize("level", ["documents", "", 1, None])
 def test_constructor_rejects_invalid_relevance_level(level: object) -> None:
