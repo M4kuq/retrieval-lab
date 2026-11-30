@@ -1206,6 +1206,35 @@ def test_runner_reports_chunk_cache_content_mismatch(
     assert event["reason"] == "chunk content mismatch"  # type: ignore[index]
 
 
+@pytest.mark.parametrize(
+    "status", [runner_module.CacheStatus.MISS, runner_module.CacheStatus.CORRUPT]
+)
+def test_runner_omits_chunk_cache_reason_when_read_has_none(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    status: runner_module.CacheStatus,
+) -> None:
+    def fake_read(
+        cache_dir: Path, chunk_hash: str, *, max_bytes: int
+    ) -> runner_module.CacheRead:
+        return runner_module.CacheRead(status)
+
+    monkeypatch.setattr(runner_module, "read_chunk_artifact", fake_read)
+    result = EvaluationRunner(
+        documents=_valid_documents(),
+        queries=_valid_queries(),
+        retrievers=[KeywordRetriever()],
+        cache_dir=tmp_path,
+    ).run()
+
+    runtime = result.manifest["runtime"]
+    assert isinstance(runtime, dict)
+    event = runtime["cache_events"][0]  # type: ignore[index]
+    assert event["status"] == status.value  # type: ignore[index]
+    assert "reason" not in event  # type: ignore[operator]
+    assert list((tmp_path / "chunks").glob("*.json"))
+
+
 def test_runner_propagates_chunk_cache_read_failures(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
