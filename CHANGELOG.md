@@ -9,6 +9,12 @@ Versioning once the first public release is published.
 
 ### Added
 
+- The `validate` CLI command now accepts `--json`, returning the strict,
+  machine-readable validation shape (`command`, `document_count`,
+  `query_count`, `retrievers`) that `ValidationResult.to_dict()` and
+  `ValidationResult.to_json()` expose, matching the `--json` support of
+  `inspect`, `compare`, and `gate`. The human-readable output and exit
+  statuses are unchanged.
 - `SentenceBoundaryChunker`, a second chunking strategy that packs
   Japanese and English sentences up to a character size limit and
   repeats trailing sentences within an overlap character budget.

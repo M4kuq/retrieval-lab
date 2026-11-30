@@ -10,6 +10,7 @@ from retrieval_lab.application import (
     InitializedProject,
     InspectionOutput,
     QueryEvidence,
+    ValidationResult,
     compare_result_files,
     evaluate_configured_quality_gates,
     initialize_project,
@@ -145,6 +146,26 @@ def test_validate_inputs_does_not_run_search(tmp_path: Path) -> None:
     assert validated.query_count == 1
     assert validated.retriever_names == ("keyword", "bm25")
     assert validated.config.schema_version == 1
+
+
+def test_validation_result_serializes_deterministic_json(tmp_path: Path) -> None:
+    project = initialize_project(tmp_path / "project")
+    validated = validate_config_inputs(project.target / "retrieval-lab.yaml")
+    asymmetric = ValidationResult(
+        config=validated.config,
+        document_count=2,
+        query_count=3,
+        retriever_names=validated.retriever_names,
+    )
+
+    assert asymmetric.to_dict() == {
+        "command": "validate",
+        "document_count": 2,
+        "query_count": 3,
+        "retrievers": ["keyword", "bm25"],
+    }
+    assert json.loads(asymmetric.to_json()) == asymmetric.to_dict()
+    assert asymmetric.to_json() == asymmetric.to_json()
 
 
 def test_validate_inputs_checks_chunk_level_gold_ids(tmp_path: Path) -> None:

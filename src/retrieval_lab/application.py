@@ -96,6 +96,21 @@ class ValidationResult:
     query_count: int
     retriever_names: tuple[str, ...]
 
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return deterministic machine-readable validation data."""
+
+        return {
+            "command": "validate",
+            "document_count": self.document_count,
+            "query_count": self.query_count,
+            "retrievers": list(self.retriever_names),
+        }
+
+    def to_json(self) -> str:
+        """Return deterministic strict JSON for automation."""
+
+        return _strict_json(self.to_dict())
+
 
 @dataclass(frozen=True)
 class ExperimentOutput:

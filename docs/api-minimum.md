@@ -434,8 +434,8 @@ Success is written to stdout; concise errors are written to stderr without
 tracebacks or absolute paths.
 
 `inspect` accepts `--query-id` to display deterministic per-retriever query
-evidence. `inspect`, `compare`, and `gate` accept `--json` for strict,
-machine-readable output and `--debug` to opt into tracebacks. `compare` prints
+evidence. `validate`, `inspect`, `compare`, and `gate` accept `--json` for
+strict, machine-readable output and `--debug` to opt into tracebacks. `compare` prints
 baseline/candidate values and absolute/relative deltas, including latency with
 lower-is-better semantics, and reports non-blocking experimental variable
 differences. `gate` returns exit status `1` only when a quality
@@ -451,6 +451,7 @@ rows contain only `field` and `reason`; manifest values are intentionally omitte
 so paths, credentials, and other private configuration cannot enter comparison
 output. `gate` returns `candidate_run_id`, optional
 `baseline_run_id`, `passed`, and the canonical `quality_gates` rows.
+`validate` returns `document_count`, `query_count`, and `retrievers`.
 
 Saved runs can be compared without re-running retrieval:
 
