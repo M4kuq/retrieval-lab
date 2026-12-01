@@ -86,6 +86,30 @@ class InitializedProject:
     target: Path
     files: tuple[Path, ...]
 
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return deterministic machine-readable initialization data.
+
+        Only paths relative to the project directory are included, never
+        the absolute target path, so private locations cannot enter
+        automation output.
+        """
+
+        try:
+            files: list[JSONValue] = [
+                path.relative_to(self.target).as_posix() for path in self.files
+            ]
+        except ValueError as exc:
+            raise EvaluationError("application output could not be serialized") from exc
+        return {
+            "command": "init",
+            "files": files,
+        }
+
+    def to_json(self) -> str:
+        """Return deterministic strict JSON for automation."""
+
+        return _strict_json(self.to_dict())
+
 
 @dataclass(frozen=True)
 class ValidationResult:

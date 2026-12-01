@@ -57,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="overwrite the template files owned by Retrieval Lab",
     )
+    init.add_argument("--json", dest="json_output", action="store_true")
     init.add_argument("--debug", action="store_true")
 
     validate = commands.add_parser("validate", help="validate config and inputs")
@@ -112,6 +113,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         args = parser.parse_args(argv)
         if args.command == "init":
             project = initialize_project(args.target, force=args.force)
+            if args.json_output:
+                print(project.to_json(), end="")
+                return 0
             names = ", ".join(
                 path.relative_to(project.target).as_posix() for path in project.files
             )

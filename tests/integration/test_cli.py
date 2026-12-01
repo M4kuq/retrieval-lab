@@ -469,6 +469,35 @@ def test_run_command_json_output(
     assert str(tmp_path) not in captured.out
 
 
+def test_init_command_json_output(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project = tmp_path / "project"
+    assert main(["init", str(project), "--json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {
+        "command": "init",
+        "files": ["retrieval-lab.yaml", "corpus/example.md", "evaluation.jsonl"],
+    }
+    assert (project / "corpus/example.md").is_file()
+    assert captured.err == ""
+    assert str(tmp_path) not in captured.out
+
+    assert main(["init", str(project), "--json"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "retrieval-lab: configuration or input error\n"
+
+    assert main(["init", str(project), "--force", "--json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {
+        "command": "init",
+        "files": ["retrieval-lab.yaml", "corpus/example.md", "evaluation.jsonl"],
+    }
+    assert captured.err == ""
+    assert str(tmp_path) not in captured.out
+
+
 def test_run_command_json_output_failure_stays_empty_on_stdout(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
