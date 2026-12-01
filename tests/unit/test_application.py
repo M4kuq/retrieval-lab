@@ -217,7 +217,21 @@ def test_experiment_output_serializes_deterministic_json(tmp_path: Path) -> None
         "run_id": output.result.run_id,
     }
     assert json.loads(output.to_json()) == output.to_dict()
-    assert output.to_json() == output.to_json()
+    assert output.to_json() == (
+        "{\n"
+        '  "command": "run",\n'
+        '  "files": [\n'
+        '    "result.json",\n'
+        '    "summary.csv",\n'
+        '    "per_query.csv"\n'
+        "  ],\n"
+        '  "formats": [\n'
+        '    "json",\n'
+        '    "csv"\n'
+        "  ],\n"
+        f'  "run_id": "{output.result.run_id}"\n'
+        "}\n"
+    )
     assert str(project.target) not in output.to_json()
 
 

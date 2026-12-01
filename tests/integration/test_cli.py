@@ -416,6 +416,32 @@ def test_run_command_json_output(
     capsys.readouterr()
 
     config = project / "retrieval-lab.yaml"
+    csv_dir = project / "csv-artifacts"
+    assert (
+        main(
+            [
+                "run",
+                "-c",
+                str(config),
+                "-o",
+                str(csv_dir),
+                "-f",
+                "csv",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    csv_payload = json.loads(captured.out)
+    assert csv_payload["command"] == "run"
+    assert csv_payload["files"] == ["summary.csv", "per_query.csv"]
+    assert csv_payload["formats"] == ["csv"]
+    assert isinstance(csv_payload["run_id"], str) and csv_payload["run_id"]
+    assert not (csv_dir / "result.json").exists()
+    assert captured.err == ""
+    assert str(tmp_path) not in captured.out
+
     output_dir = project / "artifacts"
     assert (
         main(
