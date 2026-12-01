@@ -408,6 +408,82 @@ def test_cli_default_run_writes_loadable_canonical_reports(
     assert captured.err == ""
 
 
+def test_run_command_json_output(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project = tmp_path / "project"
+    assert main(["init", str(project)]) == 0
+    capsys.readouterr()
+
+    config = project / "retrieval-lab.yaml"
+    csv_dir = project / "csv-artifacts"
+    assert (
+        main(
+            [
+                "run",
+                "-c",
+                str(config),
+                "-o",
+                str(csv_dir),
+                "-f",
+                "csv",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    csv_payload = json.loads(captured.out)
+    assert csv_payload["command"] == "run"
+    assert csv_payload["files"] == ["summary.csv", "per_query.csv"]
+    assert csv_payload["formats"] == ["csv"]
+    assert isinstance(csv_payload["run_id"], str) and csv_payload["run_id"]
+    assert not (csv_dir / "result.json").exists()
+    assert captured.err == ""
+    assert str(tmp_path) not in captured.out
+
+    output_dir = project / "artifacts"
+    assert (
+        main(
+            [
+                "run",
+                "-c",
+                str(config),
+                "-o",
+                str(output_dir),
+                "-f",
+                "json",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {
+        "command": "run",
+        "files": ["result.json"],
+        "formats": ["json"],
+        "run_id": load_result(output_dir / "result.json").run_id,
+    }
+    assert captured.err == ""
+    assert str(tmp_path) not in captured.out
+
+
+def test_run_command_json_output_failure_stays_empty_on_stdout(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config = tmp_path / "private-config.yaml"
+    config.write_text("not: [valid", encoding="utf-8")
+
+    assert main(["run", "-c", str(config), "--json"]) == 2
+    captured = capsys.readouterr()
+
+    assert captured.out == ""
+    assert captured.err == "retrieval-lab: configuration or input error\n"
+    assert str(config) not in captured.err
+
+
 def test_cli_malformed_config_is_exit_two_without_details(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

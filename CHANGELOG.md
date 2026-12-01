@@ -9,6 +9,13 @@ Versioning once the first public release is published.
 
 ### Added
 
+- The `run` CLI command now accepts `--json`, returning the strict,
+  machine-readable run shape (`command`, `run_id`, `formats`, `files`)
+  that `ExperimentOutput.to_dict()` and `ExperimentOutput.to_json()`
+  expose, matching the `--json` support of `validate`, `inspect`,
+  `compare`, and `gate`. Only report file names are included, never
+  directory paths. The human-readable output and exit statuses are
+  unchanged.
 - The `validate` CLI command now accepts `--json`, returning the strict,
   machine-readable validation shape (`command`, `document_count`,
   `query_count`, `retrievers`) that `ValidationResult.to_dict()` and
