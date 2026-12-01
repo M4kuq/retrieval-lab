@@ -75,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("json", "csv", "html"),
         help="report format; may be supplied more than once",
     )
+    run.add_argument("--json", dest="json_output", action="store_true")
     run.add_argument("--debug", action="store_true")
 
     inspect_command = commands.add_parser(
@@ -133,6 +134,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 output_dir=args.output_dir,
                 formats=args.formats,
             )
+            if args.json_output:
+                print(output.to_json(), end="")
+                return 0
             names = ", ".join(path.name for path in output.paths)
             print(f"Evaluation complete ({names})")
             return 0

@@ -120,6 +120,25 @@ class ExperimentOutput:
     formats: tuple[str, ...]
     paths: tuple[Path, ...]
 
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return deterministic machine-readable run data.
+
+        Only report file names are included, never directory paths, so
+        private configuration locations cannot enter automation output.
+        """
+
+        return {
+            "command": "run",
+            "files": [path.name for path in self.paths],
+            "formats": list(self.formats),
+            "run_id": self.result.run_id,
+        }
+
+    def to_json(self) -> str:
+        """Return deterministic strict JSON for automation."""
+
+        return _strict_json(self.to_dict())
+
 
 @dataclass(frozen=True)
 class QueryEvidence:

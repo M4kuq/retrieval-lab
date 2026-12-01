@@ -202,6 +202,25 @@ def test_run_configured_experiment_writes_selected_formats(tmp_path: Path) -> No
     assert not (project.target / "out/summary.csv").exists()
 
 
+def test_experiment_output_serializes_deterministic_json(tmp_path: Path) -> None:
+    project = initialize_project(tmp_path / "project")
+    output = run_configured_experiment(
+        project.target / "retrieval-lab.yaml",
+        output_dir=project.target / "out",
+        formats=("csv", "json"),
+    )
+
+    assert output.to_dict() == {
+        "command": "run",
+        "files": ["result.json", "summary.csv", "per_query.csv"],
+        "formats": ["json", "csv"],
+        "run_id": output.result.run_id,
+    }
+    assert json.loads(output.to_json()) == output.to_dict()
+    assert output.to_json() == output.to_json()
+    assert str(project.target) not in output.to_json()
+
+
 def test_run_uses_configured_formats_and_replaces_owned_outputs(tmp_path: Path) -> None:
     project = initialize_project(tmp_path / "project")
     config_path = project.target / "retrieval-lab.yaml"
