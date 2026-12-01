@@ -9,6 +9,13 @@ Versioning once the first public release is published.
 
 ### Added
 
+- The `init` CLI command now accepts `--json`, returning the strict,
+  machine-readable initialization shape (`command`, `files`) that
+  `InitializedProject.to_dict()` and `InitializedProject.to_json()`
+  expose, matching the `--json` support of `validate`, `run`,
+  `inspect`, `compare`, and `gate`. Files are reported as paths
+  relative to the project directory, never as absolute paths. The
+  human-readable output and exit statuses are unchanged.
 - The `run` CLI command now accepts `--json`, returning the strict,
   machine-readable run shape (`command`, `run_id`, `formats`, `files`)
   that `ExperimentOutput.to_dict()` and `ExperimentOutput.to_json()`
