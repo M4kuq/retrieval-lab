@@ -9,6 +9,15 @@ Versioning once the first public release is published.
 
 ### Added
 
+- Tests pinning the duplicate-metric rejection in result loading:
+  `result_from_dict` flattens each `metric@cutoff` mapping and rejects
+  a metric that appears twice at the same cutoff, for both aggregate
+  and per-query metrics. JSON loading already rejects duplicate keys
+  while parsing, and plain dicts cannot hold duplicate keys, so the
+  guard is pinned through a programmatic mapping whose iteration
+  yields the same key twice; without it the later value would
+  silently overwrite the earlier one. Observable behaviour is
+  unchanged.
 - The `init` CLI command now accepts `--json`, returning the strict,
   machine-readable initialization shape (`command`, `files`) that
   `InitializedProject.to_dict()` and `InitializedProject.to_json()`

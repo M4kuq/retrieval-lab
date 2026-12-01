@@ -1,7 +1,7 @@
 import json
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, ItemsView, Iterator, Mapping
 from pathlib import Path
 
 import pytest
@@ -653,6 +653,65 @@ def test_result_from_dict_accepts_canonical_payload_shapes() -> None:
     with_latency = results_module.result_from_dict(_latency_payload())
     assert with_latency.latency is not None
     assert with_latency.latency["keyword"].sample_count == 2
+
+
+class _DuplicateItemsView(ItemsView[str, object]):
+    """An items view over a stored pair list, duplicates included."""
+
+    def __init__(self, pairs: list[tuple[str, object]]) -> None:
+        self._pairs = pairs
+
+    def __iter__(self) -> Iterator[tuple[str, object]]:
+        return iter(self._pairs)
+
+    def __len__(self) -> int:
+        return len(self._pairs)
+
+
+class _DuplicateKeyMapping(Mapping[str, object]):
+    """A mapping whose iteration yields one key twice, as a raw mapping can."""
+
+    def __init__(self, pairs: list[tuple[str, object]]) -> None:
+        self._pairs = pairs
+
+    def __getitem__(self, key: str) -> object:
+        for stored_key, value in self._pairs:
+            if stored_key == key:
+                return value
+        raise KeyError(key)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter([key for key, _ in self._pairs])
+
+    def __len__(self) -> int:
+        return len(self._pairs)
+
+    def items(self) -> ItemsView[str, object]:
+        return _DuplicateItemsView(self._pairs)
+
+
+def _duplicated_metrics(metrics: dict[str, object]) -> _DuplicateKeyMapping:
+    return _DuplicateKeyMapping([*metrics.items(), ("recall@1", 0.0)])
+
+
+@pytest.mark.parametrize("section", ["aggregate", "per_query"])
+def test_result_from_dict_rejects_duplicate_flattened_metrics(
+    section: str,
+) -> None:
+    payload = _parsed_payload()
+    if section == "aggregate":
+        metrics = _keyword(payload)["metrics"]
+        assert isinstance(metrics, dict)
+        _keyword(payload)["metrics"] = _duplicated_metrics(metrics)
+        expected = r"retrievers\['keyword'\]\.metrics contains duplicate metric"
+    else:
+        metrics = _first_query(payload)["metrics"]
+        assert isinstance(metrics, dict)
+        _first_query(payload)["metrics"] = _duplicated_metrics(metrics)
+        expected = r"per_query\[0\]\.metrics contains duplicate metric"
+
+    with pytest.raises(EvaluationError, match=expected):
+        results_module.result_from_dict(payload)
 
 
 def _keyword(payload: dict[str, object]) -> dict[str, object]:
