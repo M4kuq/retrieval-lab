@@ -94,6 +94,20 @@ def test_initialized_project_serializes_deterministic_json(tmp_path: Path) -> No
     assert str(project.target) not in project.to_json()
 
 
+def test_initialized_project_rejects_files_outside_the_target(
+    tmp_path: Path,
+) -> None:
+    project = InitializedProject(
+        target=tmp_path / "project",
+        files=(tmp_path / "elsewhere" / "file.md",),
+    )
+
+    with pytest.raises(EvaluationError):
+        project.to_dict()
+    with pytest.raises(EvaluationError):
+        project.to_json()
+
+
 def test_initialize_preserves_existing_and_unrelated_files(tmp_path: Path) -> None:
     project = initialize_project(tmp_path / "project")
     unrelated = project.target / "keep.txt"

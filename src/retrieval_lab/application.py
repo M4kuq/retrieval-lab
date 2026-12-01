@@ -94,9 +94,13 @@ class InitializedProject:
         automation output.
         """
 
+        try:
+            files = [path.relative_to(self.target).as_posix() for path in self.files]
+        except ValueError as exc:
+            raise EvaluationError("application output could not be serialized") from exc
         return {
             "command": "init",
-            "files": [path.relative_to(self.target).as_posix() for path in self.files],
+            "files": files,
         }
 
     def to_json(self) -> str:
