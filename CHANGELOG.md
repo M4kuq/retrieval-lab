@@ -9,6 +9,14 @@ Versioning once the first public release is published.
 
 ### Added
 
+- Cache artifact loading now rejects duplicate JSON keys and
+  non-finite constants (`NaN`, `Infinity`, `-Infinity`) as corrupt,
+  matching the strict parsing of result, dataset, corpus, and dataset
+  draft loading. The cache writer only ever emits canonical JSON
+  (sorted keys, `allow_nan=False`), so a hand-edited or damaged
+  artifact whose duplicate key would previously have silently
+  overwritten the earlier value — for example a duplicated
+  `schema_version` — is now reported `CORRUPT` instead of a hit.
 - Tests pinning the duplicate-metric rejection in result loading:
   `result_from_dict` flattens each `metric@cutoff` mapping and rejects
   a metric that appears twice at the same cutoff, for both aggregate

@@ -449,6 +449,35 @@ def test_chunk_cache_distinguishes_missing_corrupt_and_unknown_schema(
     assert read_chunk_artifact(tmp_path, digest).status is CacheStatus.VERSION_MISMATCH
 
 
+@pytest.mark.parametrize(
+    "edited_text",
+    [
+        pytest.param(
+            lambda text: text.replace(
+                '"schema_version":1', '"schema_version":999,"schema_version":1'
+            ),
+            id="duplicate-key",
+        ),
+        pytest.param(
+            lambda text: text.removesuffix("\n")[:-1] + ',"extra":NaN}',
+            id="non-finite-constant",
+        ),
+    ],
+)
+def test_chunk_cache_rejects_duplicate_keys_and_non_finite_constants(
+    tmp_path: Path, edited_text: Callable[[str], str]
+) -> None:
+    digest = "b" * 64
+    path = write_chunk_artifact(tmp_path, digest, [_chunk()])
+    text = path.read_text(encoding="utf-8")
+    edited = edited_text(text)
+    assert edited != text
+    path.write_text(edited, encoding="utf-8")
+    result = read_chunk_artifact(tmp_path, digest)
+    assert result.status is CacheStatus.CORRUPT
+    assert result.payload is None
+
+
 def test_dense_artifact_round_trip_validates_shared_ids_and_model_identity(
     tmp_path: Path,
 ) -> None:

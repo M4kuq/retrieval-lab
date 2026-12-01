@@ -236,13 +236,34 @@ def _read_bytes(path: Path, limit: int) -> bytes:
         os.close(descriptor)
 
 
+class _DuplicateKey(ValueError):
+    pass
+
+
+def _object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateKey(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value: str) -> object:
+    raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
+
+
 def _read_json(path: Path, *, max_bytes: int | None = None) -> CacheRead:
     limit = _cache_max_bytes(max_bytes)
     if not path.exists():
         return CacheRead(CacheStatus.MISS, reason="artifact does not exist")
     try:
         raw = _read_bytes(path, limit)
-        value = json.loads(raw.decode("utf-8"))
+        value = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_object_pairs,
+            parse_constant=_reject_constant,
+        )
     except _CacheReadLimitError as exc:
         return CacheRead(CacheStatus.CORRUPT, reason=str(exc))
     except (
