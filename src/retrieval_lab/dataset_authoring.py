@@ -315,7 +315,8 @@ class DatasetDraft:
                     )
                 except RecursionError as exc:
                     raise DatasetValidationError(
-                        f"DraftQuery[{query.id!r}].metadata is cyclic or nested too deeply"
+                        f"DraftQuery[{query.id!r}].metadata is cyclic or "
+                        "nested too deeply"
                     ) from exc
                 record["metadata"] = dict(normalized_metadata)
             records.append(_dumps_jsonl_record(record))

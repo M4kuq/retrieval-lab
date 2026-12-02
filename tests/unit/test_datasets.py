@@ -926,6 +926,19 @@ def test_from_jsonl_rejects_overflowing_numbers(tmp_path: Path, score: str) -> N
         EvaluationDataset.from_jsonl(source)
 
 
+def test_from_jsonl_rejects_excessively_nested_record(tmp_path: Path) -> None:
+    depth = 5000
+    nested = "[" * depth + "]" * depth
+    source = _write(
+        tmp_path / "deep.jsonl",
+        '{"query_id":"q-1","query":"x","relevant":[{"id":"d","relevance":1}],'
+        f'"metadata":{{"nested":{nested}}}}}\n',
+    )
+
+    with pytest.raises(DatasetValidationError, match="nested too deeply"):
+        EvaluationDataset.from_jsonl(source)
+
+
 def test_from_jsonl_preserves_finite_float_metadata(tmp_path: Path) -> None:
     source = _write(
         tmp_path / "evaluation.jsonl",

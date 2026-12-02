@@ -99,13 +99,20 @@ class EvaluationDataset:
                     line_number,
                     "blank lines are not valid JSONL records",
                 )
-            record = _parse_json_object(line, path=source, line_number=line_number)
-            query, grades, reference_answer = _parse_dataset_record(
-                record,
-                relevance_level=level,
-                path=source,
-                line_number=line_number,
-            )
+            try:
+                record = _parse_json_object(line, path=source, line_number=line_number)
+                query, grades, reference_answer = _parse_dataset_record(
+                    record,
+                    relevance_level=level,
+                    path=source,
+                    line_number=line_number,
+                )
+            except RecursionError as exc:
+                raise _dataset_error(
+                    source,
+                    line_number,
+                    "record is nested too deeply",
+                ) from exc
             if query.id in query_lines:
                 raise _dataset_error(
                     source,
