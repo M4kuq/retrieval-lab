@@ -487,11 +487,12 @@ def test_from_jsonl_rejects_invalid_records(
         EvaluationDataset.from_jsonl(source)
 
 
-def test_from_jsonl_rejects_overflowing_numbers(tmp_path: Path) -> None:
+@pytest.mark.parametrize("score", ["1e400", "-1e400"])
+def test_from_jsonl_rejects_overflowing_numbers(tmp_path: Path, score: str) -> None:
     source = _write(
         tmp_path / "evaluation.jsonl",
         '{"query_id":"q-1","query":"x","relevant":[{"id":"d","relevance":1}],'
-        '"metadata":{"score":1e400}}\n',
+        f'"metadata":{{"score":{score}}}}}\n',
     )
 
     with pytest.raises(DatasetValidationError, match="non-finite JSON number"):

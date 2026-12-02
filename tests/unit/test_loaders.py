@@ -323,10 +323,11 @@ def test_jsonl_rejects_non_standard_json_constants(
         load_documents(source)
 
 
-def test_jsonl_rejects_overflowing_numbers(tmp_path: Path) -> None:
+@pytest.mark.parametrize("score", ["1e400", "-1e400"])
+def test_jsonl_rejects_overflowing_numbers(tmp_path: Path, score: str) -> None:
     source = tmp_path / "corpus.jsonl"
     source.write_text(
-        '{"id": "a", "text": "x", "metadata": {"score": 1e400}}\n',
+        f'{{"id": "a", "text": "x", "metadata": {{"score": {score}}}}}\n',
         encoding="utf-8",
     )
 
