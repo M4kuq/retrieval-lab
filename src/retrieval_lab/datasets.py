@@ -304,12 +304,18 @@ def validate_dataset(
 
 
 def _dumps_jsonl_record(record: Mapping[str, object]) -> str:
-    text = json.dumps(
-        record,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    )
+    try:
+        text = json.dumps(
+            record,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+    except ValueError as exc:
+        raise DatasetValidationError(
+            f"record cannot be serialized as strict JSON: {exc}"
+        ) from exc
     return (
         text.replace("\u0085", "\\u0085")
         .replace("\u2028", "\\u2028")

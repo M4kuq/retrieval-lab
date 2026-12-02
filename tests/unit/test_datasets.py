@@ -317,6 +317,30 @@ def test_save_jsonl_preserves_unrelated_temporary_file(tmp_path: Path) -> None:
     assert unrelated.read_text(encoding="utf-8") == "keep me"
 
 
+def test_to_jsonl_rejects_non_finite_metadata_introduced_by_mutation() -> None:
+    query = EvaluationQuery(
+        "q-1",
+        "query",
+        relevant_document_ids={"doc-1"},
+        metadata={"tags": ["a"]},
+    )
+    dataset = EvaluationDataset([query])
+    query.metadata["tags"].append(float("nan"))  # type: ignore[attr-defined]
+
+    with pytest.raises(DatasetValidationError, match="strict JSON"):
+        dataset.to_jsonl()
+
+
+def test_to_jsonl_wraps_unserializable_grade_as_dataset_error() -> None:
+    dataset = EvaluationDataset(
+        [EvaluationQuery("q-1", "query", relevant_document_ids={"doc-1"})],
+        relevance_grades_by_query={"q-1": {"doc-1": 10**5000}},
+    )
+
+    with pytest.raises(DatasetValidationError, match="strict JSON"):
+        dataset.to_jsonl()
+
+
 def test_to_jsonl_rejects_text_that_is_not_utf8_encodable() -> None:
     dataset = EvaluationDataset(
         [EvaluationQuery("q-1", "bad\ud800text", relevant_document_ids={"doc-1"})]
