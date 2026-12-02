@@ -12,6 +12,7 @@ corpus.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,6 +26,30 @@ __all__ = [
     "load_msmarco_dataset",
     "load_natural_questions_dataset",
 ]
+
+
+class _DuplicateKey(ValueError):
+    pass
+
+
+def _object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateKey(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value: str) -> object:
+    raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
+
+
+def _parse_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+    return result
 
 
 @dataclass(frozen=True)
@@ -475,9 +500,16 @@ def _jsonl_records(path: Path) -> list[tuple[int, dict[str, object]]]:
         if not line.strip():
             raise _error(path, line_number, "blank lines are not valid JSONL records")
         try:
-            parsed = json.loads(line)
+            parsed = json.loads(
+                line,
+                object_pairs_hook=_object_pairs,
+                parse_constant=_reject_constant,
+                parse_float=_parse_float,
+            )
         except json.JSONDecodeError as error:
             raise _error(path, line_number, f"invalid JSON: {error.msg}") from error
+        except ValueError as error:
+            raise _error(path, line_number, f"invalid JSON: {error}") from error
         if not isinstance(parsed, dict):
             raise _error(path, line_number, "JSONL records must be JSON objects")
         records.append((line_number, parsed))

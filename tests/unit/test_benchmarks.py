@@ -68,6 +68,58 @@ def beir_dir(tmp_path: Path) -> Path:
     )
 
 
+def test_load_beir_dataset_rejects_duplicate_keys_and_non_finite_constants(
+    tmp_path: Path,
+) -> None:
+    qrels = "query-id\tcorpus-id\tscore\nq1\td1\t1\n"
+    queries = '{"_id": "q1", "text": "alpha question"}\n'
+
+    duplicate = _write_beir_raw(
+        tmp_path / "dup",
+        corpus='{"_id": "d1", "_id": "d2", "text": "first body"}\n',
+        queries=queries,
+        qrels=qrels,
+    )
+    with pytest.raises(DatasetValidationError, match="duplicate JSON key"):
+        load_beir_dataset(duplicate)
+
+    non_finite = _write_beir_raw(
+        tmp_path / "non-finite",
+        corpus='{"_id": "d1", "text": "first body", "score": NaN}\n',
+        queries=queries,
+        qrels=qrels,
+    )
+    with pytest.raises(DatasetValidationError, match="non-finite JSON constant"):
+        load_beir_dataset(non_finite)
+
+    infinite_query = _write_beir_raw(
+        tmp_path / "infinite",
+        corpus='{"_id": "d1", "text": "first body"}\n',
+        queries='{"_id": "q1", "text": "alpha question", "weight": Infinity}\n',
+        qrels=qrels,
+    )
+    with pytest.raises(DatasetValidationError, match="non-finite JSON constant"):
+        load_beir_dataset(infinite_query)
+
+    negative_infinite = _write_beir_raw(
+        tmp_path / "negative-infinite",
+        corpus='{"_id": "d1", "text": "first body", "score": -Infinity}\n',
+        queries=queries,
+        qrels=qrels,
+    )
+    with pytest.raises(DatasetValidationError, match="non-finite JSON constant"):
+        load_beir_dataset(negative_infinite)
+
+    overflow = _write_beir_raw(
+        tmp_path / "overflow",
+        corpus='{"_id": "d1", "text": "first body", "score": 1e400}\n',
+        queries=queries,
+        qrels=qrels,
+    )
+    with pytest.raises(DatasetValidationError, match="non-finite JSON number"):
+        load_beir_dataset(overflow)
+
+
 def test_load_beir_dataset_converts_records(beir_dir: Path) -> None:
     benchmark = load_beir_dataset(beir_dir)
 

@@ -21,6 +21,7 @@ on other platforms the durability guarantee covers process crashes.
 from __future__ import annotations
 
 import json
+import math
 import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -36,6 +37,30 @@ __all__ = [
 
 _FORMAT_NAME = "retrieval-lab-evaluation-checkpoint"
 _FORMAT_VERSION = 1
+
+
+class _DuplicateKey(ValueError):
+    pass
+
+
+def _object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateKey(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value: str) -> object:
+    raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
+
+
+def _parse_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+    return result
 
 
 def _sync_directory(directory: Path) -> None:
@@ -236,7 +261,12 @@ class EvaluationCheckpoint:
                     f"{self._path}:{line_number}: checkpoint is not valid UTF-8"
                 ) from None
             try:
-                parsed = json.loads(text)
+                parsed = json.loads(
+                    text,
+                    object_pairs_hook=_object_pairs,
+                    parse_constant=_reject_constant,
+                    parse_float=_parse_float,
+                )
             except json.JSONDecodeError:
                 if is_last and line_number > 1:
                     # A crash during append can leave one torn final
@@ -245,6 +275,10 @@ class EvaluationCheckpoint:
                     break
                 raise EvaluationError(
                     f"{self._path}:{line_number}: invalid JSON in checkpoint"
+                ) from None
+            except ValueError as error:
+                raise EvaluationError(
+                    f"{self._path}:{line_number}: invalid JSON in checkpoint: {error}"
                 ) from None
             offset += len(piece) + 1
             if line_number == 1:
