@@ -9,6 +9,20 @@ Versioning once the first public release is published.
 
 ### Added
 
+- `EvaluationDataset` now has the writing counterpart to `from_jsonl()`:
+  `to_jsonl()` serializes deterministically in the canonical native format
+  (the same serialization `DatasetDraft.to_jsonl()` produces), and
+  `save_jsonl(path)` writes it atomically as UTF-8, creating parent
+  directories. Datasets built programmatically or returned by the BEIR /
+  MS MARCO / NQ benchmark loaders can now be saved and loaded back through
+  `from_jsonl()` and the `dataset.format: native_jsonl` config pipeline,
+  with round-trip equality pinned by tests. Export normalizes query and
+  relevance identifiers to NFC like the loader (rejecting identifiers that
+  would collide after normalization), rejects datasets whose queries carry
+  relevance IDs outside the dataset's selected level instead of silently
+  dropping them, and escapes U+0085 / U+2028 / U+2029 so every record stays
+  on one physical line; `DatasetDraft.to_jsonl()` now shares the same
+  record serialization.
 - Cache artifact loading now rejects duplicate JSON keys and
   non-finite constants (`NaN`, `Infinity`, `-Infinity`) as corrupt,
   matching the strict parsing of result, dataset, corpus, and dataset
@@ -64,6 +78,15 @@ Versioning once the first public release is published.
 Changes since 0.1.0rc1, developed under the internal v0.2–v0.4 milestones.
 The package version remains 0.1.0rc1 until the next release candidate is
 cut.
+
+### Changed
+
+- `DatasetDraft.to_jsonl()` now escapes U+0085, U+2028, and U+2029 as
+  `\uXXXX` sequences (shared with the new `EvaluationDataset.to_jsonl()`),
+  so a query containing those characters stays on one physical line and
+  round-trips through `EvaluationDataset.from_jsonl()`. The emitted bytes
+  differ from earlier versions only for datasets containing those
+  characters.
 
 ### Removed
 

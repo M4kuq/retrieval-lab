@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import tempfile
 import unicodedata
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -96,13 +99,20 @@ class EvaluationDataset:
                     line_number,
                     "blank lines are not valid JSONL records",
                 )
-            record = _parse_json_object(line, path=source, line_number=line_number)
-            query, grades, reference_answer = _parse_dataset_record(
-                record,
-                relevance_level=level,
-                path=source,
-                line_number=line_number,
-            )
+            try:
+                record = _parse_json_object(line, path=source, line_number=line_number)
+                query, grades, reference_answer = _parse_dataset_record(
+                    record,
+                    relevance_level=level,
+                    path=source,
+                    line_number=line_number,
+                )
+            except RecursionError as exc:
+                raise _dataset_error(
+                    source,
+                    line_number,
+                    "record is nested too deeply",
+                ) from exc
             if query.id in query_lines:
                 raise _dataset_error(
                     source,
@@ -122,6 +132,113 @@ class EvaluationDataset:
             relevance_grades_by_query=grades_by_query,
             reference_answers_by_query=answers_by_query,
         )
+
+    def to_jsonl(self) -> str:
+        """Serialize in deterministic canonical evaluation JSONL."""
+
+        records: list[str] = []
+        seen_query_ids: set[str] = set()
+        relevance_spellings: dict[str, str] = {}
+        for query in self.queries:
+            unselected_ids = (
+                query.relevant_chunk_ids
+                if self.relevance_level == "document"
+                else query.relevant_document_ids
+            )
+            if unselected_ids:
+                raise DatasetValidationError(
+                    f"query {query.id!r} has relevance IDs outside the "
+                    f"dataset's {self.relevance_level} level, which the "
+                    "native JSONL format cannot represent"
+                )
+            query_id = unicodedata.normalize("NFC", query.id)
+            if query_id in seen_query_ids:
+                raise DatasetValidationError(
+                    f"query IDs collide after NFC normalization: {query_id!r}"
+                )
+            seen_query_ids.add(query_id)
+            grades = self.relevance_grades_by_query[query.id]
+            normalized_grades = {
+                unicodedata.normalize("NFC", relevance_id): grade
+                for relevance_id, grade in grades.items()
+            }
+            if len(normalized_grades) != len(grades):
+                raise DatasetValidationError(
+                    f"relevance IDs for query {query.id!r} collide after "
+                    "NFC normalization"
+                )
+            for original_id, normalized_id in zip(
+                grades, normalized_grades, strict=True
+            ):
+                previous = relevance_spellings.setdefault(normalized_id, original_id)
+                if previous != original_id:
+                    raise DatasetValidationError(
+                        f"relevance IDs {previous!r} and {original_id!r} "
+                        "collide after NFC normalization"
+                    )
+            record: dict[str, object] = {
+                "query_id": query_id,
+                "query": unicodedata.normalize("NFC", query.query),
+                "relevant": [
+                    {"id": relevance_id, "relevance": grade}
+                    for relevance_id, grade in sorted(normalized_grades.items())
+                ],
+            }
+            reference_answer = self.reference_answers_by_query.get(query.id)
+            if reference_answer is not None:
+                record["reference_answer"] = reference_answer
+            if query.metadata:
+                try:
+                    normalized_metadata = normalize_json_mapping(
+                        query.metadata,
+                        field_name=f"query {query.id!r} metadata",
+                        error_type=DatasetValidationError,
+                    )
+                except RecursionError as exc:
+                    raise DatasetValidationError(
+                        f"query {query.id!r} metadata is cyclic or nested too deeply"
+                    ) from exc
+                record["metadata"] = dict(normalized_metadata)
+            records.append(_dumps_jsonl_record(record))
+        return "\n".join(records) + "\n"
+
+    def save_jsonl(self, path: str | Path) -> Path:
+        """Atomically save canonical JSONL to ``path`` as UTF-8."""
+
+        text = self.to_jsonl()
+        try:
+            target = Path(path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except (OSError, TypeError, ValueError) as exc:
+            raise DatasetValidationError(
+                f"cannot prepare dataset path {path!s}: {exc}"
+            ) from exc
+        temporary: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                newline="",
+                dir=target.parent,
+                prefix=".retrieval-lab-",
+                suffix=".tmp",
+                delete=False,
+            ) as stream:
+                temporary = Path(stream.name)
+                stream.write(text)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, target)
+            temporary = None
+        except (OSError, TypeError, ValueError) as exc:
+            raise DatasetValidationError(
+                f"cannot write dataset {target}: {exc}"
+            ) from exc
+        finally:
+            if temporary is not None:
+                with suppress(OSError):
+                    temporary.unlink(missing_ok=True)
+        return target
 
     def relevance_for(self, query_id: str) -> Mapping[str, int]:
         """Return the positive graded judgments for one query identifier."""
@@ -194,6 +311,33 @@ def validate_dataset(
             f"gold {dataset.relevance_level} IDs are missing from the corpus "
             f"({details}); add those records or correct the evaluation JSONL"
         )
+
+
+def _dumps_jsonl_record(record: Mapping[str, object]) -> str:
+    try:
+        text = json.dumps(
+            record,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+    except ValueError as exc:
+        raise DatasetValidationError(
+            f"record cannot be serialized as strict JSON: {exc}"
+        ) from exc
+    text = (
+        text.replace("\u0085", "\\u0085")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise DatasetValidationError(
+            "record contains text that cannot be encoded as UTF-8"
+        ) from exc
+    return text
 
 
 def _validate_queries(

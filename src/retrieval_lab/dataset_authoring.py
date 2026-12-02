@@ -11,7 +11,11 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Literal, Self
 
-from retrieval_lab.datasets import EvaluationDataset, RelevanceLevel
+from retrieval_lab.datasets import (
+    EvaluationDataset,
+    RelevanceLevel,
+    _dumps_jsonl_record,
+)
 from retrieval_lab.domain import EvaluationQuery
 from retrieval_lab.domain._validation import normalize_json_mapping
 from retrieval_lab.domain.json_types import JSONValue
@@ -303,15 +307,19 @@ class DatasetDraft:
             if query.reference_answer is not None:
                 record["reference_answer"] = query.reference_answer
             if query.metadata:
-                record["metadata"] = dict(query.metadata)
-            records.append(
-                json.dumps(
-                    record,
-                    ensure_ascii=False,
-                    sort_keys=True,
-                    separators=(",", ":"),
-                )
-            )
+                try:
+                    normalized_metadata = normalize_json_mapping(
+                        query.metadata,
+                        field_name=f"DraftQuery[{query.id!r}].metadata",
+                        error_type=DatasetValidationError,
+                    )
+                except RecursionError as exc:
+                    raise DatasetValidationError(
+                        f"DraftQuery[{query.id!r}].metadata is cyclic or "
+                        "nested too deeply"
+                    ) from exc
+                record["metadata"] = dict(normalized_metadata)
+            records.append(_dumps_jsonl_record(record))
         return "" if not records else "\n".join(records) + "\n"
 
     def save_bundle(self, directory: str | Path) -> tuple[Path, Path]:
