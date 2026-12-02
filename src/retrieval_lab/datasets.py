@@ -189,14 +189,7 @@ class EvaluationDataset:
                     )
                 )
             records.append(_dumps_jsonl_record(record))
-        text = "\n".join(records) + "\n"
-        try:
-            text.encode("utf-8")
-        except UnicodeEncodeError as exc:
-            raise DatasetValidationError(
-                "dataset contains text that cannot be encoded as UTF-8"
-            ) from exc
-        return text
+        return "\n".join(records) + "\n"
 
     def save_jsonl(self, path: str | Path) -> Path:
         """Atomically save canonical JSONL to ``path`` as UTF-8."""
@@ -322,11 +315,18 @@ def _dumps_jsonl_record(record: Mapping[str, object]) -> str:
         raise DatasetValidationError(
             f"record cannot be serialized as strict JSON: {exc}"
         ) from exc
-    return (
+    text = (
         text.replace("\u0085", "\\u0085")
         .replace("\u2028", "\\u2028")
         .replace("\u2029", "\\u2029")
     )
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise DatasetValidationError(
+            "record contains text that cannot be encoded as UTF-8"
+        ) from exc
+    return text
 
 
 def _validate_queries(

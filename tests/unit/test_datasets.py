@@ -134,6 +134,19 @@ def test_draft_serialization_escapes_unicode_line_boundaries(
     assert loaded.queries[0].query == "first\u2028second"
 
 
+def test_draft_to_jsonl_rejects_unencodable_mutated_metadata() -> None:
+    from retrieval_lab.dataset_authoring import DatasetDraft, DraftQuery
+
+    draft_query = DraftQuery(
+        id="q-1", query="query", relevance={"doc-1": 1}, metadata={"tags": ["a"]}
+    )
+    draft = DatasetDraft([draft_query])
+    draft_query.metadata["tags"].append("\ud800")  # type: ignore[attr-defined]
+
+    with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
+        draft.to_jsonl()
+
+
 def test_save_jsonl_creates_parents_and_round_trips(tmp_path: Path) -> None:
     dataset = EvaluationDataset(
         [EvaluationQuery("q-1", "query", relevant_document_ids={"doc-1"})]
