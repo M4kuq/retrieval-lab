@@ -178,6 +178,7 @@ class EvaluationDataset:
     def save_jsonl(self, path: str | Path) -> Path:
         """Atomically save canonical JSONL to ``path`` as UTF-8."""
 
+        text = self.to_jsonl()
         try:
             target = Path(path)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -197,7 +198,7 @@ class EvaluationDataset:
                 delete=False,
             ) as stream:
                 temporary = Path(stream.name)
-                stream.write(self.to_jsonl())
+                stream.write(text)
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, target)

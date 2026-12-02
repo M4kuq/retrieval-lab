@@ -234,6 +234,72 @@ def test_to_jsonl_rejects_ids_outside_the_selected_relevance_level() -> None:
         dataset.to_jsonl()
 
 
+def test_to_jsonl_keeps_json_escaped_control_characters_on_one_line(
+    tmp_path: Path,
+) -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery(
+                "q-1",
+                "first\x0bsecond\x1cthird",
+                relevant_document_ids={"doc-1"},
+            )
+        ]
+    )
+
+    content = dataset.to_jsonl()
+
+    assert len(content.splitlines()) == 1
+    loaded = EvaluationDataset.from_jsonl(_write(tmp_path / "ctl.jsonl", content))
+    assert loaded.queries == dataset.queries
+
+
+def test_to_jsonl_sorts_nested_metadata_keys(tmp_path: Path) -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery(
+                "q-1",
+                "query",
+                relevant_document_ids={"doc-1"},
+                metadata={"z": {"b": 1, "a": 2}, "カテゴリ": "how-to"},
+            )
+        ]
+    )
+
+    content = dataset.to_jsonl()
+
+    assert '"metadata":{"z":{"a":2,"b":1},"カテゴリ":"how-to"}' in content
+    loaded = EvaluationDataset.from_jsonl(_write(tmp_path / "meta.jsonl", content))
+    assert loaded.queries == dataset.queries
+
+
+def test_save_jsonl_overwrites_existing_file(tmp_path: Path) -> None:
+    dataset = EvaluationDataset([_query()])
+    target = _write(tmp_path / "evaluation.jsonl", "stale\n")
+
+    dataset.save_jsonl(target)
+
+    assert target.read_text(encoding="utf-8") == dataset.to_jsonl()
+
+
+def test_save_jsonl_validates_before_creating_directories(tmp_path: Path) -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery(
+                "q-1",
+                "query",
+                relevant_document_ids={"doc-1"},
+                relevant_chunk_ids={"chunk-1"},
+            )
+        ]
+    )
+    target = tmp_path / "nested" / "evaluation.jsonl"
+
+    with pytest.raises(DatasetValidationError, match="cannot represent"):
+        dataset.save_jsonl(target)
+    assert not (tmp_path / "nested").exists()
+
+
 def test_save_jsonl_rejects_directory_path(tmp_path: Path) -> None:
     dataset = EvaluationDataset([_query()])
 

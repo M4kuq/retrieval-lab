@@ -114,6 +114,7 @@ def test_config_pipeline_loads_dataset_saved_with_save_jsonl(
     )
     dataset.save_jsonl(tmp_path / "eval.jsonl")
 
+    assert load_config(config_path).dataset.format == "native_jsonl"
     result = EvaluationRunner.from_config(config_path).run()
     direct = EvaluationRunner.from_config(load_config(config_path)).run()
 

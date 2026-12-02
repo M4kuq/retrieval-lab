@@ -79,6 +79,15 @@ Changes since 0.1.0rc1, developed under the internal v0.2–v0.4 milestones.
 The package version remains 0.1.0rc1 until the next release candidate is
 cut.
 
+### Changed
+
+- `DatasetDraft.to_jsonl()` now escapes U+0085, U+2028, and U+2029 as
+  `\uXXXX` sequences (shared with the new `EvaluationDataset.to_jsonl()`),
+  so a query containing those characters stays on one physical line and
+  round-trips through `EvaluationDataset.from_jsonl()`. The emitted bytes
+  differ from earlier versions only for datasets containing those
+  characters.
+
 ### Removed
 
 - The chunk-level no-relevance guard in
