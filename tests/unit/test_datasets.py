@@ -147,6 +147,20 @@ def test_draft_to_jsonl_rejects_unencodable_mutated_metadata() -> None:
         draft.to_jsonl()
 
 
+def test_draft_to_jsonl_rejects_cyclic_metadata() -> None:
+    from retrieval_lab.dataset_authoring import DatasetDraft, DraftQuery
+
+    draft_query = DraftQuery(
+        id="q-1", query="query", relevance={"doc-1": 1}, metadata={"tags": ["a"]}
+    )
+    draft = DatasetDraft([draft_query])
+    tags = draft_query.metadata["tags"]
+    tags.append(tags)  # type: ignore[attr-defined]
+
+    with pytest.raises(DatasetValidationError, match="cyclic"):
+        draft.to_jsonl()
+
+
 def test_save_jsonl_creates_parents_and_round_trips(tmp_path: Path) -> None:
     dataset = EvaluationDataset(
         [EvaluationQuery("q-1", "query", relevant_document_ids={"doc-1"})]
