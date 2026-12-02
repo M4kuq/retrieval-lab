@@ -321,3 +321,26 @@ def test_jsonl_rejects_non_standard_json_constants(
 
     with pytest.raises(CorpusValidationError, match="non-standard JSON constant"):
         load_documents(source)
+
+
+def test_jsonl_rejects_overflowing_numbers(tmp_path: Path) -> None:
+    source = tmp_path / "corpus.jsonl"
+    source.write_text(
+        '{"id": "a", "text": "x", "metadata": {"score": 1e400}}\n',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(CorpusValidationError, match="non-finite JSON number"):
+        load_documents(source)
+
+
+def test_jsonl_preserves_finite_float_metadata(tmp_path: Path) -> None:
+    source = tmp_path / "corpus.jsonl"
+    source.write_text(
+        '{"id": "a", "text": "x", "metadata": {"score": 1.5}}\n',
+        encoding="utf-8",
+    )
+
+    documents = load_documents(source)
+
+    assert documents[0].metadata == {"score": 1.5}

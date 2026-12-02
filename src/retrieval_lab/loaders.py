@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import unicodedata
 from collections.abc import Mapping, Sequence
 from fnmatch import fnmatchcase
@@ -227,6 +228,7 @@ def _parse_json_object(
                 line,
                 object_pairs_hook=_unique_object,
                 parse_constant=_reject_non_json_constant,
+                parse_float=_parse_float,
             ),
         )
     except (json.JSONDecodeError, ValueError) as exc:
@@ -251,6 +253,13 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 def _reject_non_json_constant(value: str) -> object:
     raise ValueError(f"non-standard JSON constant {value!r}")
+
+
+def _parse_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+    return result
 
 
 def _parse_corpus_record(

@@ -367,3 +367,15 @@ def test_invalid_dataset_json_is_rejected(
 
     with pytest.raises(DatasetValidationError, match=message):
         load_dataset_draft(bundle)
+
+
+def test_dataset_json_preserves_finite_float_metadata(tmp_path: Path) -> None:
+    bundle = _bundle(tmp_path)
+    _write_dataset(
+        bundle,
+        '{"query_id":"q-1","query":"query","relevant":[],"metadata":{"score":1.5}}\n',
+    )
+
+    draft = load_dataset_draft(bundle)
+
+    assert draft.queries[0].metadata == {"score": 1.5}
