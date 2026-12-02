@@ -378,6 +378,21 @@ def test_to_jsonl_revalidates_metadata_mutated_after_construction(
         dataset.to_jsonl()
 
 
+def test_to_jsonl_rejects_cyclic_metadata_introduced_by_mutation() -> None:
+    query = EvaluationQuery(
+        "q-1",
+        "query",
+        relevant_document_ids={"doc-1"},
+        metadata={"tags": ["a"]},
+    )
+    dataset = EvaluationDataset([query])
+    tags = query.metadata["tags"]
+    tags.append(tags)  # type: ignore[attr-defined]
+
+    with pytest.raises(DatasetValidationError, match="cyclic"):
+        dataset.to_jsonl()
+
+
 def test_to_jsonl_rejects_text_that_is_not_utf8_encodable() -> None:
     dataset = EvaluationDataset(
         [EvaluationQuery("q-1", "bad\ud800text", relevant_document_ids={"doc-1"})]

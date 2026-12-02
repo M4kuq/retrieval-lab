@@ -181,13 +181,17 @@ class EvaluationDataset:
             if reference_answer is not None:
                 record["reference_answer"] = reference_answer
             if query.metadata:
-                record["metadata"] = dict(
-                    normalize_json_mapping(
+                try:
+                    normalized_metadata = normalize_json_mapping(
                         query.metadata,
                         field_name=f"query {query.id!r} metadata",
                         error_type=DatasetValidationError,
                     )
-                )
+                except RecursionError as exc:
+                    raise DatasetValidationError(
+                        f"query {query.id!r} metadata is cyclic"
+                    ) from exc
+                record["metadata"] = dict(normalized_metadata)
             records.append(_dumps_jsonl_record(record))
         return "\n".join(records) + "\n"
 
