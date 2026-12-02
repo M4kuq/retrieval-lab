@@ -307,7 +307,13 @@ class DatasetDraft:
             if query.reference_answer is not None:
                 record["reference_answer"] = query.reference_answer
             if query.metadata:
-                record["metadata"] = dict(query.metadata)
+                record["metadata"] = dict(
+                    normalize_json_mapping(
+                        query.metadata,
+                        field_name=f"DraftQuery[{query.id!r}].metadata",
+                        error_type=DatasetValidationError,
+                    )
+                )
             records.append(_dumps_jsonl_record(record))
         return "" if not records else "\n".join(records) + "\n"
 

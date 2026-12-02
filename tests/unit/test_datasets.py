@@ -327,17 +327,41 @@ def test_to_jsonl_rejects_non_finite_metadata_introduced_by_mutation() -> None:
     dataset = EvaluationDataset([query])
     query.metadata["tags"].append(float("nan"))  # type: ignore[attr-defined]
 
-    with pytest.raises(DatasetValidationError, match="strict JSON"):
+    with pytest.raises(DatasetValidationError, match="NaN or infinity"):
         dataset.to_jsonl()
 
 
 def test_to_jsonl_wraps_unserializable_grade_as_dataset_error() -> None:
+    import sys
+
     dataset = EvaluationDataset(
         [EvaluationQuery("q-1", "query", relevant_document_ids={"doc-1"})],
         relevance_grades_by_query={"q-1": {"doc-1": 10**5000}},
     )
 
-    with pytest.raises(DatasetValidationError, match="strict JSON"):
+    limit = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(1000)
+    try:
+        with pytest.raises(DatasetValidationError, match="strict JSON"):
+            dataset.to_jsonl()
+    finally:
+        sys.set_int_max_str_digits(limit)
+
+
+@pytest.mark.parametrize("mutated", [{1: "v"}, {"a", "b"}, float("inf")])
+def test_to_jsonl_revalidates_metadata_mutated_after_construction(
+    mutated: object,
+) -> None:
+    query = EvaluationQuery(
+        "q-1",
+        "query",
+        relevant_document_ids={"doc-1"},
+        metadata={"tags": ["a"]},
+    )
+    dataset = EvaluationDataset([query])
+    query.metadata["tags"].append(mutated)  # type: ignore[attr-defined]
+
+    with pytest.raises(DatasetValidationError):
         dataset.to_jsonl()
 
 
