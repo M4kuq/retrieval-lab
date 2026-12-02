@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -412,7 +413,12 @@ def _read_json_object(path: Path, *, max_bytes: int, label: str) -> dict[str, ob
     try:
         value = cast(
             object,
-            json.loads(text, object_pairs_hook=_unique_object),
+            json.loads(
+                text,
+                object_pairs_hook=_unique_object,
+                parse_constant=_reject_constant,
+                parse_float=_parse_float,
+            ),
         )
     except (json.JSONDecodeError, ValueError) as exc:
         raise DatasetValidationError(f"invalid {label} JSON: {exc}") from exc
@@ -445,13 +451,29 @@ def _loads_object(line: str, *, path: Path, line_number: int) -> dict[str, objec
     try:
         value = cast(
             object,
-            json.loads(line, object_pairs_hook=_unique_object),
+            json.loads(
+                line,
+                object_pairs_hook=_unique_object,
+                parse_constant=_reject_constant,
+                parse_float=_parse_float,
+            ),
         )
     except (json.JSONDecodeError, ValueError) as exc:
         raise _line_error(path, line_number, f"invalid JSON: {exc}") from exc
     if not isinstance(value, dict):
         raise _line_error(path, line_number, "record must be a JSON object")
     return value
+
+
+def _reject_constant(value: str) -> object:
+    raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
+
+
+def _parse_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+    return result
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:

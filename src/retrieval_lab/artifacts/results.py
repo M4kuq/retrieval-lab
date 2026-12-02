@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import stat
 import tempfile
@@ -76,12 +77,20 @@ def _reject_constant(value: str) -> object:
     raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
 
 
+def _parse_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+    return result
+
+
 def _parse_json(text: str) -> Mapping[str, object]:
     try:
         value = json.loads(
             text,
             object_pairs_hook=_object_pairs,
             parse_constant=_reject_constant,
+            parse_float=_parse_float,
         )
     except (json.JSONDecodeError, _DuplicateKey, TypeError, ValueError) as exc:
         raise EvaluationError(f"evaluation result JSON is invalid: {exc}") from exc

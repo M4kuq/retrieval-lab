@@ -462,6 +462,10 @@ def test_chunk_cache_distinguishes_missing_corrupt_and_unknown_schema(
             lambda text: text.removesuffix("\n")[:-1] + ',"extra":NaN}',
             id="non-finite-constant",
         ),
+        pytest.param(
+            lambda text: text.removesuffix("\n")[:-1] + ',"extra":1e400}',
+            id="non-finite-number",
+        ),
     ],
 )
 def test_chunk_cache_rejects_duplicate_keys_and_non_finite_constants(
