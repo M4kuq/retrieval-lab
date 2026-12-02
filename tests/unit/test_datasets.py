@@ -118,6 +118,22 @@ def test_to_jsonl_matches_finalized_draft_serialization() -> None:
     assert draft.finalize().to_jsonl() == draft.to_jsonl()
 
 
+def test_draft_serialization_escapes_unicode_line_boundaries(
+    tmp_path: Path,
+) -> None:
+    from retrieval_lab.dataset_authoring import DatasetDraft, DraftQuery
+
+    draft = DatasetDraft(
+        [DraftQuery(id="q-1", query="first\u2028second", relevance={"doc-1": 1})]
+    )
+
+    assert draft.finalize().to_jsonl() == draft.to_jsonl()
+    loaded = EvaluationDataset.from_jsonl(
+        _write(tmp_path / "draft.jsonl", draft.to_jsonl())
+    )
+    assert loaded.queries[0].query == "first\u2028second"
+
+
 def test_save_jsonl_creates_parents_and_round_trips(tmp_path: Path) -> None:
     dataset = EvaluationDataset(
         [EvaluationQuery("q-1", "query", relevant_document_ids={"doc-1"})]
@@ -131,26 +147,135 @@ def test_save_jsonl_creates_parents_and_round_trips(tmp_path: Path) -> None:
     assert EvaluationDataset.from_jsonl(target).to_jsonl() == dataset.to_jsonl()
 
 
-def test_save_jsonl_rejects_non_path_argument() -> None:
-    dataset = EvaluationDataset([_query()])
-
-    with pytest.raises(DatasetValidationError, match="must be a string or Path"):
-        dataset.save_jsonl(123)  # type: ignore[arg-type]
-
-
-def test_save_jsonl_wraps_write_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_to_jsonl_escapes_unicode_line_boundaries_and_round_trips(
+    tmp_path: Path,
 ) -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery(
+                "q-1",
+                "first\u2028second\u2029third\u0085fourth",
+                relevant_document_ids={"doc-1"},
+            )
+        ]
+    )
+
+    content = dataset.to_jsonl()
+
+    assert len(content.splitlines()) == 1
+    loaded = EvaluationDataset.from_jsonl(_write(tmp_path / "esc.jsonl", content))
+    assert loaded.queries == dataset.queries
+    assert loaded.to_jsonl() == content
+
+
+def test_to_jsonl_normalizes_decomposed_text_like_the_loader(
+    tmp_path: Path,
+) -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery(
+                "q-e\u0301",
+                "cafe\u0301",
+                relevant_document_ids={"doc-e\u0301"},
+            )
+        ]
+    )
+
+    loaded = EvaluationDataset.from_jsonl(
+        _write(tmp_path / "nfc.jsonl", dataset.to_jsonl())
+    )
+
+    assert loaded.queries[0].id == "q-é"
+    assert loaded.queries[0].query == "café"
+    assert loaded.to_jsonl() == dataset.to_jsonl()
+
+
+def test_to_jsonl_rejects_query_ids_colliding_after_nfc_normalization() -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery("q-é", "one", relevant_document_ids={"doc-1"}),
+            EvaluationQuery("q-e\u0301", "two", relevant_document_ids={"doc-1"}),
+        ]
+    )
+
+    with pytest.raises(DatasetValidationError, match="NFC"):
+        dataset.to_jsonl()
+
+
+def test_to_jsonl_rejects_relevance_ids_colliding_after_nfc_normalization() -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery(
+                "q-1",
+                "query",
+                relevant_document_ids={"doc-é", "doc-e\u0301"},
+            )
+        ],
+        relevance_grades_by_query={"q-1": {"doc-é": 1, "doc-e\u0301": 2}},
+    )
+
+    with pytest.raises(DatasetValidationError, match="NFC"):
+        dataset.to_jsonl()
+
+
+def test_to_jsonl_rejects_ids_outside_the_selected_relevance_level() -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery(
+                "q-1",
+                "query",
+                relevant_document_ids={"doc-1"},
+                relevant_chunk_ids={"chunk-1"},
+            )
+        ]
+    )
+
+    with pytest.raises(DatasetValidationError, match="cannot represent"):
+        dataset.to_jsonl()
+
+
+def test_save_jsonl_rejects_directory_path(tmp_path: Path) -> None:
     dataset = EvaluationDataset([_query()])
 
-    def failing_write_text(self: Path, *_args: object, **_kwargs: object) -> int:
-        raise OSError("write denied")
+    with pytest.raises(DatasetValidationError):
+        dataset.save_jsonl(tmp_path)
 
-    monkeypatch.setattr(Path, "write_text", failing_write_text)
+
+def test_save_jsonl_preserves_unrelated_temporary_file(tmp_path: Path) -> None:
+    dataset = EvaluationDataset([_query()])
+    unrelated = tmp_path / ".evaluation.jsonl.tmp"
+    unrelated.write_text("keep me", encoding="utf-8")
+
+    dataset.save_jsonl(tmp_path / "evaluation.jsonl")
+
+    assert unrelated.read_text(encoding="utf-8") == "keep me"
+
+
+def test_save_jsonl_wraps_encoding_failure_and_cleans_up(tmp_path: Path) -> None:
+    dataset = EvaluationDataset(
+        [EvaluationQuery("q-1", "bad\ud800text", relevant_document_ids={"doc-1"})]
+    )
 
     with pytest.raises(DatasetValidationError, match="cannot write dataset"):
         dataset.save_jsonl(tmp_path / "evaluation.jsonl")
-    assert not (tmp_path / ".evaluation.jsonl.tmp").exists()
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_save_jsonl_rejects_non_path_argument() -> None:
+    dataset = EvaluationDataset([_query()])
+
+    with pytest.raises(DatasetValidationError, match="cannot prepare dataset path"):
+        dataset.save_jsonl(123)  # type: ignore[arg-type]
+
+
+def test_save_jsonl_wraps_write_failure(tmp_path: Path) -> None:
+    dataset = EvaluationDataset([_query()])
+    target = tmp_path / "evaluation.jsonl"
+    target.mkdir()
+
+    with pytest.raises(DatasetValidationError, match="cannot write dataset"):
+        dataset.save_jsonl(target)
+    assert list(tmp_path.glob("*.tmp")) == []
 
 
 def test_from_jsonl_supports_chunk_relevance_and_optional_answer(

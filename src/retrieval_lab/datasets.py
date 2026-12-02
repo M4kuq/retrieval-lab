@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import tempfile
 import unicodedata
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
@@ -128,15 +130,41 @@ class EvaluationDataset:
         """Serialize in deterministic canonical evaluation JSONL."""
 
         records: list[str] = []
+        seen_query_ids: set[str] = set()
         for query in self.queries:
+            unselected_ids = (
+                query.relevant_chunk_ids
+                if self.relevance_level == "document"
+                else query.relevant_document_ids
+            )
+            if unselected_ids:
+                raise DatasetValidationError(
+                    f"query {query.id!r} has relevance IDs outside the "
+                    f"dataset's {self.relevance_level} level, which the "
+                    "native JSONL format cannot represent"
+                )
+            query_id = unicodedata.normalize("NFC", query.id)
+            if query_id in seen_query_ids:
+                raise DatasetValidationError(
+                    f"query IDs collide after NFC normalization: {query_id!r}"
+                )
+            seen_query_ids.add(query_id)
+            grades = self.relevance_grades_by_query[query.id]
+            normalized_grades = {
+                unicodedata.normalize("NFC", relevance_id): grade
+                for relevance_id, grade in grades.items()
+            }
+            if len(normalized_grades) != len(grades):
+                raise DatasetValidationError(
+                    f"relevance IDs for query {query.id!r} collide after "
+                    "NFC normalization"
+                )
             record: dict[str, object] = {
-                "query_id": query.id,
-                "query": query.query,
+                "query_id": query_id,
+                "query": unicodedata.normalize("NFC", query.query),
                 "relevant": [
                     {"id": relevance_id, "relevance": grade}
-                    for relevance_id, grade in sorted(
-                        self.relevance_grades_by_query[query.id].items()
-                    )
+                    for relevance_id, grade in sorted(normalized_grades.items())
                 ],
             }
             reference_answer = self.reference_answers_by_query.get(query.id)
@@ -144,14 +172,7 @@ class EvaluationDataset:
                 record["reference_answer"] = reference_answer
             if query.metadata:
                 record["metadata"] = dict(query.metadata)
-            records.append(
-                json.dumps(
-                    record,
-                    ensure_ascii=False,
-                    sort_keys=True,
-                    separators=(",", ":"),
-                )
-            )
+            records.append(_dumps_jsonl_record(record))
         return "\n".join(records) + "\n"
 
     def save_jsonl(self, path: str | Path) -> Path:
@@ -159,26 +180,36 @@ class EvaluationDataset:
 
         try:
             target = Path(path)
-        except TypeError as exc:
-            raise DatasetValidationError(
-                "dataset path must be a string or Path"
-            ) from exc
-        try:
             target.parent.mkdir(parents=True, exist_ok=True)
-        except OSError as exc:
+        except (OSError, TypeError, ValueError) as exc:
             raise DatasetValidationError(
-                f"cannot create dataset directory {target.parent}: {exc}"
+                f"cannot prepare dataset path {path!s}: {exc}"
             ) from exc
-        temporary = target.with_name(f".{target.name}.tmp")
+        temporary: Path | None = None
         try:
-            temporary.write_text(self.to_jsonl(), encoding="utf-8", newline="\n")
-            temporary.replace(target)
-        except OSError as exc:
-            with suppress(OSError):
-                temporary.unlink(missing_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                newline="",
+                dir=target.parent,
+                prefix=f".{target.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as stream:
+                temporary = Path(stream.name)
+                stream.write(self.to_jsonl())
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, target)
+            temporary = None
+        except (OSError, TypeError, ValueError) as exc:
             raise DatasetValidationError(
                 f"cannot write dataset {target}: {exc}"
             ) from exc
+        finally:
+            if temporary is not None:
+                with suppress(OSError):
+                    temporary.unlink(missing_ok=True)
         return target
 
     def relevance_for(self, query_id: str) -> Mapping[str, int]:
@@ -252,6 +283,20 @@ def validate_dataset(
             f"gold {dataset.relevance_level} IDs are missing from the corpus "
             f"({details}); add those records or correct the evaluation JSONL"
         )
+
+
+def _dumps_jsonl_record(record: Mapping[str, object]) -> str:
+    text = json.dumps(
+        record,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return (
+        text.replace("\u0085", "\\u0085")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def _validate_queries(

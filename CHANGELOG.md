@@ -16,7 +16,13 @@ Versioning once the first public release is published.
   directories. Datasets built programmatically or returned by the BEIR /
   MS MARCO / NQ benchmark loaders can now be saved and loaded back through
   `from_jsonl()` and the `dataset.format: native_jsonl` config pipeline,
-  with round-trip equality pinned by tests.
+  with round-trip equality pinned by tests. Export normalizes query and
+  relevance identifiers to NFC like the loader (rejecting identifiers that
+  would collide after normalization), rejects datasets whose queries carry
+  relevance IDs outside the dataset's selected level instead of silently
+  dropping them, and escapes U+0085 / U+2028 / U+2029 so every record stays
+  on one physical line; `DatasetDraft.to_jsonl()` now shares the same
+  record serialization.
 - Cache artifact loading now rejects duplicate JSON keys and
   non-finite constants (`NaN`, `Infinity`, `-Infinity`) as corrupt,
   matching the strict parsing of result, dataset, corpus, and dataset
