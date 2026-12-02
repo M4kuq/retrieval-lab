@@ -15,6 +15,7 @@ from retrieval_lab import (
     DenseRetrieverConfig,
     EvaluationConfig,
     EvaluationDataset,
+    EvaluationQuery,
     EvaluationRunner,
     ExperimentConfig,
     FixedSizeChunker,
@@ -102,6 +103,22 @@ def test_load_config_and_yaml_runner_are_deterministic(tmp_path: Path) -> None:
     assert result.metrics == direct.metrics
     assert result.manifest["config"]["experiment"]["cache_dir"] == "cache"  # type: ignore[index]
     assert str(tmp_path) not in result.to_json()
+
+
+def test_config_pipeline_loads_dataset_saved_with_save_jsonl(
+    tmp_path: Path,
+) -> None:
+    config_path = _write_fixture(tmp_path)
+    dataset = EvaluationDataset(
+        [EvaluationQuery("q1", "one", relevant_document_ids=frozenset({"a.txt"}))]
+    )
+    dataset.save_jsonl(tmp_path / "eval.jsonl")
+
+    result = EvaluationRunner.from_config(config_path).run()
+    direct = EvaluationRunner.from_config(load_config(config_path)).run()
+
+    assert result.metrics == direct.metrics
+    assert result.metrics["keyword"].recall_at(1) == 1.0
 
 
 def test_load_config_treats_null_include_as_omitted(tmp_path: Path) -> None:

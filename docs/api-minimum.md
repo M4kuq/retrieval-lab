@@ -323,7 +323,13 @@ uses explicit `id`, `text`, and optional `metadata` fields.
 
 `EvaluationDataset.from_jsonl()` accepts the canonical `query_id`, `query`, and
 graded `relevant` array. `validate()` checks every gold document or chunk ID
-against the supplied corpus.
+against the supplied corpus. `EvaluationDataset.to_jsonl()` serializes a
+dataset back to the same canonical format deterministically (queries in
+dataset order, relevance entries sorted by ID, keys sorted, UTF-8 text with a
+final newline), matching `DatasetDraft.to_jsonl()`, and `save_jsonl(path)`
+writes that text atomically as UTF-8, creating parent directories, so a
+dataset built programmatically or returned by a benchmark loader round-trips
+through `from_jsonl()` and the `dataset.format: native_jsonl` config pipeline.
 
 `evaluate_results()` accepts exactly one `RetrievedQueryResult` for every dataset
 query. It computes the same metrics and dataset hash as `EvaluationRunner` without

@@ -6,6 +6,7 @@ import json
 import math
 import unicodedata
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -122,6 +123,63 @@ class EvaluationDataset:
             relevance_grades_by_query=grades_by_query,
             reference_answers_by_query=answers_by_query,
         )
+
+    def to_jsonl(self) -> str:
+        """Serialize in deterministic canonical evaluation JSONL."""
+
+        records: list[str] = []
+        for query in self.queries:
+            record: dict[str, object] = {
+                "query_id": query.id,
+                "query": query.query,
+                "relevant": [
+                    {"id": relevance_id, "relevance": grade}
+                    for relevance_id, grade in sorted(
+                        self.relevance_grades_by_query[query.id].items()
+                    )
+                ],
+            }
+            reference_answer = self.reference_answers_by_query.get(query.id)
+            if reference_answer is not None:
+                record["reference_answer"] = reference_answer
+            if query.metadata:
+                record["metadata"] = dict(query.metadata)
+            records.append(
+                json.dumps(
+                    record,
+                    ensure_ascii=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+            )
+        return "\n".join(records) + "\n"
+
+    def save_jsonl(self, path: str | Path) -> Path:
+        """Atomically save canonical JSONL to ``path`` as UTF-8."""
+
+        try:
+            target = Path(path)
+        except TypeError as exc:
+            raise DatasetValidationError(
+                "dataset path must be a string or Path"
+            ) from exc
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise DatasetValidationError(
+                f"cannot create dataset directory {target.parent}: {exc}"
+            ) from exc
+        temporary = target.with_name(f".{target.name}.tmp")
+        try:
+            temporary.write_text(self.to_jsonl(), encoding="utf-8", newline="\n")
+            temporary.replace(target)
+        except OSError as exc:
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
+            raise DatasetValidationError(
+                f"cannot write dataset {target}: {exc}"
+            ) from exc
+        return target
 
     def relevance_for(self, query_id: str) -> Mapping[str, int]:
         """Return the positive graded judgments for one query identifier."""

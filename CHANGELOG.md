@@ -9,6 +9,14 @@ Versioning once the first public release is published.
 
 ### Added
 
+- `EvaluationDataset` now has the writing counterpart to `from_jsonl()`:
+  `to_jsonl()` serializes deterministically in the canonical native format
+  (the same serialization `DatasetDraft.to_jsonl()` produces), and
+  `save_jsonl(path)` writes it atomically as UTF-8, creating parent
+  directories. Datasets built programmatically or returned by the BEIR /
+  MS MARCO / NQ benchmark loaders can now be saved and loaded back through
+  `from_jsonl()` and the `dataset.format: native_jsonl` config pipeline,
+  with round-trip equality pinned by tests.
 - Cache artifact loading now rejects duplicate JSON keys and
   non-finite constants (`NaN`, `Infinity`, `-Infinity`) as corrupt,
   matching the strict parsing of result, dataset, corpus, and dataset

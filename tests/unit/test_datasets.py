@@ -40,6 +40,119 @@ def test_from_jsonl_preserves_grades_answer_metadata_and_is_immutable(
         dataset.relevance_level = "chunk"  # type: ignore[misc]
 
 
+def test_to_jsonl_is_deterministic_and_round_trips(tmp_path: Path) -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery(
+                "q-2",
+                "別の質問",
+                relevant_document_ids={"doc-1"},
+                metadata={"tags": ["b", "a"], "score": 1.5},
+            ),
+            EvaluationQuery(
+                "q-1",
+                "再設定方法は?",
+                relevant_document_ids={"doc-2", "doc-1"},
+            ),
+        ],
+        relevance_grades_by_query={
+            "q-2": {"doc-1": 1},
+            "q-1": {"doc-2": 1, "doc-1": 3},
+        },
+        reference_answers_by_query={"q-1": "設定画面から行う。"},
+    )
+
+    content = dataset.to_jsonl()
+
+    assert content == (
+        '{"metadata":{"score":1.5,"tags":["b","a"]},"query":"別の質問",'
+        '"query_id":"q-2","relevant":[{"id":"doc-1","relevance":1}]}\n'
+        '{"query":"再設定方法は?","query_id":"q-1",'
+        '"reference_answer":"設定画面から行う。",'
+        '"relevant":[{"id":"doc-1","relevance":3},'
+        '{"id":"doc-2","relevance":1}]}\n'
+    )
+    assert content == dataset.to_jsonl()
+
+    loaded = EvaluationDataset.from_jsonl(_write(tmp_path / "round.jsonl", content))
+
+    assert loaded.queries == dataset.queries
+    assert loaded.relevance_level == dataset.relevance_level
+    assert loaded.relevance_grades_by_query == dataset.relevance_grades_by_query
+    assert loaded.reference_answers_by_query == dataset.reference_answers_by_query
+    assert loaded.to_jsonl() == content
+
+
+def test_to_jsonl_round_trips_chunk_relevance(tmp_path: Path) -> None:
+    dataset = EvaluationDataset(
+        [EvaluationQuery("q-1", "query", relevant_chunk_ids={"chunk-2", "chunk-1"})],
+        relevance_level="chunk",
+        relevance_grades_by_query={"q-1": {"chunk-2": 2, "chunk-1": 1}},
+    )
+
+    loaded = EvaluationDataset.from_jsonl(
+        _write(tmp_path / "chunks.jsonl", dataset.to_jsonl()),
+        relevance_level="chunk",
+    )
+
+    assert loaded.queries == dataset.queries
+    assert loaded.relevance_grades_by_query == dataset.relevance_grades_by_query
+    assert loaded.to_jsonl() == dataset.to_jsonl()
+
+
+def test_to_jsonl_matches_finalized_draft_serialization() -> None:
+    from retrieval_lab.dataset_authoring import DatasetDraft, DraftQuery
+
+    draft = DatasetDraft(
+        [
+            DraftQuery(
+                id="q-1",
+                query="query",
+                relevance={"doc-2": 1, "doc-1": 3},
+                reference_answer="answer",
+                metadata={"category": "how-to"},
+            )
+        ]
+    )
+
+    assert draft.finalize().to_jsonl() == draft.to_jsonl()
+
+
+def test_save_jsonl_creates_parents_and_round_trips(tmp_path: Path) -> None:
+    dataset = EvaluationDataset(
+        [EvaluationQuery("q-1", "query", relevant_document_ids={"doc-1"})]
+    )
+    target = tmp_path / "nested" / "evaluation.jsonl"
+
+    saved = dataset.save_jsonl(target)
+
+    assert saved == target
+    assert target.read_text(encoding="utf-8") == dataset.to_jsonl()
+    assert EvaluationDataset.from_jsonl(target).to_jsonl() == dataset.to_jsonl()
+
+
+def test_save_jsonl_rejects_non_path_argument() -> None:
+    dataset = EvaluationDataset([_query()])
+
+    with pytest.raises(DatasetValidationError, match="must be a string or Path"):
+        dataset.save_jsonl(123)  # type: ignore[arg-type]
+
+
+def test_save_jsonl_wraps_write_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dataset = EvaluationDataset([_query()])
+
+    def failing_write_text(self: Path, *_args: object, **_kwargs: object) -> int:
+        raise OSError("write denied")
+
+    monkeypatch.setattr(Path, "write_text", failing_write_text)
+
+    with pytest.raises(DatasetValidationError, match="cannot write dataset"):
+        dataset.save_jsonl(tmp_path / "evaluation.jsonl")
+    assert not (tmp_path / ".evaluation.jsonl.tmp").exists()
+
+
 def test_from_jsonl_supports_chunk_relevance_and_optional_answer(
     tmp_path: Path,
 ) -> None:
