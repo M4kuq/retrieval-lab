@@ -131,6 +131,7 @@ class EvaluationDataset:
 
         records: list[str] = []
         seen_query_ids: set[str] = set()
+        relevance_spellings: dict[str, str] = {}
         for query in self.queries:
             unselected_ids = (
                 query.relevant_chunk_ids
@@ -159,6 +160,15 @@ class EvaluationDataset:
                     f"relevance IDs for query {query.id!r} collide after "
                     "NFC normalization"
                 )
+            for original_id, normalized_id in zip(
+                grades, normalized_grades, strict=True
+            ):
+                previous = relevance_spellings.setdefault(normalized_id, original_id)
+                if previous != original_id:
+                    raise DatasetValidationError(
+                        f"relevance IDs {previous!r} and {original_id!r} "
+                        "collide after NFC normalization"
+                    )
             record: dict[str, object] = {
                 "query_id": query_id,
                 "query": unicodedata.normalize("NFC", query.query),
@@ -173,7 +183,14 @@ class EvaluationDataset:
             if query.metadata:
                 record["metadata"] = dict(query.metadata)
             records.append(_dumps_jsonl_record(record))
-        return "\n".join(records) + "\n"
+        text = "\n".join(records) + "\n"
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise DatasetValidationError(
+                "dataset contains text that cannot be encoded as UTF-8"
+            ) from exc
+        return text
 
     def save_jsonl(self, path: str | Path) -> Path:
         """Atomically save canonical JSONL to ``path`` as UTF-8."""
@@ -193,7 +210,7 @@ class EvaluationDataset:
                 encoding="utf-8",
                 newline="",
                 dir=target.parent,
-                prefix=f".{target.name}.",
+                prefix=".retrieval-lab-",
                 suffix=".tmp",
                 delete=False,
             ) as stream:

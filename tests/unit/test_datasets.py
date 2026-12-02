@@ -317,14 +317,47 @@ def test_save_jsonl_preserves_unrelated_temporary_file(tmp_path: Path) -> None:
     assert unrelated.read_text(encoding="utf-8") == "keep me"
 
 
-def test_save_jsonl_wraps_encoding_failure_and_cleans_up(tmp_path: Path) -> None:
+def test_to_jsonl_rejects_text_that_is_not_utf8_encodable() -> None:
     dataset = EvaluationDataset(
         [EvaluationQuery("q-1", "bad\ud800text", relevant_document_ids={"doc-1"})]
     )
 
-    with pytest.raises(DatasetValidationError, match="cannot write dataset"):
-        dataset.save_jsonl(tmp_path / "evaluation.jsonl")
-    assert list(tmp_path.glob("*.tmp")) == []
+    with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
+        dataset.to_jsonl()
+
+
+def test_save_jsonl_rejects_unencodable_dataset_before_creating_directories(
+    tmp_path: Path,
+) -> None:
+    dataset = EvaluationDataset(
+        [EvaluationQuery("q-1", "bad\ud800text", relevant_document_ids={"doc-1"})]
+    )
+    target = tmp_path / "nested" / "evaluation.jsonl"
+
+    with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
+        dataset.save_jsonl(target)
+    assert not (tmp_path / "nested").exists()
+
+
+def test_to_jsonl_rejects_relevance_ids_colliding_across_queries() -> None:
+    dataset = EvaluationDataset(
+        [
+            EvaluationQuery("q-1", "one", relevant_document_ids={"doc-é"}),
+            EvaluationQuery("q-2", "two", relevant_document_ids={"doc-e\u0301"}),
+        ]
+    )
+
+    with pytest.raises(DatasetValidationError, match="NFC"):
+        dataset.to_jsonl()
+
+
+def test_save_jsonl_supports_near_limit_file_names(tmp_path: Path) -> None:
+    dataset = EvaluationDataset([_query()])
+    target = tmp_path / ("a" * 249 + ".jsonl")
+
+    dataset.save_jsonl(target)
+
+    assert target.read_text(encoding="utf-8") == dataset.to_jsonl()
 
 
 def test_save_jsonl_rejects_non_path_argument() -> None:
