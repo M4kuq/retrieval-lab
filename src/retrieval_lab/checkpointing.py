@@ -38,6 +38,23 @@ _FORMAT_NAME = "retrieval-lab-evaluation-checkpoint"
 _FORMAT_VERSION = 1
 
 
+class _DuplicateKey(ValueError):
+    pass
+
+
+def _object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateKey(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value: str) -> object:
+    raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
+
+
 def _sync_directory(directory: Path) -> None:
     if os.name != "posix":
         return
@@ -236,13 +253,21 @@ class EvaluationCheckpoint:
                     f"{self._path}:{line_number}: checkpoint is not valid UTF-8"
                 ) from None
             try:
-                parsed = json.loads(text)
+                parsed = json.loads(
+                    text,
+                    object_pairs_hook=_object_pairs,
+                    parse_constant=_reject_constant,
+                )
             except json.JSONDecodeError:
                 if is_last and line_number > 1:
                     # A crash during append can leave one torn final
                     # line; drop it and keep every complete record.
                     self._truncate(offset)
                     break
+                raise EvaluationError(
+                    f"{self._path}:{line_number}: invalid JSON in checkpoint"
+                ) from None
+            except ValueError:
                 raise EvaluationError(
                     f"{self._path}:{line_number}: invalid JSON in checkpoint"
                 ) from None

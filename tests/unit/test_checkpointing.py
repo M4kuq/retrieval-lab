@@ -79,6 +79,38 @@ def test_checkpoint_rejects_foreign_or_corrupt_files(tmp_path: Path) -> None:
         EvaluationCheckpoint(mid_corrupt, fingerprint=FINGERPRINT)
 
 
+def test_checkpoint_rejects_duplicate_keys_and_non_finite_constants(
+    tmp_path: Path,
+) -> None:
+    record_dup = tmp_path / "record-dup.jsonl"
+    record_dup.write_text(
+        _header_line()
+        + "\n"
+        + '{"query_id": "q1", "query_id": "q2", "retrieved_document_ids": ["d1"]}\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(EvaluationError, match="invalid JSON"):
+        EvaluationCheckpoint(record_dup, fingerprint=FINGERPRINT)
+    assert "q2" in record_dup.read_text(encoding="utf-8")
+
+    header_dup = tmp_path / "header-dup.jsonl"
+    header_dup.write_text(
+        '{"format": "retrieval-lab-evaluation-checkpoint", "version": 1, '
+        '"fingerprint": "other", "fingerprint": "' + FINGERPRINT + '"}\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(EvaluationError, match="invalid JSON"):
+        EvaluationCheckpoint(header_dup, fingerprint=FINGERPRINT)
+
+    non_finite = tmp_path / "non-finite.jsonl"
+    non_finite.write_text(
+        _header_line() + "\n" + '{"query_id": "q1", "retrieved_document_ids": [NaN]}\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(EvaluationError, match="invalid JSON"):
+        EvaluationCheckpoint(non_finite, fingerprint=FINGERPRINT)
+
+
 def test_checkpoint_drops_torn_final_line(tmp_path: Path) -> None:
     path = tmp_path / "torn.jsonl"
     checkpoint = EvaluationCheckpoint(path, fingerprint=FINGERPRINT)
