@@ -253,6 +253,13 @@ def _reject_constant(value: str) -> object:
     raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
 
 
+def _parse_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+    return result
+
+
 def _read_json(path: Path, *, max_bytes: int | None = None) -> CacheRead:
     limit = _cache_max_bytes(max_bytes)
     if not path.exists():
@@ -263,6 +270,7 @@ def _read_json(path: Path, *, max_bytes: int | None = None) -> CacheRead:
             raw.decode("utf-8"),
             object_pairs_hook=_object_pairs,
             parse_constant=_reject_constant,
+            parse_float=_parse_float,
         )
     except _CacheReadLimitError as exc:
         return CacheRead(CacheStatus.CORRUPT, reason=str(exc))

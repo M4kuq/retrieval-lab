@@ -383,6 +383,16 @@ def test_save_json_wraps_low_level_write_errors(tmp_path: Path) -> None:
         _result().save_json(directory)
 
 
+def test_load_result_rejects_overflowing_json_number(tmp_path: Path) -> None:
+    path = tmp_path / "result.json"
+    text = _result().to_json().replace('"hit_rate@1": 0.5', '"hit_rate@1": 1e400')
+    assert "1e400" in text
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(EvaluationError, match="non-finite JSON number"):
+        EvaluationResult.load_json(path)
+
+
 def test_load_result_rejects_known_oversize_before_reading(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

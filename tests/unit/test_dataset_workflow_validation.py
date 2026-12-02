@@ -309,6 +309,9 @@ def test_review_relevance_validation(
         ("{", "invalid dataset manifest JSON"),
         ("[]", "dataset manifest must be a JSON object"),
         ('{"a":1,"a":2}', "duplicate JSON key"),
+        ('{"a":NaN}', "non-finite JSON constant"),
+        ('{"a":Infinity}', "non-finite JSON constant"),
+        ('{"a":1e400}', "non-finite JSON number"),
     ],
 )
 def test_invalid_manifest_json_is_rejected(
@@ -345,6 +348,14 @@ def test_manifest_must_be_utf8(tmp_path: Path) -> None:
         (
             '{"query_id":"q-1","query":"query","relevant":[],"query_id":"q-2"}\n',
             "duplicate JSON key",
+        ),
+        (
+            '{"query_id":"q-1","query":"query","relevant":[],"metadata":{"s":NaN}}\n',
+            "non-finite JSON constant",
+        ),
+        (
+            '{"query_id":"q-1","query":"query","relevant":[],"metadata":{"s":1e400}}\n',
+            "non-finite JSON number",
         ),
     ],
 )
