@@ -101,6 +101,24 @@ def test_load_beir_dataset_rejects_duplicate_keys_and_non_finite_constants(
     with pytest.raises(DatasetValidationError, match="non-finite JSON constant"):
         load_beir_dataset(infinite_query)
 
+    negative_infinite = _write_beir_raw(
+        tmp_path / "negative-infinite",
+        corpus='{"_id": "d1", "text": "first body", "score": -Infinity}\n',
+        queries=queries,
+        qrels=qrels,
+    )
+    with pytest.raises(DatasetValidationError, match="non-finite JSON constant"):
+        load_beir_dataset(negative_infinite)
+
+    overflow = _write_beir_raw(
+        tmp_path / "overflow",
+        corpus='{"_id": "d1", "text": "first body", "score": 1e400}\n',
+        queries=queries,
+        qrels=qrels,
+    )
+    with pytest.raises(DatasetValidationError, match="non-finite JSON number"):
+        load_beir_dataset(overflow)
+
 
 def test_load_beir_dataset_converts_records(beir_dir: Path) -> None:
     benchmark = load_beir_dataset(beir_dir)

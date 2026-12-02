@@ -21,6 +21,7 @@ on other platforms the durability guarantee covers process crashes.
 from __future__ import annotations
 
 import json
+import math
 import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -53,6 +54,13 @@ def _object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 def _reject_constant(value: str) -> object:
     raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
+
+
+def _parse_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+    return result
 
 
 def _sync_directory(directory: Path) -> None:
@@ -257,6 +265,7 @@ class EvaluationCheckpoint:
                     text,
                     object_pairs_hook=_object_pairs,
                     parse_constant=_reject_constant,
+                    parse_float=_parse_float,
                 )
             except json.JSONDecodeError:
                 if is_last and line_number > 1:
@@ -267,9 +276,9 @@ class EvaluationCheckpoint:
                 raise EvaluationError(
                     f"{self._path}:{line_number}: invalid JSON in checkpoint"
                 ) from None
-            except ValueError:
+            except ValueError as error:
                 raise EvaluationError(
-                    f"{self._path}:{line_number}: invalid JSON in checkpoint"
+                    f"{self._path}:{line_number}: invalid JSON in checkpoint: {error}"
                 ) from None
             offset += len(piece) + 1
             if line_number == 1:
