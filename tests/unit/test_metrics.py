@@ -150,6 +150,25 @@ def test_metrics_materialize_a_one_shot_relevant_iterable() -> None:
         recall_at_k(("a",), iter(["a", "a"]), 1)
 
 
+@pytest.mark.parametrize("relevant", [["", ""], [1, 1]])
+def test_metrics_report_invalid_before_duplicate_relevant_identifiers(
+    relevant: list[object],
+) -> None:
+    with pytest.raises(ValueError, match="non-empty strings"):
+        recall_at_k(("a",), relevant, 1)  # type: ignore[arg-type]
+
+
+class _UnhashableString(str):
+    __hash__ = None  # type: ignore[assignment]
+
+
+def test_metrics_reject_unhashable_string_identifiers() -> None:
+    with pytest.raises(ValueError, match="non-empty strings"):
+        recall_at_k((_UnhashableString("a"),), {"a"}, 1)
+    with pytest.raises(ValueError, match="non-empty strings"):
+        recall_at_k(("a",), [_UnhashableString("a")], 1)
+
+
 @pytest.mark.parametrize(
     "metric", [hit_rate_at_k, recall_at_k, precision_at_k, f1_at_k]
 )
