@@ -20,7 +20,7 @@ ChunkerType = Literal["recursive_characters", "sentence_boundary"]
 DatasetFormat = Literal["native_jsonl"]
 RelevanceLevel = Literal["document", "chunk"]
 RetrieverType = Literal["keyword", "bm25", "dense", "hybrid"]
-SUPPORTED_METRICS = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap")
+SUPPORTED_METRICS = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap", "f1")
 SUPPORTED_LATENCY_METRICS = (
     "latency_mean_ms",
     "latency_p50_ms",
@@ -328,7 +328,7 @@ class EvaluationConfig:
         if set(self.metrics) != set(SUPPORTED_METRICS):
             raise ConfigurationError(
                 "evaluation.metrics must contain hit_rate, recall, precision, mrr, "
-                "ndcg, and ap in v0.1"
+                "ndcg, ap, and f1 in v0.1"
             )
         if isinstance(self.repetitions, bool) or self.repetitions != 1:
             raise ConfigurationError("evaluation.repetitions must be 1 in v0.1")

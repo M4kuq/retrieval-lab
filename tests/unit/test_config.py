@@ -58,7 +58,7 @@ def _write_fixture(tmp_path: Path, *, extra: str = "") -> Path:
         "    type: keyword",
         "evaluation:",
         "  top_k: [1, 3]",
-        "  metrics: [hit_rate, recall, precision, mrr, ndcg, ap]",
+        "  metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1]",
         "  repetitions: 1",
         "  concurrency: 1",
         "quality_gates:",
@@ -266,7 +266,7 @@ def test_config_supports_windows_relative_path_spelling(tmp_path: Path) -> None:
         ("type: keyword", "type: keyword\n    batch_size: 2", "batch_size"),
         ("formats: [json, csv, html]", "formats: [xml]", "report.formats"),
         (
-            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap]",
+            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1]",
             "metrics: [recall]",
             "evaluation.metrics",
         ),
@@ -816,14 +816,14 @@ def test_config_rejects_quality_gate_for_unknown_retriever(tmp_path: Path) -> No
     [
         ("ndcg", "must be a list of strings", None),
         (
-            "[hit_rate, recall, precision, mrr, ndcg, ap, bogus]",
+            "[hit_rate, recall, precision, mrr, ndcg, ap, f1, bogus]",
             "unsupported metric 'bogus'",
             None,
         ),
         (
-            "[hit_rate, hit_rate, recall, precision, mrr, ndcg, ap]",
+            "[hit_rate, hit_rate, recall, precision, mrr, ndcg, ap, f1]",
             "must not contain duplicates",
-            "must contain all six",
+            "must contain all seven",
         ),
     ],
 )
@@ -833,7 +833,7 @@ def test_config_rejects_invalid_metrics(
     path = _write_fixture(tmp_path)
     path.write_text(
         path.read_text(encoding="utf-8").replace(
-            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap]",
+            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1]",
             f"metrics: {metrics}",
         ),
         encoding="utf-8",

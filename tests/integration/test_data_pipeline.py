@@ -61,6 +61,7 @@ def test_jsonl_dataset_runs_keyword_bm25_and_precomputed_evaluation(
     assert retrieved.manifest["dataset_hash"] == precomputed.manifest["dataset_hash"]
     assert set(retrieved.metrics["bm25"].metrics_by_cutoff[1]) == {
         "ap",
+        "f1",
         "hit_rate",
         "mrr",
         "ndcg",

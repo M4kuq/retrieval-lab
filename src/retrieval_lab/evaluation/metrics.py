@@ -78,6 +78,20 @@ def precision_at_k(
     return hits / k
 
 
+def f1_at_k(
+    retrieved_ids: Sequence[str], relevant_ids: Collection[str], k: int
+) -> float:
+    """Return the harmonic mean of precision@k and recall@k; 0.0 when both are 0."""
+
+    retrieved, relevant = _binary_inputs(retrieved_ids, relevant_ids, k)
+    hits = sum(identifier in relevant for identifier in retrieved[:k])
+    if hits == 0:
+        return 0.0
+    precision = hits / k
+    recall = hits / len(relevant)
+    return 2.0 * precision * recall / (precision + recall)
+
+
 def reciprocal_rank(
     retrieved_ids: Sequence[str],
     relevant_ids: Collection[str],

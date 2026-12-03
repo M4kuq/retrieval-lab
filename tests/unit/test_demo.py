@@ -263,6 +263,7 @@ def test_metric_explanations_cover_public_retrieval_metrics() -> None:
     explanations = retrieval_metric_explanations()
 
     assert set(explanations) == {
+        "f1",
         "hit_rate",
         "map",
         "mrr",

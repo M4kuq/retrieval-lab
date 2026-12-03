@@ -7,6 +7,7 @@ import pytest
 
 from retrieval_lab.metrics import (
     average_precision_at_k,
+    f1_at_k,
     hit_rate_at_k,
     ndcg_at_k,
     precision_at_k,
@@ -26,6 +27,30 @@ def test_binary_metrics_match_hand_calculated_example() -> None:
     assert reciprocal_rank(RETRIEVED, RELEVANT) == 0.5
     assert reciprocal_rank(RETRIEVED, RELEVANT, 1) == 0.0
     assert average_precision_at_k(RETRIEVED, RELEVANT, 3) == pytest.approx(7 / 12)
+
+
+def test_f1_matches_hand_calculated_example() -> None:
+    # At k=3: precision 2/3, recall 1.0, so F1 = 2 * (2/3) / (2/3 + 1) = 0.8.
+    assert f1_at_k(RETRIEVED, RELEVANT, 3) == pytest.approx(0.8)
+    assert f1_at_k(RETRIEVED, RELEVANT, 1) == 0.0
+
+
+def test_f1_is_zero_when_precision_and_recall_are_both_zero() -> None:
+    assert f1_at_k(("x", "y"), frozenset({"a"}), 2) == 0.0
+    assert f1_at_k((), frozenset({"a"}), 2) == 0.0
+
+
+def test_f1_agrees_with_precision_and_recall() -> None:
+    for retrieved, relevant, _, k in _generated_cases():
+        precision = precision_at_k(retrieved, relevant, k)
+        recall = recall_at_k(retrieved, relevant, k)
+        expected = (
+            0.0
+            if precision + recall == 0.0
+            else 2.0 * precision * recall / (precision + recall)
+        )
+        assert f1_at_k(retrieved, relevant, k) == pytest.approx(expected)
+        assert 0.0 <= f1_at_k(retrieved, relevant, k) <= 1.0
 
 
 def test_precision_counts_missing_positions_as_non_relevant() -> None:
@@ -117,7 +142,9 @@ def test_metrics_reject_duplicate_or_invalid_relevant_identifiers() -> None:
         recall_at_k(("a",), {""}, 1)
 
 
-@pytest.mark.parametrize("metric", [hit_rate_at_k, recall_at_k, precision_at_k])
+@pytest.mark.parametrize(
+    "metric", [hit_rate_at_k, recall_at_k, precision_at_k, f1_at_k]
+)
 @pytest.mark.parametrize("k", [0, -1, True, 1.5])
 def test_binary_metric_rejects_invalid_cutoff(metric: object, k: object) -> None:
     with pytest.raises(ValueError, match="positive integer"):
@@ -130,6 +157,7 @@ def test_binary_metric_rejects_invalid_cutoff(metric: object, k: object) -> None
         hit_rate_at_k,
         recall_at_k,
         precision_at_k,
+        f1_at_k,
         reciprocal_rank,
         average_precision_at_k,
     ],
@@ -145,6 +173,7 @@ def test_binary_metric_rejects_empty_relevance(metric: object) -> None:
         hit_rate_at_k,
         recall_at_k,
         precision_at_k,
+        f1_at_k,
         reciprocal_rank,
         average_precision_at_k,
     ],
@@ -209,6 +238,7 @@ def test_generated_metrics_stay_within_unit_interval() -> None:
             precision_at_k(retrieved, relevant, k),
             reciprocal_rank(retrieved, relevant, k),
             average_precision_at_k(retrieved, relevant, k),
+            f1_at_k(retrieved, relevant, k),
             ndcg_at_k(retrieved, grades, k),
         )
         assert all(0.0 <= value <= 1.0 for value in values)

@@ -669,7 +669,7 @@ def _validate_benchmark_run(
         raise EvaluationError(f"{path}.metrics keys differ from benchmark retrievers")
     expected_metric_keys = {
         f"{metric}@{cutoff}"
-        for metric in ("ap", "hit_rate", "mrr", "ndcg", "precision", "recall")
+        for metric in ("ap", "f1", "hit_rate", "mrr", "ndcg", "precision", "recall")
         for cutoff in top_k
     }
     for retriever, values in metrics.items():

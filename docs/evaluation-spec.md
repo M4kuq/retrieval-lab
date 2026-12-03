@@ -28,6 +28,7 @@ For a ranked identifier sequence `R`, positive relevant set `G`, and cutoff `k`:
 - MRR@k is the reciprocal rank of the first relevant item in `R[:k]`, or 0.
 - nDCG@k uses gain `2**relevance - 1` and logarithmic discount `log2(rank + 1)`.
 - AP@k averages precision at each relevant hit and divides by `min(|G|, k)`.
+- F1@k is the harmonic mean of Precision@k and Recall@k, or 0 when both are 0.
 
 The dataset contract requires at least one positive relevant item, so public metric
 functions reject an empty relevant set instead of inventing a denominator.
@@ -62,6 +63,6 @@ sentence-sized token. Callers may replace the tokenizer.
 ## Shared evaluation engine
 
 Runner-based and precomputed-result evaluation calculate HitRate, Recall,
-Precision, MRR, nDCG, and AP through the same implementation. Their dataset hash
+Precision, MRR, nDCG, AP, and F1 through the same implementation. Their dataset hash
 uses canonical query text, metadata, and graded relevance, allowing the same qrels
 to be identified across both entry points.

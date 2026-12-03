@@ -9,6 +9,12 @@ Versioning once the first public release is published.
 
 ### Added
 
+- F1@k as a seventh retrieval metric: `f1_at_k()` returns the harmonic
+  mean of precision@k and recall@k (0.0 when both are 0), the shared
+  evaluation engine reports it as `f1`, and it is accepted everywhere
+  the other metrics are — config `evaluation.metrics`, quality-gate
+  names such as `f1@5`, benchmark reports, and demo explanations.
+
 - `EvaluationDataset` now has the writing counterpart to `from_jsonl()`:
   `to_jsonl()` serializes deterministically in the canonical native format
   (the same serialization `DatasetDraft.to_jsonl()` produces), and
