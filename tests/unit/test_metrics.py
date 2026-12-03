@@ -144,6 +144,12 @@ def test_metrics_reject_duplicate_or_invalid_relevant_identifiers() -> None:
         recall_at_k(("a",), [["a"]], 1)  # type: ignore[list-item]
 
 
+def test_metrics_materialize_a_one_shot_relevant_iterable() -> None:
+    assert recall_at_k(("a",), iter(["a", "b"]), 1) == 0.5
+    with pytest.raises(ValueError, match="must be unique"):
+        recall_at_k(("a",), iter(["a", "a"]), 1)
+
+
 @pytest.mark.parametrize(
     "metric", [hit_rate_at_k, recall_at_k, precision_at_k, f1_at_k]
 )

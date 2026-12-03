@@ -256,7 +256,11 @@ cut.
   containing an unhashable element (such as a list) with the documented
   `ValueError` for non-string identifiers, instead of leaking a
   `TypeError` from building a `frozenset` before the element check.
-  Valid inputs and every other error case are unchanged.
+  Two side effects of validating elements first: an input that is both
+  duplicated and non-string now raises the non-string error instead of
+  the uniqueness error, and a one-shot iterable (such as a generator)
+  is materialized once and evaluated like the equivalent collection
+  instead of failing on `len()`. Valid collection inputs are unchanged.
 
 ### Added
 
