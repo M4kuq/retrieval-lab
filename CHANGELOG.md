@@ -250,6 +250,15 @@ cut.
 
 ### Fixed
 
+- The typed configuration models (`EvaluationConfig.top_k` and
+  `.metrics`, `HybridRetrieverConfig.sources`, `ReportConfig.formats`,
+  and the retriever-name and quality-gate cross-checks in
+  `RetrievalConfig`) now reject an element that passes the type check
+  but is unhashable (such as a `str` or `int` subclass whose `__hash__`
+  is disabled) with the documented `ConfigurationError` for that field,
+  instead of leaking a `TypeError` from building a set during
+  validation.
+
 - The binary metric functions (`hit_rate_at_k`, `recall_at_k`,
   `precision_at_k`, `f1_at_k`, `reciprocal_rank`, and
   `average_precision_at_k`) now reject a relevant-identifiers collection
