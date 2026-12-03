@@ -8,10 +8,10 @@ recorded in an evaluation manifest.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
-from typing import Literal, TypeAlias
+from typing import Literal, TypeAlias, TypeVar
 
 from retrieval_lab.domain import JSONValue
 from retrieval_lab.exceptions import ConfigurationError
@@ -29,6 +29,16 @@ SUPPORTED_LATENCY_METRICS = (
     "latency_max_ms",
 )
 SUPPORTED_REPORT_FORMATS = ("json", "csv", "html")
+
+
+_ValueT = TypeVar("_ValueT")
+
+
+def _unique_set(values: Iterable[_ValueT], error_message: str) -> set[_ValueT]:
+    try:
+        return set(values)
+    except TypeError as exc:
+        raise ConfigurationError(error_message) from exc
 
 
 def _non_empty(value: object, field_name: str) -> str:
@@ -279,7 +289,11 @@ class HybridRetrieverConfig:
             not isinstance(value, str) or not value.strip() for value in self.sources
         ):
             raise ConfigurationError("retriever.sources must contain non-empty strings")
-        if len(set(self.sources)) != len(self.sources):
+        if len(
+            _unique_set(
+                self.sources, "retriever.sources must contain non-empty strings"
+            )
+        ) != len(self.sources):
             raise ConfigurationError("retriever.sources must not contain duplicates")
         object.__setattr__(self, "sources", tuple(self.sources))
         _positive(self.rrf_k, "retriever.rrf_k")
@@ -312,7 +326,9 @@ class EvaluationConfig:
             isinstance(k, bool) or not isinstance(k, int) or k <= 0 for k in self.top_k
         ):
             raise ConfigurationError("evaluation.top_k must contain positive integers")
-        if len(set(self.top_k)) != len(self.top_k):
+        if len(
+            _unique_set(self.top_k, "evaluation.top_k must contain positive integers")
+        ) != len(self.top_k):
             raise ConfigurationError("evaluation.top_k must not contain duplicates")
         if isinstance(self.metrics, (str, bytes)) or not isinstance(
             self.metrics, Sequence
@@ -324,9 +340,12 @@ class EvaluationConfig:
             raise ConfigurationError(
                 "evaluation.metrics must contain non-empty strings"
             )
-        if len(set(self.metrics)) != len(self.metrics):
+        metric_set = _unique_set(
+            self.metrics, "evaluation.metrics must contain non-empty strings"
+        )
+        if len(metric_set) != len(self.metrics):
             raise ConfigurationError("evaluation.metrics must not contain duplicates")
-        if set(self.metrics) not in (set(SUPPORTED_METRICS), set(LEGACY_METRICS)):
+        if metric_set not in (set(SUPPORTED_METRICS), set(LEGACY_METRICS)):
             raise ConfigurationError(
                 "evaluation.metrics must contain hit_rate, recall, precision, mrr, "
                 "ndcg, ap, and f1 in v0.1"
@@ -412,9 +431,12 @@ class ReportConfig:
             not isinstance(value, str) or not value.strip() for value in self.formats
         ):
             raise ConfigurationError("report.formats must contain non-empty strings")
-        if len(set(self.formats)) != len(self.formats):
+        format_set = _unique_set(
+            self.formats, "report.formats must contain non-empty strings"
+        )
+        if len(format_set) != len(self.formats):
             raise ConfigurationError("report.formats must not contain duplicates")
-        unknown = sorted(set(self.formats) - set(SUPPORTED_REPORT_FORMATS))
+        unknown = sorted(format_set - set(SUPPORTED_REPORT_FORMATS))
         if unknown:
             raise ConfigurationError(
                 f"report.formats contains unsupported values: {unknown!r}"
@@ -470,7 +492,8 @@ class RetrievalConfig:
             raise ConfigurationError("retrievers contains an invalid config")
         object.__setattr__(self, "retrievers", tuple(self.retrievers))
         names = [retriever.name for retriever in self.retrievers]
-        if len(set(names)) != len(names):
+        name_set = _unique_set(names, "retriever.name must be a non-empty string")
+        if len(name_set) != len(names):
             raise ConfigurationError("retrievers names must be unique")
         for retriever in self.retrievers:
             if retriever.name != retriever.type:
@@ -484,7 +507,7 @@ class RetrievalConfig:
         if not all(isinstance(gate, QualityGateConfig) for gate in self.quality_gates):
             raise ConfigurationError("quality_gates contains an invalid config")
         object.__setattr__(self, "quality_gates", tuple(self.quality_gates))
-        configured_names = set(names)
+        configured_names = name_set
         max_k = max(self.evaluation.top_k)
         for retriever in self.retrievers:
             if not isinstance(retriever, HybridRetrieverConfig):
@@ -501,7 +524,13 @@ class RetrievalConfig:
                         f"hybrid retriever references unknown source {source!r}"
                     )
         for gate in self.quality_gates:
-            if gate.retriever not in configured_names:
+            try:
+                gate_retriever_known = gate.retriever in configured_names
+            except TypeError as exc:
+                raise ConfigurationError(
+                    "quality_gates.retriever must be a non-empty string"
+                ) from exc
+            if not gate_retriever_known:
                 raise ConfigurationError(
                     f"quality gate references unknown retriever {gate.retriever!r}"
                 )

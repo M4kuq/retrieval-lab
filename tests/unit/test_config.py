@@ -1158,3 +1158,65 @@ def test_display_path_keeps_relative_paths(tmp_path: Path) -> None:
 
     assert settings["corpus"]["path"] == "docs"
     assert settings["dataset"]["path"] == "eval.jsonl"
+
+
+class _UnhashableStr(str):
+    __hash__ = None  # type: ignore[assignment]
+
+
+class _UnhashableInt(int):
+    __hash__ = None  # type: ignore[assignment]
+
+
+def test_evaluation_config_rejects_unhashable_metric_name() -> None:
+    with pytest.raises(
+        ConfigurationError, match=r"evaluation\.metrics must contain non-empty strings"
+    ):
+        EvaluationConfig(metrics=(_UnhashableStr("recall"),))
+
+
+def test_evaluation_config_rejects_unhashable_top_k() -> None:
+    with pytest.raises(
+        ConfigurationError, match=r"evaluation\.top_k must contain positive integers"
+    ):
+        EvaluationConfig(top_k=(_UnhashableInt(1),))
+
+
+def test_hybrid_config_rejects_unhashable_source_name() -> None:
+    with pytest.raises(
+        ConfigurationError, match=r"retriever\.sources must contain non-empty strings"
+    ):
+        HybridRetrieverConfig(
+            name="hybrid",
+            sources=(_UnhashableStr("keyword"), _UnhashableStr("bm25")),
+        )
+
+
+def test_report_config_rejects_unhashable_format() -> None:
+    with pytest.raises(
+        ConfigurationError, match=r"report\.formats must contain non-empty strings"
+    ):
+        ReportConfig(formats=(_UnhashableStr("json"),))
+
+
+def test_retrieval_config_rejects_unhashable_retriever_name(tmp_path: Path) -> None:
+    with pytest.raises(
+        ConfigurationError, match=r"retriever\.name must be a non-empty string"
+    ):
+        _direct_config(
+            tmp_path,
+            retrievers=(KeywordRetrieverConfig(name=_UnhashableStr("keyword")),),
+        )
+
+
+def test_retrieval_config_rejects_unhashable_quality_gate_retriever(
+    tmp_path: Path,
+) -> None:
+    gate = QualityGateConfig(
+        retriever=_UnhashableStr("keyword"), metric="recall@1", min_value=0.5
+    )
+
+    with pytest.raises(
+        ConfigurationError, match=r"quality_gates\.retriever must be a non-empty string"
+    ):
+        _direct_config(tmp_path, quality_gates=(gate,))
