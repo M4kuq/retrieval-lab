@@ -248,6 +248,23 @@ cut.
   returns at least one document or raises, so the guards could never
   fire; observable behaviour is unchanged.
 
+### Fixed
+
+- The binary metric functions (`hit_rate_at_k`, `recall_at_k`,
+  `precision_at_k`, `f1_at_k`, `reciprocal_rank`, and
+  `average_precision_at_k`) now reject a relevant-identifiers collection
+  containing an unhashable element (such as a list, or a `str`
+  subclass whose `__hash__` is disabled) with the documented
+  `ValueError` for invalid identifiers, instead of leaking a
+  `TypeError` from building a set before or during the element check;
+  the same leak through an unhashable retrieved identifier is fixed
+  the same way. Two side effects of validating elements first: an
+  input that is both duplicated and invalid (non-string or empty) now
+  raises the invalid-identifier error instead of the uniqueness
+  error, and a one-shot iterable (such as a generator) is materialized
+  once and evaluated like the equivalent collection instead of
+  failing on `len()`. Valid collection inputs are unchanged.
+
 ### Added
 
 - A test pinning the runner's warning-free latency path: with 20 or

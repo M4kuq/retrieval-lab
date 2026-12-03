@@ -140,6 +140,33 @@ def test_metrics_reject_duplicate_or_invalid_relevant_identifiers() -> None:
         recall_at_k(("a",), ["a", "a"], 1)
     with pytest.raises(ValueError, match="non-empty strings"):
         recall_at_k(("a",), {""}, 1)
+    with pytest.raises(ValueError, match="non-empty strings"):
+        recall_at_k(("a",), [["a"]], 1)  # type: ignore[list-item]
+
+
+def test_metrics_materialize_a_one_shot_relevant_iterable() -> None:
+    assert recall_at_k(("a",), iter(["a", "b"]), 1) == 0.5
+    with pytest.raises(ValueError, match="must be unique"):
+        recall_at_k(("a",), iter(["a", "a"]), 1)
+
+
+@pytest.mark.parametrize("relevant", [["", ""], [1, 1]])
+def test_metrics_report_invalid_before_duplicate_relevant_identifiers(
+    relevant: list[object],
+) -> None:
+    with pytest.raises(ValueError, match="non-empty strings"):
+        recall_at_k(("a",), relevant, 1)  # type: ignore[arg-type]
+
+
+class _UnhashableString(str):
+    __hash__ = None  # type: ignore[assignment]
+
+
+def test_metrics_reject_unhashable_string_identifiers() -> None:
+    with pytest.raises(ValueError, match="non-empty strings"):
+        recall_at_k((_UnhashableString("a"),), {"a"}, 1)
+    with pytest.raises(ValueError, match="non-empty strings"):
+        recall_at_k(("a",), [_UnhashableString("a")], 1)
 
 
 @pytest.mark.parametrize(

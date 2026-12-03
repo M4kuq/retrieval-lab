@@ -19,7 +19,11 @@ def _validated_retrieved_ids(retrieved_ids: Sequence[str]) -> tuple[str, ...]:
         not isinstance(identifier, str) or not identifier for identifier in normalized
     ):
         raise ValueError("retrieved identifiers must be non-empty strings")
-    if len(set(normalized)) != len(normalized):
+    try:
+        unique_count = len(set(normalized))
+    except TypeError as error:
+        raise ValueError("retrieved identifiers must be non-empty strings") from error
+    if unique_count != len(normalized):
         raise ValueError("retrieved identifiers must be unique")
     return normalized
 
@@ -27,15 +31,17 @@ def _validated_retrieved_ids(retrieved_ids: Sequence[str]) -> tuple[str, ...]:
 def _validated_relevant_ids(relevant_ids: Collection[str]) -> frozenset[str]:
     if isinstance(relevant_ids, str):
         raise ValueError("relevant identifiers must be a collection, not a string")
-    normalized = frozenset(relevant_ids)
-    if not normalized:
+    items = tuple(relevant_ids)
+    if not items:
         raise ValueError("relevant identifiers must not be empty")
-    if len(normalized) != len(relevant_ids):
-        raise ValueError("relevant identifiers must be unique")
-    if any(
-        not isinstance(identifier, str) or not identifier for identifier in normalized
-    ):
+    if any(not isinstance(identifier, str) or not identifier for identifier in items):
         raise ValueError("relevant identifiers must be non-empty strings")
+    try:
+        normalized = frozenset(items)
+    except TypeError as error:
+        raise ValueError("relevant identifiers must be non-empty strings") from error
+    if len(normalized) != len(items):
+        raise ValueError("relevant identifiers must be unique")
     return normalized
 
 
