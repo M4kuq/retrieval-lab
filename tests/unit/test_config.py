@@ -848,6 +848,31 @@ def test_config_rejects_invalid_metrics(
         assert unexpected not in message
 
 
+def test_config_accepts_legacy_six_metric_list(tmp_path: Path) -> None:
+    path = _write_fixture(tmp_path)
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1]",
+            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap]",
+        ),
+        encoding="utf-8",
+    )
+
+    config = load_config(path)
+
+    assert "f1" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 7
+
+
+def test_evaluation_config_accepts_legacy_six_metric_list() -> None:
+    config = EvaluationConfig(
+        metrics=("hit_rate", "recall", "precision", "mrr", "ndcg", "ap")
+    )
+
+    assert "f1" in config.metrics
+    assert len(config.metrics) == 7
+
+
 def test_config_rejects_retriever_name_that_differs_from_type(
     tmp_path: Path,
 ) -> None:
@@ -1059,6 +1084,7 @@ def test_evaluation_rejects_duplicate_metrics() -> None:
                 "mrr",
                 "ndcg",
                 "ap",
+                "f1",
                 "recall",
             )
         )

@@ -24,6 +24,7 @@ from typing import Literal, cast
 
 from retrieval_lab import Document, EvaluationDataset, EvaluationQuery, EvaluationRunner
 from retrieval_lab.domain import JSONValue
+from retrieval_lab.evaluation.engine import METRIC_NAMES
 from retrieval_lab.exceptions import EvaluationError
 
 BenchmarkSize = Literal["small", "medium"]
@@ -668,13 +669,12 @@ def _validate_benchmark_run(
     if set(metrics) != retriever_names:
         raise EvaluationError(f"{path}.metrics keys differ from benchmark retrievers")
     expected_metric_keys = {
-        f"{metric}@{cutoff}"
-        for metric in ("ap", "f1", "hit_rate", "mrr", "ndcg", "precision", "recall")
-        for cutoff in top_k
+        f"{metric}@{cutoff}" for metric in METRIC_NAMES for cutoff in top_k
     }
+    legacy_metric_keys = expected_metric_keys - {f"f1@{cutoff}" for cutoff in top_k}
     for retriever, values in metrics.items():
         metric_values = _report_number_mapping(values, f"{path}.metrics.{retriever}")
-        if set(metric_values) != expected_metric_keys:
+        if set(metric_values) not in (expected_metric_keys, legacy_metric_keys):
             raise EvaluationError(
                 f"{path}.metrics.{retriever} has non-canonical metric keys"
             )

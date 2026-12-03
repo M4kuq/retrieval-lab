@@ -10,6 +10,7 @@ from typing import Literal, cast
 import yaml
 
 from retrieval_lab.config.models import (
+    LEGACY_METRICS,
     SUPPORTED_METRICS,
     SUPPORTED_REPORT_FORMATS,
     BM25RetrieverConfig,
@@ -422,7 +423,7 @@ def _parse_evaluation(value: object, errors: _Errors) -> EvaluationConfig:
                 )
         if len(set(metrics)) != len(metrics):
             errors.add("evaluation.metrics", "must not contain duplicates")
-        if set(metrics) != set(SUPPORTED_METRICS):
+        if set(metrics) not in (set(SUPPORTED_METRICS), set(LEGACY_METRICS)):
             errors.add(
                 "evaluation.metrics",
                 "must contain all seven v0.1 metrics",
