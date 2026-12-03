@@ -1139,6 +1139,27 @@ def test_index_size_bytes_is_none_for_unindexed_dense_retriever() -> None:
     assert runner_module._index_size_bytes(DenseRetriever()) is None
 
 
+def test_index_size_bytes_counts_a_shared_hybrid_source_once() -> None:
+    """Pin the deduplication branch for a source listed twice in a hybrid.
+
+    HybridRetriever validation rejects duplicate source names, so the
+    repeated source is set past ``__init__`` to exercise the probe's own
+    deduplication.
+    """
+    keyword = KeywordRetriever()
+    keyword.index(
+        FixedSizeChunker(size=8, overlap=0).chunk(
+            [Document(id="doc-1", text="relevant content")]
+        )
+    )
+    hybrid = HybridRetriever([keyword, BM25Retriever()])
+    hybrid._sources = (keyword, keyword)
+
+    size = keyword.index_size_bytes
+    assert size is not None and size > 0
+    assert runner_module._index_size_bytes(hybrid) == size
+
+
 def _manifest_kwargs() -> dict[str, object]:
     documents = _valid_documents()
     chunker = FixedSizeChunker()

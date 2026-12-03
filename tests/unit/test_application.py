@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+import retrieval_lab.application as application_module
 from retrieval_lab.application import (
     ExperimentOutput,
     InitializedProject,
@@ -935,3 +936,47 @@ def test_inspection_output_rejects_non_finite_evidence_metrics(
 
     with pytest.raises(EvaluationError, match="could not be serialized"):
         inspection.to_json()
+
+
+def test_reject_symlink_components_stops_at_the_filesystem_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stop path that is not an ancestor ends the walk at the root.
+
+    Application callers always pass a stop equal to the path or one of its
+    ancestors, so the non-ancestor case is exercised directly. Recording the
+    visited paths proves the walk reaches the root exactly once instead of
+    returning early or looping there.
+    """
+    path = tmp_path / "nested" / "leaf"
+    visited: list[Path] = []
+
+    def recording_is_symlink(self: Path) -> bool:
+        assert self not in visited, "symlink walk revisited a path"
+        visited.append(self)
+        return False
+
+    monkeypatch.setattr(Path, "is_symlink", recording_is_symlink)
+
+    application_module._reject_symlink_components(path, stop=tmp_path / "unrelated")
+
+    assert visited == [path, *path.parents]
+
+
+def test_reject_symlink_components_rejects_a_symlink_above_the_stop(
+    tmp_path: Path,
+) -> None:
+    """The walk keeps checking components above a non-ancestor stop.
+
+    Application callers always pass a stop equal to the path or one of its
+    ancestors, so the non-ancestor case is exercised directly.
+    """
+    real = tmp_path / "real"
+    real.mkdir()
+    linked = tmp_path / "linked"
+    linked.symlink_to(real, target_is_directory=True)
+
+    with pytest.raises(ConfigurationError, match="path symlinks are not allowed"):
+        application_module._reject_symlink_components(
+            linked / "leaf", stop=tmp_path / "unrelated"
+        )
