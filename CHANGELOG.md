@@ -248,6 +248,16 @@ cut.
   returns at least one document or raises, so the guards could never
   fire; observable behaviour is unchanged.
 
+### Fixed
+
+- The binary metric functions (`hit_rate_at_k`, `recall_at_k`,
+  `precision_at_k`, `f1_at_k`, `reciprocal_rank`, and
+  `average_precision_at_k`) now reject a relevant-identifiers collection
+  containing an unhashable element (such as a list) with the documented
+  `ValueError` for non-string identifiers, instead of leaking a
+  `TypeError` from building a `frozenset` before the element check.
+  Valid inputs and every other error case are unchanged.
+
 ### Added
 
 - A test pinning the runner's warning-free latency path: with 20 or

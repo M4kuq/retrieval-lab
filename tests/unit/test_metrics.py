@@ -140,6 +140,8 @@ def test_metrics_reject_duplicate_or_invalid_relevant_identifiers() -> None:
         recall_at_k(("a",), ["a", "a"], 1)
     with pytest.raises(ValueError, match="non-empty strings"):
         recall_at_k(("a",), {""}, 1)
+    with pytest.raises(ValueError, match="non-empty strings"):
+        recall_at_k(("a",), [["a"]], 1)  # type: ignore[list-item]
 
 
 @pytest.mark.parametrize(
