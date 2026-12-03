@@ -183,3 +183,15 @@ def test_chunking_rejects_invalid_document_inputs_with_library_error() -> None:
         chunker.chunk(cast(Sequence[Document], [object()]))
     with pytest.raises(CorpusValidationError, match="document must"):
         chunker.chunk_document(cast(Document, object()))
+
+
+def test_empty_text_document_produces_no_chunks() -> None:
+    """Pin the loop-exit branch for a zero-length text.
+
+    Document validation rejects empty text, so the value is set past
+    ``__post_init__`` to exercise the chunker's own termination path.
+    """
+    document = Document(id="doc-1", text="content")
+    object.__setattr__(document, "text", "")
+
+    assert FixedSizeChunker(size=2, overlap=0).chunk_document(document) == []
