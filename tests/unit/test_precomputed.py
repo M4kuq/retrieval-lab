@@ -66,6 +66,7 @@ def test_evaluate_results_computes_hand_calculated_metrics_and_macro() -> None:
     assert tuple(aggregate) == (1, 3)
     assert first.metrics_by_cutoff[1] == {
         "ap": 1.0,
+        "f1": pytest.approx(2 / 3),
         "hit_rate": 1.0,
         "mrr": 1.0,
         "ndcg": pytest.approx(1.0 / 7.0),
@@ -202,6 +203,7 @@ def test_evaluate_results_computes_hand_calculated_chunk_metrics() -> None:
     # document-level hand-calculated example with renamed identifiers.
     assert first.metrics_by_cutoff[1] == {
         "ap": 1.0,
+        "f1": pytest.approx(2 / 3),
         "hit_rate": 1.0,
         "mrr": 1.0,
         "ndcg": pytest.approx(1.0 / 7.0),

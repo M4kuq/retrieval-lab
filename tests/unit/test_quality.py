@@ -82,6 +82,21 @@ def test_min_and_max_constraints_are_evaluated() -> None:
     assert len(report.failed) == 1
 
 
+def test_f1_quality_gate_is_evaluated() -> None:
+    candidate = _result(0.6)
+    object.__setattr__(
+        candidate.metrics["bm25"],
+        "metrics_by_cutoff",
+        {1: {"f1": 0.6}},
+    )
+    report = evaluate_quality_gates(
+        candidate,
+        (QualityGateConfig(retriever="bm25", metric="f1@1", min_value=0.7),),
+    )
+    assert not report.passed
+    assert report.results[0].checks[0].reason == "candidate is below minimum"
+
+
 def test_absolute_and_relative_retrieval_drop_use_higher_is_better() -> None:
     baseline = _result(0.8, run_id="baseline")
     candidate = _result(0.6, run_id="candidate")

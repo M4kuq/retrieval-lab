@@ -147,6 +147,7 @@ def retrieval_metric_explanations() -> Mapping[str, str]:
 
     return MappingProxyType(
         {
+            "f1": "Harmonic mean of precision and recall within the cutoff.",
             "hit_rate": "Whether at least one relevant item appears within the cutoff.",
             "map": (
                 "Mean average precision across queries, rewarding relevant items "

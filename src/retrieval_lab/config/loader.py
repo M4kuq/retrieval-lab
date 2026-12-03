@@ -10,6 +10,7 @@ from typing import Literal, cast
 import yaml
 
 from retrieval_lab.config.models import (
+    LEGACY_METRICS,
     SUPPORTED_METRICS,
     SUPPORTED_REPORT_FORMATS,
     BM25RetrieverConfig,
@@ -400,7 +401,7 @@ def _parse_evaluation(value: object, errors: _Errors) -> EvaluationConfig:
         if len(set(top_k)) != len(top_k):
             errors.add("evaluation.top_k", "must not contain duplicates")
     metrics_value = data.get(
-        "metrics", ["hit_rate", "recall", "precision", "mrr", "ndcg", "ap"]
+        "metrics", ["hit_rate", "recall", "precision", "mrr", "ndcg", "ap", "f1"]
     )
     metrics: tuple[str, ...] = ()
     if not isinstance(metrics_value, Sequence) or isinstance(
@@ -418,15 +419,15 @@ def _parse_evaluation(value: object, errors: _Errors) -> EvaluationConfig:
                 errors.add(
                     f"evaluation.metrics[{index}]",
                     f"unsupported metric {metric!r}",
-                    "use hit_rate, recall, precision, mrr, ndcg, or ap",
+                    "use hit_rate, recall, precision, mrr, ndcg, ap, or f1",
                 )
         if len(set(metrics)) != len(metrics):
             errors.add("evaluation.metrics", "must not contain duplicates")
-        if set(metrics) != set(SUPPORTED_METRICS):
+        if set(metrics) not in (set(SUPPORTED_METRICS), set(LEGACY_METRICS)):
             errors.add(
                 "evaluation.metrics",
-                "must contain all six v0.1 metrics",
-                "use hit_rate, recall, precision, mrr, ndcg, and ap",
+                "must contain all seven v0.1 metrics",
+                "use hit_rate, recall, precision, mrr, ndcg, ap, and f1",
             )
     repetitions_value = _int(
         data.get("repetitions"), "evaluation.repetitions", errors, default=1

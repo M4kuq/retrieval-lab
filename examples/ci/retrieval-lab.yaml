@@ -10,7 +10,7 @@ retrievers:
     type: bm25
 evaluation:
   top_k: [1]
-  metrics: [hit_rate, recall, precision, mrr, ndcg, ap]
+  metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1]
 quality_gates:
   - retriever: bm25
     metric: recall@1

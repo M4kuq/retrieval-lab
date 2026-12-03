@@ -423,6 +423,7 @@ def test_evaluate_fused_results_supports_chunk_level_datasets() -> None:
     metrics = fused.metrics["hybrid"].metrics_by_cutoff
     assert metrics[1] == {
         "ap": 1.0,
+        "f1": pytest.approx(2 / 3),
         "hit_rate": 1.0,
         "mrr": 1.0,
         "ndcg": pytest.approx(1.0 / 3.0),

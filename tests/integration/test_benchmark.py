@@ -95,6 +95,35 @@ def test_benchmark_cold_warm_report_is_strict_and_reproducible(
     assert "Infinity" not in serialized
 
 
+def test_benchmark_rejects_mixed_current_and_legacy_metric_keys(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "benchmark.json"
+    save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    for phase in ("cold", "warm"):
+        metrics = payload["runs"][phase]["metrics"]["bm25"]
+        for key in [key for key in metrics if key.startswith("f1@")]:
+            del metrics[key]
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(EvaluationError, match="mixes current and legacy"):
+        load_benchmark(output)
+
+
+def test_benchmark_accepts_fully_legacy_metric_keys(tmp_path: Path) -> None:
+    output = tmp_path / "benchmark.json"
+    save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    for phase in ("cold", "warm"):
+        for metrics in payload["runs"][phase]["metrics"].values():
+            for key in [key for key in metrics if key.startswith("f1@")]:
+                del metrics[key]
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert load_benchmark(output)["schema_version"] == 1
+
+
 def test_benchmark_cli_writes_report_and_rejects_invalid_repetitions(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

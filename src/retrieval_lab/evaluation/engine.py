@@ -14,6 +14,7 @@ from retrieval_lab.domain import (
 )
 from retrieval_lab.evaluation.metrics import (
     average_precision_at_k,
+    f1_at_k,
     hit_rate_at_k,
     ndcg_at_k,
     precision_at_k,
@@ -22,7 +23,7 @@ from retrieval_lab.evaluation.metrics import (
 )
 from retrieval_lab.exceptions import ConfigurationError, EvaluationError
 
-METRIC_NAMES = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap")
+METRIC_NAMES = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap", "f1")
 
 
 def normalize_top_k(top_k: Sequence[int]) -> tuple[int, ...]:
@@ -65,6 +66,7 @@ def evaluate_ranking(
                 "mrr": reciprocal_rank(retrieved_ids, relevant_ids, cutoff),
                 "ndcg": ndcg_at_k(retrieved_ids, relevance_grades, cutoff),
                 "ap": average_precision_at_k(retrieved_ids, relevant_ids, cutoff),
+                "f1": f1_at_k(retrieved_ids, relevant_ids, cutoff),
             }
     except (OverflowError, ValueError) as exc:
         raise EvaluationError(
