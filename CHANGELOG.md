@@ -250,6 +250,13 @@ cut.
 
 ### Fixed
 
+- `QueryEvaluation` now rejects a retrieved identifier that passes
+  the string check but is unhashable (such as a `str` subclass whose
+  `__hash__` is disabled), whether it appears in `retrieved_ids` or in
+  `retrieved_ids_by_cutoff`, with the documented `EvaluationError`
+  for that identifier, instead of leaking a `TypeError` from building
+  a set during validation. Valid inputs are unchanged.
+
 - The RAG context metrics (`context_precision`, `context_recall`, and
   `evaluate_rag_answer`) now reject a context or relevant identifier
   that passes the string check but is unhashable (such as a `str`

@@ -174,6 +174,33 @@ def test_query_evaluation_translates_latency_float_overflow() -> None:
         )
 
 
+class _UnhashableString(str):
+    __hash__ = None  # type: ignore[assignment]
+
+
+def test_query_evaluation_rejects_unhashable_retrieved_identifiers() -> None:
+    with pytest.raises(
+        EvaluationError,
+        match=r"retrieved_ids item must be a non-empty string",
+    ):
+        QueryEvaluation(
+            query_id="q-1",
+            retrieved_ids=(_UnhashableString("doc-1"),),
+            metrics_by_cutoff={1: {"recall": 0.0}},
+        )
+    with pytest.raises(
+        EvaluationError,
+        match=r"QueryEvaluation\['q-1'\]\.retrieved_ids_by_cutoff\[1\] item must be "
+        r"a non-empty string",
+    ):
+        QueryEvaluation(
+            query_id="q-1",
+            retrieved_ids=("doc-1",),
+            metrics_by_cutoff={1: {"recall": 0.0}},
+            retrieved_ids_by_cutoff={1: (_UnhashableString("doc-1"),)},
+        )
+
+
 def test_query_evaluation_round_trips_cutoff_ranking_evidence() -> None:
     query = QueryEvaluation(
         query_id="q-1",

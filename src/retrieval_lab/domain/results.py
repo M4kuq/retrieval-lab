@@ -100,7 +100,14 @@ class QueryEvaluation:
             )
             for item in self.retrieved_ids
         )
-        if len(set(retrieved_ids)) != len(retrieved_ids):
+        try:
+            retrieved_unique = len(set(retrieved_ids)) == len(retrieved_ids)
+        except TypeError as exc:
+            raise EvaluationError(
+                f"QueryEvaluation[{query_id!r}].retrieved_ids item must be "
+                "a non-empty string"
+            ) from exc
+        if not retrieved_unique:
             raise EvaluationError(
                 f"QueryEvaluation[{query_id!r}].retrieved_ids must be unique"
             )
@@ -155,7 +162,15 @@ class QueryEvaluation:
                     )
                     for item in raw_ids
                 )
-                if len(ids) > cutoff or len(set(ids)) != len(ids):
+                try:
+                    ids_unique = len(set(ids)) == len(ids)
+                except TypeError as exc:
+                    raise EvaluationError(
+                        f"QueryEvaluation[{query_id!r}]."
+                        f"retrieved_ids_by_cutoff[{cutoff}] item must be "
+                        "a non-empty string"
+                    ) from exc
+                if len(ids) > cutoff or not ids_unique:
                     raise EvaluationError(
                         f"QueryEvaluation[{query_id!r}].retrieved_ids_by_cutoff"
                         f"[{cutoff}] must contain at most {cutoff} unique IDs"
