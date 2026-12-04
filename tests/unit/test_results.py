@@ -180,29 +180,35 @@ class _UnhashableString(str):
 
 
 def test_query_evaluation_rejects_unhashable_retrieved_identifiers() -> None:
-    with pytest.raises(
-        EvaluationError,
-        match=re.escape(
-            "QueryEvaluation['q-1'].retrieved_ids item must be a non-empty string"
-        ),
-    ):
+    retrieved_message = (
+        "QueryEvaluation['q-1'].retrieved_ids item must be a non-empty string"
+    )
+    cutoff_message = (
+        "QueryEvaluation['q-1'].retrieved_ids_by_cutoff[1] item must be "
+        "a non-empty string"
+    )
+    with pytest.raises(EvaluationError, match=f"^{re.escape(retrieved_message)}$"):
         QueryEvaluation(
             query_id="q-1",
             retrieved_ids=(_UnhashableString("doc-1"),),
             metrics_by_cutoff={1: {"recall": 0.0}},
         )
-    with pytest.raises(
-        EvaluationError,
-        match=re.escape(
-            "QueryEvaluation['q-1'].retrieved_ids_by_cutoff[1] item must be "
-            "a non-empty string"
-        ),
-    ):
+    with pytest.raises(EvaluationError, match=f"^{re.escape(cutoff_message)}$"):
         QueryEvaluation(
             query_id="q-1",
             retrieved_ids=("doc-1",),
             metrics_by_cutoff={1: {"recall": 0.0}},
             retrieved_ids_by_cutoff={1: (_UnhashableString("doc-1"),)},
+        )
+    with pytest.raises(EvaluationError, match=f"^{re.escape(cutoff_message)}$"):
+        QueryEvaluation(
+            query_id="q-1",
+            retrieved_ids=("doc-1", "doc-2"),
+            metrics_by_cutoff={1: {"recall": 0.0}, 2: {"recall": 1.0}},
+            retrieved_ids_by_cutoff={
+                1: ("doc-1", _UnhashableString("doc-2")),
+                2: ("doc-1", "doc-2"),
+            },
         )
 
 
