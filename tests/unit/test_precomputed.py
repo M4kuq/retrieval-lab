@@ -111,6 +111,8 @@ def test_retrieved_query_result_rejects_unhashable_identifiers() -> None:
     )
     with pytest.raises(RetrieverContractError, match=f"^{re.escape(message)}$"):
         RetrievedQueryResult("q-1", [_UnhashableString("doc-a")])
+    with pytest.raises(RetrieverContractError, match=f"^{re.escape(message)}$"):
+        RetrievedQueryResult("q-1", ["doc-a", "doc-a", _UnhashableString("doc-b")])
 
 
 @pytest.mark.parametrize(
