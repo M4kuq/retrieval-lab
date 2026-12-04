@@ -117,12 +117,17 @@ def test_retrieved_query_result_rejects_unhashable_identifiers() -> None:
 
 def test_evaluate_results_rejects_unhashable_query_ids() -> None:
     message = "RetrievedQueryResult.query_id must be a non-empty string"
-    with pytest.raises(DatasetValidationError, match=f"^{re.escape(message)}$"):
+    with pytest.raises(
+        DatasetValidationError, match=f"^{re.escape(message)}$"
+    ) as single:
         evaluate_results(
             dataset=_dataset(),
             retrieved_results=[RetrievedQueryResult(_UnhashableString("q-1"), [])],
         )
-    with pytest.raises(DatasetValidationError, match=f"^{re.escape(message)}$"):
+    assert isinstance(single.value.__cause__, TypeError)
+    with pytest.raises(
+        DatasetValidationError, match=f"^{re.escape(message)}$"
+    ) as duplicate:
         evaluate_results(
             dataset=_dataset(),
             retrieved_results=[
@@ -131,6 +136,7 @@ def test_evaluate_results_rejects_unhashable_query_ids() -> None:
                 RetrievedQueryResult("q-2", []),
             ],
         )
+    assert isinstance(duplicate.value.__cause__, TypeError)
 
 
 @pytest.mark.parametrize(
