@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from types import MappingProxyType
 from typing import NoReturn, TypeVar
 
@@ -76,6 +76,20 @@ def require_finite_float(
     if not math.isfinite(normalized):
         fail(error_type, f"{field_name} must be a finite number")
     return normalized
+
+
+def has_unique_items(
+    values: Collection[object],
+    *,
+    error_type: type[_ErrorT],
+    error_message: str,
+) -> bool:
+    """Return whether every item is unique, rejecting unhashable items."""
+
+    try:
+        return len(set(values)) == len(values)
+    except TypeError as exc:
+        raise error_type(error_message) from exc
 
 
 def normalize_json_mapping(
