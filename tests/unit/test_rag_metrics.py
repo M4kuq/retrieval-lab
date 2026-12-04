@@ -144,3 +144,24 @@ def test_evaluate_rag_answer_rejects_non_sequence_claims(claims: object) -> None
 def test_context_metrics_reject_unhashable_relevant_ids() -> None:
     with pytest.raises(EvaluationError):
         context_recall(["a"], [["a"]])  # type: ignore[list-item]
+
+
+class _UnhashableString(str):
+    __hash__ = None  # type: ignore[assignment]
+
+
+def test_context_metrics_reject_unhashable_string_identifiers() -> None:
+    with pytest.raises(EvaluationError, match=r"context_ids\[0\]"):
+        context_precision([_UnhashableString("a")], {"a"})
+    with pytest.raises(EvaluationError, match=r"context_ids\[0\]"):
+        context_recall([_UnhashableString("a")], {"a"})
+    with pytest.raises(EvaluationError, match="relevant identifiers"):
+        context_precision(["a"], [_UnhashableString("a")])
+    with pytest.raises(EvaluationError, match="relevant identifiers"):
+        context_recall(["a"], [_UnhashableString("a")])
+    with pytest.raises(EvaluationError):
+        evaluate_rag_answer(
+            "q",
+            context_ids=[_UnhashableString("a")],
+            relevant_ids={"a"},
+        )
