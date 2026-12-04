@@ -250,6 +250,18 @@ cut.
 
 ### Fixed
 
+- The aggregation paths for query IDs now reject a query ID that
+  passes the string check but is unhashable (such as a `str`
+  subclass whose `__hash__` is disabled) with the documented errors,
+  instead of leaking a `TypeError` from building a set or counter
+  during validation: `EvaluationResult` raises the documented
+  `EvaluationError` for its per-retriever query IDs, and
+  `evaluate_results` raises the documented `DatasetValidationError`
+  for a `RetrievedQueryResult.query_id`. Valid inputs are unchanged.
+  A query ID that is both duplicated and unhashable also reports
+  the invalid query ID (previously it leaked the same `TypeError`
+  before the duplicate or dataset-mismatch check could run).
+
 - `RetrievedQueryResult` now rejects a retrieved identifier that
   passes the string check but is unhashable (such as a `str`
   subclass whose `__hash__` is disabled) with the documented

@@ -212,6 +212,31 @@ def test_query_evaluation_rejects_unhashable_retrieved_identifiers() -> None:
         )
 
 
+def test_evaluation_result_rejects_unhashable_query_ids() -> None:
+    message = (
+        "EvaluationResult.query_results['keyword'] query IDs must be non-empty strings"
+    )
+    with pytest.raises(EvaluationError, match=f"^{re.escape(message)}$") as single:
+        EvaluationResult(
+            run_id="run",
+            metrics={"keyword": _retriever_metrics()},
+            query_results={"keyword": [_query_evaluation(_UnhashableString("q-1"))]},
+        )
+    assert isinstance(single.value.__cause__, TypeError)
+    with pytest.raises(EvaluationError, match=f"^{re.escape(message)}$") as duplicate:
+        EvaluationResult(
+            run_id="run",
+            metrics={"keyword": _retriever_metrics()},
+            query_results={
+                "keyword": [
+                    _query_evaluation(_UnhashableString("q-1")),
+                    _query_evaluation(_UnhashableString("q-1")),
+                ]
+            },
+        )
+    assert isinstance(duplicate.value.__cause__, TypeError)
+
+
 def test_query_evaluation_round_trips_cutoff_ranking_evidence() -> None:
     query = QueryEvaluation(
         query_id="q-1",

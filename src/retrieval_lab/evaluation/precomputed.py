@@ -199,8 +199,14 @@ def _validate_results(
         )
 
     result_ids = [result.query_id for result in normalized]
+    try:
+        result_id_counts = Counter(result_ids)
+    except TypeError as error:
+        raise DatasetValidationError(
+            "RetrievedQueryResult.query_id must be a non-empty string"
+        ) from error
     duplicate_ids = sorted(
-        identifier for identifier, count in Counter(result_ids).items() if count > 1
+        identifier for identifier, count in result_id_counts.items() if count > 1
     )
     if duplicate_ids:
         raise DatasetValidationError(

@@ -738,7 +738,14 @@ def _normalize_query_results(
                 "invalid query result"
             )
         query_ids = [item.query_id for item in results]
-        if len(set(query_ids)) != len(query_ids):
+        try:
+            query_ids_unique = len(set(query_ids)) == len(query_ids)
+        except TypeError as exc:
+            raise EvaluationError(
+                f"EvaluationResult.query_results[{name!r}] query IDs must be "
+                "non-empty strings"
+            ) from exc
+        if not query_ids_unique:
             raise EvaluationError(
                 f"EvaluationResult.query_results[{name!r}] query IDs must be unique"
             )
