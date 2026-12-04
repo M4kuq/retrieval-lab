@@ -67,7 +67,14 @@ class RetrievedQueryResult:
                 "RetrievedQueryResult.retrieved_document_ids must contain only "
                 "non-empty strings"
             )
-        if len(set(normalized)) != len(normalized):
+        try:
+            unique = len(set(normalized)) == len(normalized)
+        except TypeError as error:
+            raise RetrieverContractError(
+                "RetrievedQueryResult.retrieved_document_ids must contain only "
+                "non-empty strings"
+            ) from error
+        if not unique:
             raise RetrieverContractError(
                 "RetrievedQueryResult.retrieved_document_ids must be unique"
             )

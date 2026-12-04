@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Sequence
 
 import pytest
@@ -97,6 +98,21 @@ def test_retrieved_query_result_defensively_copies_mutable_input() -> None:
     identifiers.append("doc-b")
 
     assert result.retrieved_document_ids == ("doc-a",)
+
+
+class _UnhashableString(str):
+    __hash__ = None  # type: ignore[assignment]
+
+
+def test_retrieved_query_result_rejects_unhashable_identifiers() -> None:
+    message = (
+        "RetrievedQueryResult.retrieved_document_ids must contain only "
+        "non-empty strings"
+    )
+    with pytest.raises(RetrieverContractError, match=f"^{re.escape(message)}$"):
+        RetrievedQueryResult("q-1", [_UnhashableString("doc-a")])
+    with pytest.raises(RetrieverContractError, match=f"^{re.escape(message)}$"):
+        RetrievedQueryResult("q-1", ["doc-a", "doc-a", _UnhashableString("doc-b")])
 
 
 @pytest.mark.parametrize(
