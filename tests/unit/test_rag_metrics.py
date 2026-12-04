@@ -155,11 +155,15 @@ def test_context_metrics_reject_unhashable_string_identifiers() -> None:
         context_precision([_UnhashableString("a")], {"a"})
     with pytest.raises(EvaluationError, match=r"context_ids\[0\]"):
         context_recall([_UnhashableString("a")], {"a"})
-    with pytest.raises(EvaluationError, match="relevant identifiers"):
+    with pytest.raises(
+        EvaluationError, match="relevant identifiers must be non-empty strings"
+    ):
         context_precision(["a"], [_UnhashableString("a")])
-    with pytest.raises(EvaluationError, match="relevant identifiers"):
+    with pytest.raises(
+        EvaluationError, match="relevant identifiers must be non-empty strings"
+    ):
         context_recall(["a"], [_UnhashableString("a")])
-    with pytest.raises(EvaluationError):
+    with pytest.raises(EvaluationError, match=r"context_ids\[0\]"):
         evaluate_rag_answer(
             "q",
             context_ids=[_UnhashableString("a")],
