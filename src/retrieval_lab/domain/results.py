@@ -15,6 +15,7 @@ from retrieval_lab.evaluation.latency import LatencyStats
 from retrieval_lab.exceptions import EvaluationError
 
 from ._validation import (
+    has_unique_items,
     normalize_json_mapping,
     require_finite_float,
     require_non_empty_string,
@@ -100,13 +101,14 @@ class QueryEvaluation:
             )
             for item in self.retrieved_ids
         )
-        try:
-            retrieved_unique = len(set(retrieved_ids)) == len(retrieved_ids)
-        except TypeError as exc:
-            raise EvaluationError(
+        retrieved_unique = has_unique_items(
+            retrieved_ids,
+            error_type=EvaluationError,
+            error_message=(
                 f"QueryEvaluation[{query_id!r}].retrieved_ids item must be "
                 "a non-empty string"
-            ) from exc
+            ),
+        )
         if not retrieved_unique:
             raise EvaluationError(
                 f"QueryEvaluation[{query_id!r}].retrieved_ids must be unique"
@@ -162,14 +164,15 @@ class QueryEvaluation:
                     )
                     for item in raw_ids
                 )
-                try:
-                    ids_unique = len(set(ids)) == len(ids)
-                except TypeError as exc:
-                    raise EvaluationError(
+                ids_unique = has_unique_items(
+                    ids,
+                    error_type=EvaluationError,
+                    error_message=(
                         f"QueryEvaluation[{query_id!r}]."
                         f"retrieved_ids_by_cutoff[{cutoff}] item must be "
                         "a non-empty string"
-                    ) from exc
+                    ),
+                )
                 if len(ids) > cutoff or not ids_unique:
                     raise EvaluationError(
                         f"QueryEvaluation[{query_id!r}].retrieved_ids_by_cutoff"
@@ -738,13 +741,14 @@ def _normalize_query_results(
                 "invalid query result"
             )
         query_ids = [item.query_id for item in results]
-        try:
-            query_ids_unique = len(set(query_ids)) == len(query_ids)
-        except TypeError as exc:
-            raise EvaluationError(
+        query_ids_unique = has_unique_items(
+            query_ids,
+            error_type=EvaluationError,
+            error_message=(
                 f"EvaluationResult.query_results[{name!r}] query IDs must be "
                 "non-empty strings"
-            ) from exc
+            ),
+        )
         if not query_ids_unique:
             raise EvaluationError(
                 f"EvaluationResult.query_results[{name!r}] query IDs must be unique"

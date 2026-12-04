@@ -13,6 +13,7 @@ from retrieval_lab.domain import (
     JSONValue,
     QueryEvaluation,
 )
+from retrieval_lab.domain._validation import has_unique_items
 from retrieval_lab.evaluation.engine import (
     aggregate_metrics,
     content_hash,
@@ -67,13 +68,14 @@ class RetrievedQueryResult:
                 "RetrievedQueryResult.retrieved_document_ids must contain only "
                 "non-empty strings"
             )
-        try:
-            unique = len(set(normalized)) == len(normalized)
-        except TypeError as error:
-            raise RetrieverContractError(
+        unique = has_unique_items(
+            normalized,
+            error_type=RetrieverContractError,
+            error_message=(
                 "RetrievedQueryResult.retrieved_document_ids must contain only "
                 "non-empty strings"
-            ) from error
+            ),
+        )
         if not unique:
             raise RetrieverContractError(
                 "RetrievedQueryResult.retrieved_document_ids must be unique"
