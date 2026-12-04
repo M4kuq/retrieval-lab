@@ -258,10 +258,9 @@ cut.
   `EvaluationError` for its per-retriever query IDs, and
   `evaluate_results` raises the documented `DatasetValidationError`
   for a `RetrievedQueryResult.query_id`. Valid inputs are unchanged.
-  One error priority change: a query ID that is both duplicated and
-  unhashable now reports the invalid query ID instead of the
-  duplicate or dataset-mismatch error; both are the documented
-  error type for that entry point.
+  A query ID that is both duplicated and unhashable also reports
+  the invalid query ID (previously it leaked the same `TypeError`
+  before the duplicate or dataset-mismatch check could run).
 
 - `RetrievedQueryResult` now rejects a retrieved identifier that
   passes the string check but is unhashable (such as a `str`
