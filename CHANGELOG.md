@@ -255,7 +255,10 @@ cut.
   `__hash__` is disabled), whether it appears in `retrieved_ids` or in
   `retrieved_ids_by_cutoff`, with the documented `EvaluationError`
   for that identifier, instead of leaking a `TypeError` from building
-  a set during validation. Valid inputs are unchanged.
+  a set during validation. Valid inputs are unchanged. One error
+  priority change: cutoff evidence that is both over the cutoff and
+  unhashable now reports the invalid identifier instead of the
+  over-cutoff error; both are `EvaluationError`.
 
 - The RAG context metrics (`context_precision`, `context_recall`, and
   `evaluate_rag_answer`) now reject a context or relevant identifier

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 from collections.abc import Callable, ItemsView, Iterator, Mapping
 from pathlib import Path
@@ -181,7 +182,9 @@ class _UnhashableString(str):
 def test_query_evaluation_rejects_unhashable_retrieved_identifiers() -> None:
     with pytest.raises(
         EvaluationError,
-        match=r"retrieved_ids item must be a non-empty string",
+        match=re.escape(
+            "QueryEvaluation['q-1'].retrieved_ids item must be a non-empty string"
+        ),
     ):
         QueryEvaluation(
             query_id="q-1",
@@ -190,8 +193,10 @@ def test_query_evaluation_rejects_unhashable_retrieved_identifiers() -> None:
         )
     with pytest.raises(
         EvaluationError,
-        match=r"QueryEvaluation\['q-1'\]\.retrieved_ids_by_cutoff\[1\] item must be "
-        r"a non-empty string",
+        match=re.escape(
+            "QueryEvaluation['q-1'].retrieved_ids_by_cutoff[1] item must be "
+            "a non-empty string"
+        ),
     ):
         QueryEvaluation(
             query_id="q-1",
