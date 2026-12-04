@@ -154,9 +154,16 @@ def _validated_context(
     for position, identifier in enumerate(context):
         if not isinstance(identifier, str) or not identifier.strip():
             raise EvaluationError(f"context_ids[{position}] must be a non-empty string")
-        if identifier in seen:
+        try:
+            duplicate = identifier in seen
+            if not duplicate:
+                seen.add(identifier)
+        except TypeError as error:
+            raise EvaluationError(
+                f"context_ids[{position}] must be a non-empty string"
+            ) from error
+        if duplicate:
             raise EvaluationError("context identifiers must be unique")
-        seen.add(identifier)
     if isinstance(relevant_ids, (str, bytes)) or not isinstance(
         relevant_ids, Collection
     ):
@@ -164,7 +171,12 @@ def _validated_context(
     for identifier in relevant_ids:
         if not isinstance(identifier, str) or not identifier.strip():
             raise EvaluationError("relevant identifiers must be non-empty strings")
-    relevant = frozenset(relevant_ids)
+    try:
+        relevant = frozenset(relevant_ids)
+    except TypeError as error:
+        raise EvaluationError(
+            "relevant identifiers must be non-empty strings"
+        ) from error
     if not relevant:
         raise EvaluationError("relevant identifiers must not be empty")
     return context, relevant

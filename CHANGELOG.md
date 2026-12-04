@@ -250,6 +250,14 @@ cut.
 
 ### Fixed
 
+- The RAG context metrics (`context_precision`, `context_recall`, and
+  `evaluate_rag_answer`) now reject a context or relevant identifier
+  that passes the string check but is unhashable (such as a `str`
+  subclass whose `__hash__` is disabled) with the documented
+  `EvaluationError` for that identifier, instead of leaking a
+  `TypeError` from building a set during validation. Valid inputs are
+  unchanged.
+
 - The typed configuration models (`EvaluationConfig.top_k` and
   `.metrics`, `HybridRetrieverConfig.sources`, `ReportConfig.formats`,
   and the retriever-name and quality-gate cross-checks in
