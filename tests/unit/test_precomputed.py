@@ -115,6 +115,24 @@ def test_retrieved_query_result_rejects_unhashable_identifiers() -> None:
         RetrievedQueryResult("q-1", ["doc-a", "doc-a", _UnhashableString("doc-b")])
 
 
+def test_evaluate_results_rejects_unhashable_query_ids() -> None:
+    message = "RetrievedQueryResult.query_id must be a non-empty string"
+    with pytest.raises(DatasetValidationError, match=f"^{re.escape(message)}$"):
+        evaluate_results(
+            dataset=_dataset(),
+            retrieved_results=[RetrievedQueryResult(_UnhashableString("q-1"), [])],
+        )
+    with pytest.raises(DatasetValidationError, match=f"^{re.escape(message)}$"):
+        evaluate_results(
+            dataset=_dataset(),
+            retrieved_results=[
+                RetrievedQueryResult(_UnhashableString("q-1"), []),
+                RetrievedQueryResult(_UnhashableString("q-1"), []),
+                RetrievedQueryResult("q-2", []),
+            ],
+        )
+
+
 @pytest.mark.parametrize(
     ("query_id", "identifiers", "error_type", "message"),
     [

@@ -199,16 +199,24 @@ def _validate_results(
         )
 
     result_ids = [result.query_id for result in normalized]
-    duplicate_ids = sorted(
-        identifier for identifier, count in Counter(result_ids).items() if count > 1
-    )
+    try:
+        duplicate_ids = sorted(
+            identifier for identifier, count in Counter(result_ids).items() if count > 1
+        )
+        actual_ids = set(result_ids)
+        rankings_by_query = {
+            result.query_id: result.retrieved_document_ids for result in normalized
+        }
+    except TypeError as error:
+        raise DatasetValidationError(
+            "RetrievedQueryResult.query_id must be a non-empty string"
+        ) from error
     if duplicate_ids:
         raise DatasetValidationError(
             f"retrieved_results contain duplicate query IDs: {duplicate_ids!r}"
         )
 
     expected_ids = {query.id for query in queries}
-    actual_ids = set(result_ids)
     missing_ids = sorted(expected_ids - actual_ids)
     unknown_ids = sorted(actual_ids - expected_ids)
     if missing_ids or unknown_ids:
@@ -216,7 +224,7 @@ def _validate_results(
             "retrieved result query IDs must exactly match dataset queries; "
             f"missing={missing_ids!r}, unknown={unknown_ids!r}"
         )
-    return {result.query_id: result.retrieved_document_ids for result in normalized}
+    return rankings_by_query
 
 
 def _build_manifest(
