@@ -250,6 +250,13 @@ cut.
 
 ### Fixed
 
+- `RetrievedQueryResult` now rejects a retrieved identifier that
+  passes the string check but is unhashable (such as a `str`
+  subclass whose `__hash__` is disabled) with the documented
+  `RetrieverContractError` for invalid identifiers, instead of
+  leaking a `TypeError` from building a set during validation.
+  Valid inputs are unchanged.
+
 - `QueryEvaluation` now rejects a retrieved identifier that passes
   the string check but is unhashable (such as a `str` subclass whose
   `__hash__` is disabled), whether it appears in `retrieved_ids` or in
