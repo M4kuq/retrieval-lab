@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import unicodedata
 from collections.abc import Mapping, Sequence
 from fnmatch import fnmatchcase
@@ -11,6 +10,8 @@ from pathlib import Path
 from typing import cast
 
 from retrieval_lab.domain import Document
+from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
+from retrieval_lab.domain._strict_json import unique_object_pairs as _unique_object
 from retrieval_lab.domain._validation import normalize_json_mapping
 from retrieval_lab.exceptions import CorpusValidationError
 
@@ -242,24 +243,8 @@ def _parse_json_object(
     return value
 
 
-def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON key {key!r}")
-        result[key] = value
-    return result
-
-
 def _reject_non_json_constant(value: str) -> object:
     raise ValueError(f"non-standard JSON constant {value!r}")
-
-
-def _parse_float(value: str) -> float:
-    result = float(value)
-    if not math.isfinite(result):
-        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
-    return result
 
 
 def _parse_corpus_record(
