@@ -21,12 +21,14 @@ on other platforms the durability guarantee covers process crashes.
 from __future__ import annotations
 
 import json
-import math
 import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from retrieval_lab.domain import EvaluationQuery
+from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
+from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
+from retrieval_lab.domain._strict_json import unique_object_pairs as _object_pairs
 from retrieval_lab.evaluation.precomputed import RetrievedQueryResult
 from retrieval_lab.exceptions import EvaluationError
 
@@ -37,30 +39,6 @@ __all__ = [
 
 _FORMAT_NAME = "retrieval-lab-evaluation-checkpoint"
 _FORMAT_VERSION = 1
-
-
-class _DuplicateKey(ValueError):
-    pass
-
-
-def _object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for key, value in pairs:
-        if key in result:
-            raise _DuplicateKey(f"duplicate JSON key {key!r}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> object:
-    raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
-
-
-def _parse_float(value: str) -> float:
-    result = float(value)
-    if not math.isfinite(result):
-        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
-    return result
 
 
 def _sync_directory(directory: Path) -> None:

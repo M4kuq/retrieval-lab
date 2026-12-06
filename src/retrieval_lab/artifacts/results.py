@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import stat
 import tempfile
@@ -13,6 +12,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, cast
 
 from retrieval_lab.domain import ConstraintType, QualityGateCheck, QualityGateResult
+from retrieval_lab.domain._strict_json import DuplicateKeyError as _DuplicateKey
+from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
+from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
+from retrieval_lab.domain._strict_json import unique_object_pairs as _object_pairs
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.evaluation.latency import LatencyStats
 from retrieval_lab.exceptions import EvaluationError
@@ -58,30 +61,6 @@ _REQUIRED_LATENCY = {
     "sample_count",
     "failure_count",
 }
-
-
-class _DuplicateKey(ValueError):
-    pass
-
-
-def _object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for key, value in pairs:
-        if key in result:
-            raise _DuplicateKey(f"duplicate JSON key {key!r}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> object:
-    raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
-
-
-def _parse_float(value: str) -> float:
-    result = float(value)
-    if not math.isfinite(result):
-        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
-    return result
 
 
 def _parse_json(text: str) -> Mapping[str, object]:

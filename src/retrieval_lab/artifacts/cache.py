@@ -22,6 +22,9 @@ from pathlib import Path
 from typing import cast
 
 from retrieval_lab.domain import Chunk, JSONValue
+from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
+from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
+from retrieval_lab.domain._strict_json import unique_object_pairs as _object_pairs
 from retrieval_lab.exceptions import EvaluationError
 
 CHUNK_ARTIFACT_TYPE = "retrieval_lab.chunk"
@@ -234,30 +237,6 @@ def _read_bytes(path: Path, limit: int) -> bytes:
                 )
     finally:
         os.close(descriptor)
-
-
-class _DuplicateKey(ValueError):
-    pass
-
-
-def _object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for key, value in pairs:
-        if key in result:
-            raise _DuplicateKey(f"duplicate JSON key {key!r}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> object:
-    raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
-
-
-def _parse_float(value: str) -> float:
-    result = float(value)
-    if not math.isfinite(result):
-        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
-    return result
 
 
 def _read_json(path: Path, *, max_bytes: int | None = None) -> CacheRead:
