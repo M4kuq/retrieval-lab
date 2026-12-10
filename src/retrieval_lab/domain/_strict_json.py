@@ -26,6 +26,12 @@ def reject_constant(value: str) -> object:
     raise ValueError(f"non-finite JSON constant {value!r} is not allowed")
 
 
+def reject_non_json_constant(value: str) -> object:
+    """Reject a JSON constant outside the standard, such as ``NaN``."""
+
+    raise ValueError(f"non-standard JSON constant {value!r}")
+
+
 def parse_finite_float(value: str) -> float:
     """Parse a JSON number, rejecting non-finite results."""
 
