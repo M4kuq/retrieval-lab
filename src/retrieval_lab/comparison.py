@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import Literal, cast
 
 from retrieval_lab.domain import EvaluationResult, JSONValue, QueryEvaluation
+from retrieval_lab.domain._validation import finite_float as _finite
 from retrieval_lab.exceptions import EvaluationError, IncomparableRunError
 
 MetricDirection = Literal["higher_is_better", "lower_is_better"]
@@ -37,15 +38,6 @@ def _finite_non_negative(value: object, field_name: str) -> float:
     normalized = float(value)
     if not math.isfinite(normalized) or normalized < 0.0:
         raise EvaluationError(f"{field_name} must be a finite non-negative number")
-    return normalized
-
-
-def _finite(value: object, field_name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise EvaluationError(f"{field_name} must be a finite number")
-    normalized = float(value)
-    if not math.isfinite(normalized):
-        raise EvaluationError(f"{field_name} must be a finite number")
     return normalized
 
 
