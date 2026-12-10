@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
 from typing import cast
 
@@ -23,18 +22,10 @@ from retrieval_lab.domain import (
     QualityGateReport,
     QualityGateResult,
 )
+from retrieval_lab.domain._validation import finite_float as _finite
 from retrieval_lab.exceptions import ConfigurationError, EvaluationError
 
 _DEFAULT_TOLERANCE = ComparisonTolerance()
-
-
-def _finite(value: object, field_name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise EvaluationError(f"{field_name} must be a finite number")
-    normalized = float(value)
-    if not math.isfinite(normalized):
-        raise EvaluationError(f"{field_name} must be a finite number")
-    return normalized
 
 
 def _require_tolerance(value: object) -> ComparisonTolerance:
