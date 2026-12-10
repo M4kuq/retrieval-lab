@@ -7,7 +7,7 @@ from collections.abc import Collection, Mapping
 from types import MappingProxyType
 from typing import NoReturn, TypeVar
 
-from retrieval_lab.exceptions import RetrievalLabError
+from retrieval_lab.exceptions import EvaluationError, RetrievalLabError
 
 from .json_types import JSONValue
 
@@ -75,6 +75,17 @@ def require_finite_float(
         raise error_type(f"{field_name} must be a finite number") from exc
     if not math.isfinite(normalized):
         fail(error_type, f"{field_name} must be a finite number")
+    return normalized
+
+
+def finite_float(value: object, field_name: str) -> float:
+    """Return a finite numeric value as ``float``, raising ``EvaluationError``."""
+
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        fail(EvaluationError, f"{field_name} must be a finite number")
+    normalized = float(value)
+    if not math.isfinite(normalized):
+        fail(EvaluationError, f"{field_name} must be a finite number")
     return normalized
 
 

@@ -9,6 +9,7 @@ from typing import Literal, cast
 
 from retrieval_lab.exceptions import EvaluationError
 
+from ._validation import finite_float as _finite
 from .json_types import JSONValue
 
 ConstraintType = Literal[
@@ -37,15 +38,6 @@ _REASONS = {
         "regression exceeds threshold",
     ),
 }
-
-
-def _finite(value: object, field_name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise EvaluationError(f"{field_name} must be a finite number")
-    normalized = float(value)
-    if not math.isfinite(normalized):
-        raise EvaluationError(f"{field_name} must be a finite number")
-    return normalized
 
 
 def _string(value: object, field_name: str) -> str:
