@@ -11,6 +11,9 @@ from typing import cast
 
 from retrieval_lab.domain import Document
 from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
+from retrieval_lab.domain._strict_json import (
+    reject_non_json_constant as _reject_non_json_constant,
+)
 from retrieval_lab.domain._strict_json import unique_object_pairs as _unique_object
 from retrieval_lab.domain._validation import normalize_json_mapping
 from retrieval_lab.exceptions import CorpusValidationError
@@ -241,10 +244,6 @@ def _parse_json_object(
             f"{path}:{line_number}: each record must be a JSON object"
         )
     return value
-
-
-def _reject_non_json_constant(value: str) -> object:
-    raise ValueError(f"non-standard JSON constant {value!r}")
 
 
 def _parse_corpus_record(
