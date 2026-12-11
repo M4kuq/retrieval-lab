@@ -348,6 +348,21 @@ class EvaluationRunner:
                     )
                 index_sizes_bytes[retriever.name] = index_size
 
+            if isinstance(retriever, HybridRetriever):
+                required_depth = max(
+                    max_k,
+                    max(
+                        len(grades)
+                        for grades in self._relevance_grades_by_query.values()
+                    ),
+                )
+                if retriever.candidate_k < required_depth:
+                    raise ConfigurationError(
+                        "hybrid candidate_k must be at least "
+                        f"{required_depth} to evaluate R-precision "
+                        f"(max(top_k)={max_k}, largest relevant count "
+                        "exceeds candidate_k)"
+                    )
             samples: list[float] = []
             failures = [0]
             evaluations: list[QueryEvaluation] = []
