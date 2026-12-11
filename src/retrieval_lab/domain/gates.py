@@ -10,6 +10,7 @@ from typing import Literal, cast
 from retrieval_lab.exceptions import EvaluationError
 
 from ._validation import finite_float as _finite
+from ._validation import require_non_empty_string
 from .json_types import JSONValue
 
 ConstraintType = Literal[
@@ -40,12 +41,6 @@ _REASONS = {
 }
 
 
-def _string(value: object, field_name: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise EvaluationError(f"{field_name} must be a non-empty string")
-    return value
-
-
 @dataclass(frozen=True)
 class QualityGateCheck:
     """One evaluated constraint for one retriever metric."""
@@ -64,8 +59,16 @@ class QualityGateCheck:
     status: Literal["defined", "undefined_baseline_zero_regression"] = "defined"
 
     def __post_init__(self) -> None:
-        _string(self.retriever, "QualityGateCheck.retriever")
-        _string(self.metric, "QualityGateCheck.metric")
+        require_non_empty_string(
+            self.retriever,
+            field_name="QualityGateCheck.retriever",
+            error_type=EvaluationError,
+        )
+        require_non_empty_string(
+            self.metric,
+            field_name="QualityGateCheck.metric",
+            error_type=EvaluationError,
+        )
         if self.constraint not in _CONSTRAINTS:
             raise EvaluationError("QualityGateCheck.constraint is invalid")
         if self.actual is None and self.constraint != "max_relative_drop":
@@ -124,10 +127,22 @@ class QualityGateCheck:
                 raise EvaluationError("QualityGateCheck.reason is inconsistent")
         if not isinstance(self.passed, bool):
             raise EvaluationError("QualityGateCheck.passed must be boolean")
-        _string(self.reason, "QualityGateCheck.reason")
-        _string(self.candidate_run_id, "QualityGateCheck.candidate_run_id")
+        require_non_empty_string(
+            self.reason,
+            field_name="QualityGateCheck.reason",
+            error_type=EvaluationError,
+        )
+        require_non_empty_string(
+            self.candidate_run_id,
+            field_name="QualityGateCheck.candidate_run_id",
+            error_type=EvaluationError,
+        )
         if self.baseline_run_id is not None:
-            _string(self.baseline_run_id, "QualityGateCheck.baseline_run_id")
+            require_non_empty_string(
+                self.baseline_run_id,
+                field_name="QualityGateCheck.baseline_run_id",
+                error_type=EvaluationError,
+            )
 
     def to_dict(self) -> dict[str, JSONValue]:
         """Return the canonical JSON-compatible check representation."""
@@ -161,8 +176,16 @@ class QualityGateResult:
     gate_index: int = 0
 
     def __post_init__(self) -> None:
-        _string(self.retriever, "QualityGateResult.retriever")
-        _string(self.metric, "QualityGateResult.metric")
+        require_non_empty_string(
+            self.retriever,
+            field_name="QualityGateResult.retriever",
+            error_type=EvaluationError,
+        )
+        require_non_empty_string(
+            self.metric,
+            field_name="QualityGateResult.metric",
+            error_type=EvaluationError,
+        )
         checks = tuple(self.checks)
         if not checks:
             raise EvaluationError("QualityGateResult.checks must not be empty")
@@ -196,9 +219,17 @@ class QualityGateResult:
             raise EvaluationError("QualityGateResult.gate_index must be non-negative")
         if self.passed != all(check.passed for check in checks):
             raise EvaluationError("QualityGateResult.passed is inconsistent")
-        _string(self.candidate_run_id, "QualityGateResult.candidate_run_id")
+        require_non_empty_string(
+            self.candidate_run_id,
+            field_name="QualityGateResult.candidate_run_id",
+            error_type=EvaluationError,
+        )
         if self.baseline_run_id is not None:
-            _string(self.baseline_run_id, "QualityGateResult.baseline_run_id")
+            require_non_empty_string(
+                self.baseline_run_id,
+                field_name="QualityGateResult.baseline_run_id",
+                error_type=EvaluationError,
+            )
         order = {constraint: index for index, constraint in enumerate(_CONSTRAINTS)}
         object.__setattr__(
             self,
@@ -229,9 +260,17 @@ class QualityGateReport:
     results: tuple[QualityGateResult, ...]
 
     def __post_init__(self) -> None:
-        _string(self.candidate_run_id, "QualityGateReport.candidate_run_id")
+        require_non_empty_string(
+            self.candidate_run_id,
+            field_name="QualityGateReport.candidate_run_id",
+            error_type=EvaluationError,
+        )
         if self.baseline_run_id is not None:
-            _string(self.baseline_run_id, "QualityGateReport.baseline_run_id")
+            require_non_empty_string(
+                self.baseline_run_id,
+                field_name="QualityGateReport.baseline_run_id",
+                error_type=EvaluationError,
+            )
         results = tuple(self.results)
         if not all(isinstance(result, QualityGateResult) for result in results):
             raise EvaluationError("QualityGateReport.results must contain results")

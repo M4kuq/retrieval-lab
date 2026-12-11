@@ -17,6 +17,7 @@ from retrieval_lab.domain import (
     QueryEvaluation,
     RetrieverMetrics,
 )
+from retrieval_lab.domain._validation import require_positive_int
 from retrieval_lab.evaluation.engine import (
     aggregate_metrics,
     evaluate_cutoff_rankings,
@@ -136,8 +137,12 @@ async def evaluate_async_retrievers(
         raise DatasetValidationError("dataset must be an EvaluationDataset")
     normalized_top_k = normalize_top_k(top_k)
     normalized_retrievers = _validate_async_retrievers(retrievers)
-    normalized_concurrency = _validate_positive_int(concurrency, "concurrency")
-    normalized_repetitions = _validate_positive_int(repetitions, "repetitions")
+    normalized_concurrency = require_positive_int(
+        concurrency, field_name="concurrency", error_type=ConfigurationError
+    )
+    normalized_repetitions = require_positive_int(
+        repetitions, field_name="repetitions", error_type=ConfigurationError
+    )
     normalized_timeout = _validate_timeout(timeout_s)
     normalized_chunk_hash = _validate_chunk_hash(chunk_hash)
 
@@ -385,12 +390,6 @@ def _validate_async_retrievers(
         normalized.append((name, retriever))
     normalized.sort(key=lambda item: item[0])
     return tuple(normalized)
-
-
-def _validate_positive_int(value: object, field_name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise ConfigurationError(f"{field_name} must be a positive integer")
-    return value
 
 
 def _validate_timeout(value: object) -> float | None:

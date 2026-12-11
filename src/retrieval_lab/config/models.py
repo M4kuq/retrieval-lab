@@ -14,6 +14,10 @@ from pathlib import Path, PureWindowsPath
 from typing import Literal, TypeAlias, TypeVar
 
 from retrieval_lab.domain import JSONValue
+from retrieval_lab.domain._validation import (
+    require_non_negative_int,
+    require_positive_int,
+)
 from retrieval_lab.exceptions import ConfigurationError
 
 ChunkerType = Literal["recursive_characters", "sentence_boundary"]
@@ -44,18 +48,6 @@ def _unique_set(values: Iterable[_ValueT], error_message: str) -> set[_ValueT]:
 def _non_empty(value: object, field_name: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ConfigurationError(f"{field_name} must be a non-empty string")
-    return value
-
-
-def _positive(value: object, field_name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise ConfigurationError(f"{field_name} must be a positive integer")
-    return value
-
-
-def _non_negative(value: object, field_name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ConfigurationError(f"{field_name} must be a non-negative integer")
     return value
 
 
@@ -114,8 +106,14 @@ class ChunkerConfig:
                 "corpus.chunker.type must be 'recursive_characters' "
                 "or 'sentence_boundary'"
             )
-        size = _positive(self.size, "corpus.chunker.size")
-        overlap = _non_negative(self.overlap, "corpus.chunker.overlap")
+        size = require_positive_int(
+            self.size, field_name="corpus.chunker.size", error_type=ConfigurationError
+        )
+        overlap = require_non_negative_int(
+            self.overlap,
+            field_name="corpus.chunker.overlap",
+            error_type=ConfigurationError,
+        )
         if overlap >= size:
             raise ConfigurationError(
                 "corpus.chunker.overlap must be smaller than corpus.chunker.size"
@@ -136,7 +134,9 @@ class ExperimentConfig:
     def __post_init__(self) -> None:
         if self.name is not None:
             _non_empty(self.name, "experiment.name")
-        _non_negative(self.seed, "experiment.seed")
+        require_non_negative_int(
+            self.seed, field_name="experiment.seed", error_type=ConfigurationError
+        )
         if self.workspace is not None:
             _path(self.workspace, "experiment.workspace")
         if self.cache_dir is not None:
@@ -257,7 +257,11 @@ class DenseRetrieverConfig:
             raise ConfigurationError("retriever.query_prompt must be a string")
         if not isinstance(self.document_prompt, str):
             raise ConfigurationError("retriever.document_prompt must be a string")
-        _positive(self.batch_size, "retriever.batch_size")
+        require_positive_int(
+            self.batch_size,
+            field_name="retriever.batch_size",
+            error_type=ConfigurationError,
+        )
 
 
 @dataclass(frozen=True)
@@ -296,8 +300,14 @@ class HybridRetrieverConfig:
         ) != len(self.sources):
             raise ConfigurationError("retriever.sources must not contain duplicates")
         object.__setattr__(self, "sources", tuple(self.sources))
-        _positive(self.rrf_k, "retriever.rrf_k")
-        _positive(self.candidate_k, "retriever.candidate_k")
+        require_positive_int(
+            self.rrf_k, field_name="retriever.rrf_k", error_type=ConfigurationError
+        )
+        require_positive_int(
+            self.candidate_k,
+            field_name="retriever.candidate_k",
+            error_type=ConfigurationError,
+        )
 
 
 RetrieverConfig: TypeAlias = (
