@@ -583,13 +583,14 @@ class EvaluationRunner:
         failure_count: list[int],
     ) -> QueryEvaluation:
         started_ns = perf_counter_ns()
+        depth = max(max_k, len(self._relevance_grades_by_query[query.id]))
         try:
-            raw_results = retriever.search(query.query, max_k)
+            raw_results = retriever.search(query.query, depth)
         except Exception:
             _elapsed_ms(started_ns)
             failure_count[0] += 1
             raise
-        ranked_chunks = stable_rank_results(raw_results, top_k=max_k)
+        ranked_chunks = stable_rank_results(raw_results, top_k=depth)
         search_latency_ms = _elapsed_ms(started_ns)
         latency_samples.append(search_latency_ms)
         if self._relevance_level == "document":

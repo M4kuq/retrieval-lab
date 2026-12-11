@@ -43,8 +43,12 @@ silently removed from the denominator because retrieval failed.
 ## Top-k behavior
 
 Cutoffs are unique positive integers and are normalized into ascending order. A
-retriever is called once per query with `max(top_k)`; smaller cutoffs slice that
-same ranking.
+retriever is called once per query with `max(max(top_k), R)`, where `R` is that
+query's number of relevant items, so R-precision is always measured over a
+ranking at least `R` deep; smaller cutoffs slice that same ranking. In the
+runner's document-level mode the depth counts chunks before collapsing, so a
+ranking whose top chunks collapse to fewer than `R` documents can still score
+below the cap. Precomputed rankings are evaluated exactly as supplied.
 
 ## Keyword baseline
 

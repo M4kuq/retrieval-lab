@@ -463,6 +463,36 @@ def test_evaluate_retrievers_stops_clock_before_result_validation() -> None:
     assert result.query_results["delayed"][0].search_latency_ms == 0.0
 
 
+def test_evaluate_retrievers_requests_r_items_when_r_exceeds_max_k() -> None:
+    dataset = EvaluationDataset(
+        queries=[
+            EvaluationQuery(
+                id="q-1",
+                query="first",
+                relevant_document_ids={"doc-a", "doc-b", "doc-c"},
+            )
+        ],
+        relevance_level="document",
+        relevance_grades_by_query={"q-1": {"doc-a": 1, "doc-b": 1, "doc-c": 1}},
+    )
+    calls: list[tuple[str, int]] = []
+
+    def search(query: str, *, top_k: int) -> list[RetrievedItem]:
+        calls.append((query, top_k))
+        return [RetrievedItem(f"doc-{letter}") for letter in "abc"][:top_k]
+
+    result = evaluate_retrievers(
+        dataset=dataset,
+        retrievers={"system": CallableRetriever("system", search)},
+        top_k=[1],
+        clock=iter([0, 1]).__next__,
+    )
+
+    assert calls == [("first", 3)]
+    metrics = result.query_results["system"][0].metrics_by_cutoff[1]
+    assert metrics["r_precision"] == 1.0
+
+
 def test_evaluate_retrievers_matches_precomputed_metrics() -> None:
     dataset = _document_dataset()
 

@@ -80,6 +80,39 @@ def test_async_callable_invokes_keyword_top_k_and_uses_structural_typing() -> No
     assert calls == [("query", 2)]
 
 
+def test_async_evaluation_requests_r_items_when_r_exceeds_max_k() -> None:
+    calls: list[tuple[str, int]] = []
+
+    async def search(query: str, *, top_k: int) -> list[RetrievedItem]:
+        calls.append((query, top_k))
+        return [RetrievedItem(f"doc-{letter}") for letter in "abc"][:top_k]
+
+    dataset = EvaluationDataset(
+        queries=[
+            EvaluationQuery(
+                id="q-1",
+                query="first",
+                relevant_document_ids={"doc-a", "doc-b", "doc-c"},
+            )
+        ],
+        relevance_grades_by_query={"q-1": {"doc-a": 1, "doc-b": 1, "doc-c": 1}},
+    )
+    result = cast(
+        EvaluationResult,
+        _run(
+            evaluate_async_retrievers(
+                dataset=dataset,
+                retrievers={"system": AsyncCallableRetriever("system", search)},
+                top_k=[1],
+            )
+        ),
+    )
+
+    assert calls == [("first", 3)]
+    metrics = result.query_results["system"][0].metrics_by_cutoff[1]
+    assert metrics["r_precision"] == 1.0
+
+
 def test_async_evaluation_normalizes_scored_ties_by_item_id() -> None:
     async def search(query: str, *, top_k: int) -> list[RetrievedItem]:
         return [

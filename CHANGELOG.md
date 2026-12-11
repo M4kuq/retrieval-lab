@@ -13,7 +13,9 @@ Versioning once the first public release is published.
   precision at R, where R is the number of relevant items (equivalently
   recall at R; missing positions count as non-relevant), the shared
   evaluation engine reports it as `r_precision` at every cutoff (the
-  value does not depend on the cutoff), and it is accepted everywhere
+  value does not depend on the cutoff), retrieval-based evaluation
+  requests `max(max(top_k), R)` items per query so the value is not
+  capped by the largest cutoff, and it is accepted everywhere
   the other metrics are — config `evaluation.metrics`, quality-gate
   names such as `r_precision@5`, benchmark reports, and demo
   explanations. Configurations written with the previous seven- or
