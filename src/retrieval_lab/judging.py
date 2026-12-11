@@ -17,6 +17,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from retrieval_lab.domain._validation import read_clock as _read_clock
 from retrieval_lab.exceptions import EvaluationError
 from retrieval_lab.generation import Clock
 
@@ -379,16 +380,6 @@ def _judge_name(judge: Judge) -> str:
     if not isinstance(name, str) or not name.strip() or not callable(method):
         raise EvaluationError("judge must provide non-empty name and callable judge()")
     return name
-
-
-def _read_clock(clock: Clock) -> float:
-    try:
-        value = float(clock())
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise EvaluationError("clock must return a finite number") from exc
-    if not math.isfinite(value):
-        raise EvaluationError("clock must return a finite number")
-    return value
 
 
 __all__ = [
