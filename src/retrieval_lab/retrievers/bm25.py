@@ -17,6 +17,7 @@ from retrieval_lab.models import Chunk, JSONValue, SearchResult
 from retrieval_lab.retrievers.base import (
     BaseRetriever,
     _chunk_payload,
+    _ranked_results,
     _serialized_index_size_bytes,
     validate_search_arguments,
 )
@@ -336,18 +337,7 @@ class BM25Retriever(BaseRetriever):
             if score > 0.0:
                 scored.append((score, chunk))
 
-        scored.sort(key=lambda item: (-item[0], item[1].id))
-        return [
-            SearchResult(
-                chunk_id=chunk.id,
-                document_id=chunk.document_id,
-                text=chunk.text,
-                score=score,
-                rank=rank,
-                metadata=dict(chunk.metadata),
-            )
-            for rank, (score, chunk) in enumerate(scored[:top_k], start=1)
-        ]
+        return _ranked_results(scored, top_k)
 
 
 __all__ = ["BM25Retriever", "Tokenizer"]

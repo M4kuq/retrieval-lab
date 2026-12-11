@@ -8,6 +8,7 @@ from retrieval_lab.models import Chunk, SearchResult
 from retrieval_lab.retrievers.base import (
     BaseRetriever,
     _chunk_payload,
+    _ranked_results,
     _serialized_index_size_bytes,
     validate_search_arguments,
 )
@@ -90,16 +91,4 @@ class KeywordRetriever(BaseRetriever):
             if score > 0:
                 scored.append((score, chunk))
 
-        scored.sort(key=lambda item: (-item[0], item[1].id))
-        selected = scored[:top_k]
-        return [
-            SearchResult(
-                chunk_id=chunk.id,
-                document_id=chunk.document_id,
-                text=chunk.text,
-                score=float(score),
-                rank=rank,
-                metadata=dict(chunk.metadata),
-            )
-            for rank, (score, chunk) in enumerate(selected, start=1)
-        ]
+        return _ranked_results(scored, top_k)
