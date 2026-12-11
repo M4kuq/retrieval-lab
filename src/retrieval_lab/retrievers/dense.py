@@ -17,7 +17,7 @@ from retrieval_lab.exceptions import (
     RetrieverContractError,
 )
 from retrieval_lab.models import Chunk, JSONValue, SearchResult
-from retrieval_lab.retrievers.base import BaseRetriever
+from retrieval_lab.retrievers.base import BaseRetriever, validate_search_arguments
 
 DEFAULT_MODEL_ID = "intfloat/multilingual-e5-small"
 DEFAULT_QUERY_PROMPT = "query: "
@@ -430,12 +430,7 @@ class DenseRetriever(BaseRetriever):
             raise RetrieverContractError(
                 "dense retriever is not indexed; call index(chunks) before search"
             )
-        if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
-            raise RetrieverContractError(
-                "top_k must be a positive integer; for example, top_k=5"
-            )
-        if not isinstance(query, str):
-            raise RetrieverContractError("query must be a string")
+        validate_search_arguments(query, top_k)
         if not self._chunks:
             return []
 

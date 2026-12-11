@@ -18,6 +18,7 @@ from retrieval_lab.retrievers.base import (
     BaseRetriever,
     _chunk_payload,
     _serialized_index_size_bytes,
+    validate_search_arguments,
 )
 
 Tokenizer = Callable[[str], Sequence[str]]
@@ -294,12 +295,7 @@ class BM25Retriever(BaseRetriever):
             raise RetrieverContractError(
                 "bm25 retriever is not indexed; call index(chunks) before search"
             )
-        if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
-            raise RetrieverContractError(
-                "top_k must be a positive integer; for example, top_k=5"
-            )
-        if not isinstance(query, str):
-            raise RetrieverContractError("query must be a string")
+        validate_search_arguments(query, top_k)
 
         query_frequencies = Counter(self._tokenize(query, context="query"))
         if (
