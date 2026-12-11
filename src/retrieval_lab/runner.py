@@ -125,6 +125,20 @@ class EvaluationRunner:
                 "chunker must be a FixedSizeChunker or SentenceBoundaryChunker"
             )
         self._retrievers = _resolve_retrievers(retrievers, strategies)
+        required_depth = max(
+            max(self._top_k),
+            max(len(grades) for grades in self._relevance_grades_by_query.values()),
+        )
+        for retriever in self._retrievers:
+            if (
+                isinstance(retriever, HybridRetriever)
+                and retriever.candidate_k < required_depth
+            ):
+                raise ConfigurationError(
+                    "hybrid candidate_k must be at least "
+                    f"{required_depth}: the evaluation depth is "
+                    "max(max(top_k), largest per-query relevant count)"
+                )
         self._cache_max_bytes = _validate_cache_max_bytes(cache_max_bytes)
         if cache_dir is None:
             self._cache_dir: Path | None = None
@@ -583,13 +597,14 @@ class EvaluationRunner:
         failure_count: list[int],
     ) -> QueryEvaluation:
         started_ns = perf_counter_ns()
+        depth = max(max_k, len(self._relevance_grades_by_query[query.id]))
         try:
-            raw_results = retriever.search(query.query, max_k)
+            raw_results = retriever.search(query.query, depth)
         except Exception:
             _elapsed_ms(started_ns)
             failure_count[0] += 1
             raise
-        ranked_chunks = stable_rank_results(raw_results, top_k=max_k)
+        ranked_chunks = stable_rank_results(raw_results, top_k=depth)
         search_latency_ms = _elapsed_ms(started_ns)
         latency_samples.append(search_latency_ms)
         if self._relevance_level == "document":

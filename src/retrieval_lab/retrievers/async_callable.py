@@ -120,7 +120,8 @@ async def evaluate_async_retrievers(
 ) -> EvaluationResult:
     """Evaluate asynchronous retrievers without a corpus or index.
 
-    Each retriever/query/repetition call receives ``max(top_k)`` and is
+    Each retriever/query/repetition call receives ``max(max(top_k), R)``,
+    where ``R`` is that query's number of relevant items, and is
     bounded by the shared ``concurrency`` limit.  The first repetition is the
     ranking used for quality metrics; later repetitions must have identical
     ranking identity (item IDs, parent IDs, ranks, and order), while scores
@@ -158,13 +159,14 @@ async def evaluate_async_retrievers(
         repetition: int,
     ) -> None:
         query = dataset.queries[query_index]
+        depth = max(max_k, len(dataset.relevance_grades_by_query[query.id]))
         started_ns = perf_counter_ns()
         try:
             if normalized_timeout is None:
-                raw_items = await retriever.retrieve(query.query, top_k=max_k)
+                raw_items = await retriever.retrieve(query.query, top_k=depth)
             else:
                 async with asyncio.timeout(normalized_timeout):
-                    raw_items = await retriever.retrieve(query.query, top_k=max_k)
+                    raw_items = await retriever.retrieve(query.query, top_k=depth)
         except asyncio.CancelledError as exc:
             if (
                 parent_task is not None
@@ -190,7 +192,7 @@ async def evaluate_async_retrievers(
         if finished_ns < started_ns:
             raise ConfigurationError("clock readings must be monotonic")
         try:
-            items = _normalize_scored_items(_validate_items(raw_items, top_k=max_k))
+            items = _normalize_scored_items(_validate_items(raw_items, top_k=depth))
         except RetrieverContractError as exc:
             raise RetrieverContractError(
                 f"retriever {name!r} violated the result contract for query "

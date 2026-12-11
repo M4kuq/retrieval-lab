@@ -66,6 +66,7 @@ def test_jsonl_dataset_runs_keyword_bm25_and_precomputed_evaluation(
         "mrr",
         "ndcg",
         "precision",
+        "r_precision",
         "recall",
     }
 

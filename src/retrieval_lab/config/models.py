@@ -24,8 +24,23 @@ ChunkerType = Literal["recursive_characters", "sentence_boundary"]
 DatasetFormat = Literal["native_jsonl"]
 RelevanceLevel = Literal["document", "chunk"]
 RetrieverType = Literal["keyword", "bm25", "dense", "hybrid"]
-SUPPORTED_METRICS = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap", "f1")
-LEGACY_METRICS = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap")
+SUPPORTED_METRICS = (
+    "hit_rate",
+    "recall",
+    "precision",
+    "mrr",
+    "ndcg",
+    "ap",
+    "f1",
+    "r_precision",
+)
+LEGACY_METRICS = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap", "f1")
+_ORIGINAL_METRICS = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap")
+LEGACY_METRIC_SETS = (
+    frozenset(LEGACY_METRICS),
+    frozenset(_ORIGINAL_METRICS),
+)
+ACCEPTED_METRIC_SETS = (frozenset(SUPPORTED_METRICS), *LEGACY_METRIC_SETS)
 SUPPORTED_LATENCY_METRICS = (
     "latency_mean_ms",
     "latency_p50_ms",
@@ -355,10 +370,10 @@ class EvaluationConfig:
         )
         if len(metric_set) != len(self.metrics):
             raise ConfigurationError("evaluation.metrics must not contain duplicates")
-        if metric_set not in (set(SUPPORTED_METRICS), set(LEGACY_METRICS)):
+        if metric_set not in ACCEPTED_METRIC_SETS:
             raise ConfigurationError(
                 "evaluation.metrics must contain hit_rate, recall, precision, mrr, "
-                "ndcg, ap, and f1 in v0.1"
+                "ndcg, ap, f1, and r_precision in v0.1"
             )
         if isinstance(self.repetitions, bool) or self.repetitions != 1:
             raise ConfigurationError("evaluation.repetitions must be 1 in v0.1")
@@ -672,7 +687,9 @@ def _retriever_settings(value: RetrieverConfig) -> dict[str, JSONValue]:
 
 
 __all__ = [
+    "ACCEPTED_METRIC_SETS",
     "LEGACY_METRICS",
+    "LEGACY_METRIC_SETS",
     "SUPPORTED_LATENCY_METRICS",
     "SUPPORTED_METRICS",
     "SUPPORTED_REPORT_FORMATS",

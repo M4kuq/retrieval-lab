@@ -56,6 +56,26 @@ def test_quick_evaluate_runs_readme_vertical_slice(tmp_path: Path) -> None:
     assert json.loads(result.to_json())["run"]["id"] == result.run_id
 
 
+def test_runner_measures_r_precision_over_r_retrieved_documents() -> None:
+    result = EvaluationRunner.quick_evaluate(
+        documents=[
+            Document(id=f"doc-{index}", text="alpha shared term") for index in range(3)
+        ],
+        queries=[
+            EvaluationQuery(
+                id="q-1",
+                query="alpha",
+                relevant_document_ids={"doc-0", "doc-1", "doc-2"},
+            )
+        ],
+        strategies=["keyword"],
+        top_k=[1],
+    )
+
+    metrics = result.query_results["keyword"][0].metrics_by_cutoff[1]
+    assert metrics["r_precision"] == 1.0
+
+
 def test_runner_omits_latency_warnings_at_twenty_queries() -> None:
     documents = [
         Document(id=f"doc-{index}", text=f"shared unique{index:02d}")
@@ -288,6 +308,27 @@ def test_runner_indexes_shared_hybrid_source_once() -> None:
     assert set(result.metrics) == {"counting", "hybrid"}
     assert shared.index_calls == 1
     assert second.index_calls == 1
+
+
+def test_runner_rejects_hybrid_candidate_k_below_r_precision_depth() -> None:
+    hybrid = HybridRetriever([KeywordRetriever(), BM25Retriever()], candidate_k=1)
+
+    with pytest.raises(ConfigurationError, match="candidate_k must be at least 2"):
+        EvaluationRunner(
+            documents=[
+                Document(id="doc-a", text="alpha"),
+                Document(id="doc-b", text="alpha"),
+            ],
+            queries=[
+                EvaluationQuery(
+                    id="query",
+                    query="alpha",
+                    relevant_document_ids={"doc-a", "doc-b"},
+                )
+            ],
+            retrievers=[hybrid],
+            top_k=[1],
+        ).run()
 
 
 def test_runner_does_not_probe_undeclared_custom_index_size_attributes() -> None:

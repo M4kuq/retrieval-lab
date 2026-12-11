@@ -18,12 +18,22 @@ from retrieval_lab.evaluation.metrics import (
     hit_rate_at_k,
     ndcg_at_k,
     precision_at_k,
+    r_precision,
     recall_at_k,
     reciprocal_rank,
 )
 from retrieval_lab.exceptions import ConfigurationError, EvaluationError
 
-METRIC_NAMES = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap", "f1")
+METRIC_NAMES = (
+    "hit_rate",
+    "recall",
+    "precision",
+    "mrr",
+    "ndcg",
+    "ap",
+    "f1",
+    "r_precision",
+)
 
 
 def normalize_top_k(top_k: Sequence[int]) -> tuple[int, ...]:
@@ -58,6 +68,7 @@ def evaluate_ranking(
     relevant_ids = frozenset(relevance_grades)
     metrics_by_cutoff: dict[int, dict[str, float]] = {}
     try:
+        r_prec = r_precision(retrieved_ids, relevant_ids)
         for cutoff in top_k:
             metrics_by_cutoff[cutoff] = {
                 "hit_rate": hit_rate_at_k(retrieved_ids, relevant_ids, cutoff),
@@ -67,6 +78,7 @@ def evaluate_ranking(
                 "ndcg": ndcg_at_k(retrieved_ids, relevance_grades, cutoff),
                 "ap": average_precision_at_k(retrieved_ids, relevant_ids, cutoff),
                 "f1": f1_at_k(retrieved_ids, relevant_ids, cutoff),
+                "r_precision": r_prec,
             }
     except (OverflowError, ValueError) as exc:
         raise EvaluationError(
@@ -113,6 +125,14 @@ def evaluate_cutoff_rankings(
             warnings=warnings,
         )
         metrics_by_cutoff[cutoff] = dict(evaluation.metrics_by_cutoff[cutoff])
+    try:
+        r_prec = r_precision(retrieved_ids, frozenset(relevance_grades))
+    except (OverflowError, ValueError) as exc:
+        raise EvaluationError(
+            f"metrics could not be computed for query {query_id!r}"
+        ) from exc
+    for cutoff in top_k:
+        metrics_by_cutoff[cutoff]["r_precision"] = r_prec
     return QueryEvaluation(
         query_id=query_id,
         retrieved_ids=tuple(retrieved_ids),

@@ -29,6 +29,10 @@ For a ranked identifier sequence `R`, positive relevant set `G`, and cutoff `k`:
 - nDCG@k uses gain `2**relevance - 1` and logarithmic discount `log2(rank + 1)`.
 - AP@k averages precision at each relevant hit and divides by `min(|G|, k)`.
 - F1@k is the harmonic mean of Precision@k and Recall@k, or 0 when both are 0.
+- R-precision is Precision@R, where `R = |G|`: the share of relevant items among
+  the first `R` results (missing positions count as non-relevant). It equals
+  Recall@R as well and does not depend on `k`; the shared engine reports the
+  same value at every cutoff so the per-cutoff schema stays uniform.
 
 The dataset contract requires at least one positive relevant item, so public metric
 functions reject an empty relevant set instead of inventing a denominator.
@@ -39,8 +43,19 @@ silently removed from the denominator because retrieval failed.
 ## Top-k behavior
 
 Cutoffs are unique positive integers and are normalized into ascending order. A
-retriever is called once per query with `max(top_k)`; smaller cutoffs slice that
-same ranking.
+retriever is called once per query with `max(max(top_k), R)`, where `R` is that
+query's number of relevant items, so R-precision is always measured over a
+ranking at least `R` deep; smaller cutoffs slice that same ranking. This is a
+retriever-contract change: when `R > max(top_k)`, retrievers are asked for
+more items than the largest configured cutoff, so a retriever must accept
+`top_k` values up to the largest per-query relevant count in the dataset,
+and measured search latency reflects the deeper request. For the built-in
+hybrid retriever, `candidate_k` must be at least the required depth; the
+runner rejects a smaller `candidate_k` with a configuration error before
+evaluation instead of failing mid-run. In the
+runner's document-level mode the depth counts chunks before collapsing, so a
+ranking whose top chunks collapse to fewer than `R` documents can still score
+below the cap. Precomputed rankings are evaluated exactly as supplied.
 
 ## Keyword baseline
 
@@ -63,6 +78,6 @@ sentence-sized token. Callers may replace the tokenizer.
 ## Shared evaluation engine
 
 Runner-based and precomputed-result evaluation calculate HitRate, Recall,
-Precision, MRR, nDCG, AP, and F1 through the same implementation. Their dataset hash
+Precision, MRR, nDCG, AP, F1, and R-precision through the same implementation. Their dataset hash
 uses canonical query text, metadata, and graded relevance, allowing the same qrels
 to be identified across both entry points.

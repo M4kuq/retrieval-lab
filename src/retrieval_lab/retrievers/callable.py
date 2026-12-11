@@ -147,7 +147,8 @@ def evaluate_retrievers(
 ) -> EvaluationResult:
     """Evaluate synchronous external retrievers without a corpus or index.
 
-    Each retriever is called once per query at ``max(top_k)``.  Fully scored
+    Each retriever is called once per query at ``max(max(top_k), R)``,
+    where ``R`` is that query's number of relevant items.  Fully scored
     rankings are normalized by descending score and item ID so ties remain
     deterministic. Rankings without complete score evidence preserve the
     external system's order.
@@ -172,8 +173,9 @@ def evaluate_retrievers(
         rankings_payload: list[dict[str, JSONValue]] = []
         for query in dataset.queries:
             started_ns = _read_clock(clock_fn)
+            depth = max(max_k, len(dataset.relevance_grades_by_query[query.id]))
             try:
-                raw_items = retriever.retrieve(query.query, top_k=max_k)
+                raw_items = retriever.retrieve(query.query, top_k=depth)
             except Exception as exc:
                 raise RetrieverContractError(
                     f"retriever {name!r} failed for query {query.id!r}"
@@ -182,7 +184,7 @@ def evaluate_retrievers(
             if finished_ns < started_ns:
                 raise ConfigurationError("clock readings must be monotonic")
             try:
-                items = _normalize_scored_items(_validate_items(raw_items, top_k=max_k))
+                items = _normalize_scored_items(_validate_items(raw_items, top_k=depth))
             except RetrieverContractError as exc:
                 raise RetrieverContractError(
                     f"retriever {name!r} failed for query {query.id!r}"

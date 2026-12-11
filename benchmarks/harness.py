@@ -671,7 +671,10 @@ def _validate_benchmark_run(
     expected_metric_keys = {
         f"{metric}@{cutoff}" for metric in METRIC_NAMES for cutoff in top_k
     }
-    legacy_metric_keys = expected_metric_keys - {f"f1@{cutoff}" for cutoff in top_k}
+    legacy_metric_keys = expected_metric_keys - {
+        f"r_precision@{cutoff}" for cutoff in top_k
+    }
+    original_metric_keys = legacy_metric_keys - {f"f1@{cutoff}" for cutoff in top_k}
     metric_forms: set[str] = set()
     for retriever, values in metrics.items():
         metric_values = _report_number_mapping(values, f"{path}.metrics.{retriever}")
@@ -679,6 +682,8 @@ def _validate_benchmark_run(
             metric_forms.add("current")
         elif set(metric_values) == legacy_metric_keys:
             metric_forms.add("legacy")
+        elif set(metric_values) == original_metric_keys:
+            metric_forms.add("original")
         else:
             raise EvaluationError(
                 f"{path}.metrics.{retriever} has non-canonical metric keys"

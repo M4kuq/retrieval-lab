@@ -91,6 +91,11 @@ class HybridRetriever(BaseRetriever):
         return "hybrid"
 
     @property
+    def candidate_k(self) -> int:
+        """Return the per-source candidate depth used for fusion."""
+        return self._candidate_k
+
+    @property
     def settings(self) -> Mapping[str, JSONValue]:
         """Return source-order-independent, JSON-compatible RRF settings."""
         source_entries: list[JSONValue] = []

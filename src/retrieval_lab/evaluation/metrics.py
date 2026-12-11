@@ -98,6 +98,20 @@ def f1_at_k(
     return 2.0 * precision * recall / (precision + recall)
 
 
+def r_precision(retrieved_ids: Sequence[str], relevant_ids: Collection[str]) -> float:
+    """Return precision at ``R``, where ``R`` is the number of relevant items.
+
+    R-precision counts relevant items among the first ``R`` results and
+    divides by ``R``; missing positions count as non-relevant. It equals
+    both precision@R and recall@R and does not depend on any cutoff.
+    """
+
+    retrieved = _validated_retrieved_ids(retrieved_ids)
+    relevant = _validated_relevant_ids(relevant_ids)
+    hits = sum(identifier in relevant for identifier in retrieved[: len(relevant)])
+    return hits / len(relevant)
+
+
 def reciprocal_rank(
     retrieved_ids: Sequence[str],
     relevant_ids: Collection[str],

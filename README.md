@@ -173,8 +173,8 @@ result = evaluate_retrievers(
 ```
 
 This adapter has no provider SDK dependency and requires no corpus or index.
-Each query is called once at `max(top_k)`; the returned sequence order is the
-ranking order.
+Each query is called once at `max(max(top_k), R)`, where `R` is that query's
+number of relevant items; the returned sequence order is the ranking order.
 
 For an async provider callable, use the separate async entry point from an
 existing event loop:
@@ -283,7 +283,7 @@ retrievers:
     type: bm25
 evaluation:
   top_k: [1, 3, 5, 10]
-  metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1]
+  metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision]
   repetitions: 1
   concurrency: 1
 ```
