@@ -183,9 +183,7 @@ def evaluate_retrievers(
             if finished_ns < started_ns:
                 raise ConfigurationError("clock readings must be monotonic")
             try:
-                items = _normalize_scored_items(
-                    _validate_items(raw_items, top_k=depth)
-                )
+                items = _normalize_scored_items(_validate_items(raw_items, top_k=depth))
             except RetrieverContractError as exc:
                 raise RetrieverContractError(
                     f"retriever {name!r} failed for query {query.id!r}"

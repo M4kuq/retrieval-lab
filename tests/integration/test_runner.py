@@ -59,8 +59,7 @@ def test_quick_evaluate_runs_readme_vertical_slice(tmp_path: Path) -> None:
 def test_runner_measures_r_precision_over_r_retrieved_documents() -> None:
     result = EvaluationRunner.quick_evaluate(
         documents=[
-            Document(id=f"doc-{index}", text="alpha shared term")
-            for index in range(3)
+            Document(id=f"doc-{index}", text="alpha shared term") for index in range(3)
         ],
         queries=[
             EvaluationQuery(
