@@ -43,7 +43,12 @@ def require_positive_int(
     """Return a positive integer, rejecting booleans explicitly."""
 
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        fail(error_type, message or f"{field_name} must be a positive integer")
+        fail(
+            error_type,
+            message
+            if message is not None
+            else f"{field_name} must be a positive integer",
+        )
     return value
 
 
