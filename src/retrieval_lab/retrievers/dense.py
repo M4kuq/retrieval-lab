@@ -17,7 +17,11 @@ from retrieval_lab.exceptions import (
     RetrieverContractError,
 )
 from retrieval_lab.models import Chunk, JSONValue, SearchResult
-from retrieval_lab.retrievers.base import BaseRetriever, validate_search_arguments
+from retrieval_lab.retrievers.base import (
+    BaseRetriever,
+    _ranked_results,
+    validate_search_arguments,
+)
 
 DEFAULT_MODEL_ID = "intfloat/multilingual-e5-small"
 DEFAULT_QUERY_PROMPT = "query: "
@@ -473,18 +477,7 @@ class DenseRetriever(BaseRetriever):
                 )
             scored.append((score, chunk))
 
-        scored.sort(key=lambda item: (-item[0], item[1].id))
-        return [
-            SearchResult(
-                chunk_id=chunk.id,
-                document_id=chunk.document_id,
-                text=chunk.text,
-                score=score,
-                rank=rank,
-                metadata=dict(chunk.metadata),
-            )
-            for rank, (score, chunk) in enumerate(scored[:top_k], start=1)
-        ]
+        return _ranked_results(scored, top_k)
 
     def _encode(
         self,

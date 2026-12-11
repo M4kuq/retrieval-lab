@@ -27,6 +27,25 @@ def validate_search_arguments(query: str, top_k: int) -> None:
     _validate_query(query)
 
 
+def _ranked_results(
+    scored: Sequence[tuple[float, Chunk]], top_k: int
+) -> list[SearchResult]:
+    """Build results sorted by descending score, then chunk ID, cut at ``top_k``."""
+
+    ordered = sorted(scored, key=lambda item: (-item[0], item[1].id))
+    return [
+        SearchResult(
+            chunk_id=chunk.id,
+            document_id=chunk.document_id,
+            text=chunk.text,
+            score=float(score),
+            rank=rank,
+            metadata=dict(chunk.metadata),
+        )
+        for rank, (score, chunk) in enumerate(ordered[:top_k], start=1)
+    ]
+
+
 def _chunk_payload(chunk: Chunk) -> dict[str, object]:
     """Return the stable logical payload retained by built-in indexes."""
 
