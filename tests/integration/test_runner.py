@@ -311,9 +311,7 @@ def test_runner_indexes_shared_hybrid_source_once() -> None:
 
 
 def test_runner_rejects_hybrid_candidate_k_below_r_precision_depth() -> None:
-    hybrid = HybridRetriever(
-        [KeywordRetriever(), BM25Retriever()], candidate_k=1
-    )
+    hybrid = HybridRetriever([KeywordRetriever(), BM25Retriever()], candidate_k=1)
 
     with pytest.raises(ConfigurationError, match="candidate_k must be at least 2"):
         EvaluationRunner(
