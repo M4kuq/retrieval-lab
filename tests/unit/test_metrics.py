@@ -11,6 +11,7 @@ from retrieval_lab.metrics import (
     hit_rate_at_k,
     ndcg_at_k,
     precision_at_k,
+    r_precision,
     recall_at_k,
     reciprocal_rank,
 )
@@ -51,6 +52,39 @@ def test_f1_agrees_with_precision_and_recall() -> None:
         )
         assert f1_at_k(retrieved, relevant, k) == pytest.approx(expected)
         assert 0.0 <= f1_at_k(retrieved, relevant, k) <= 1.0
+
+
+def test_r_precision_matches_hand_calculated_example() -> None:
+    # R = 2, so only the first two results count: d3 (miss), d1 (hit).
+    assert r_precision(RETRIEVED, RELEVANT) == pytest.approx(0.5)
+    assert r_precision(("d1", "d2"), RELEVANT) == 1.0
+    assert r_precision(("x", "y"), RELEVANT) == 0.0
+
+
+def test_r_precision_counts_missing_positions_as_non_relevant() -> None:
+    assert r_precision(("d1",), frozenset({"d1", "d2", "d3"})) == pytest.approx(1 / 3)
+    assert r_precision((), frozenset({"d1"})) == 0.0
+
+
+def test_r_precision_agrees_with_precision_and_recall_at_r() -> None:
+    for retrieved, relevant, _, _ in _generated_cases():
+        r = len(relevant)
+        assert r_precision(retrieved, relevant) == pytest.approx(
+            precision_at_k(retrieved, relevant, r)
+        )
+        assert r_precision(retrieved, relevant) == pytest.approx(
+            recall_at_k(retrieved, relevant, r)
+        )
+        assert 0.0 <= r_precision(retrieved, relevant) <= 1.0
+
+
+def test_r_precision_rejects_invalid_inputs() -> None:
+    with pytest.raises(ValueError, match="must not be empty"):
+        r_precision(("a",), set())
+    with pytest.raises(ValueError, match="must be unique"):
+        r_precision(("a", "a"), {"a"})
+    with pytest.raises(ValueError, match="non-empty strings"):
+        r_precision(("a",), {""})
 
 
 def test_precision_counts_missing_positions_as_non_relevant() -> None:
@@ -266,6 +300,7 @@ def test_generated_metrics_stay_within_unit_interval() -> None:
             reciprocal_rank(retrieved, relevant, k),
             average_precision_at_k(retrieved, relevant, k),
             f1_at_k(retrieved, relevant, k),
+            r_precision(retrieved, relevant),
             ndcg_at_k(retrieved, grades, k),
         )
         assert all(0.0 <= value <= 1.0 for value in values)

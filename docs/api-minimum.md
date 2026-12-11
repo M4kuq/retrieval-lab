@@ -309,7 +309,7 @@ choices do not change the deterministic run ID.
 The v0.1 YAML adapter supports the fixed character chunker exposed as
 `recursive_characters` and the sentence-boundary chunker exposed as
 `sentence_boundary`, native evaluation JSONL, canonical built-in retriever
-names, RRF Hybrid references, and all seven implemented metrics. The YAML runner
+names, RRF Hybrid references, and all eight implemented metrics. The YAML runner
 remains the synchronous built-in-index entry point; async
 external retrieval uses the explicit callable API above. Report and
 quality-gate blocks are strictly validated and retained for their dedicated

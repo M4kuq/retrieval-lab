@@ -160,6 +160,10 @@ def retrieval_metric_explanations() -> Mapping[str, str]:
             "precision": (
                 "Share of retrieved items within the cutoff that are relevant."
             ),
+            "r_precision": (
+                "Precision at R, where R is the number of relevant items; "
+                "it does not depend on the cutoff."
+            ),
             "recall": "Share of known relevant items recovered within the cutoff.",
         }
     )

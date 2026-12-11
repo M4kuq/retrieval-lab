@@ -21,6 +21,30 @@ def test_evaluate_cutoff_rankings_rejects_missing_cutoff_ranking() -> None:
         )
 
 
+def test_evaluate_cutoff_rankings_reports_r_precision_from_evidence_ranking() -> None:
+    evaluation = evaluate_cutoff_rankings(
+        query_id="q1",
+        retrieved_ids=["b", "a"],
+        retrieved_ids_by_cutoff={1: ["b"], 2: ["b", "a"]},
+        relevance_grades={"a": 1, "b": 1},
+        top_k=(1, 2),
+    )
+
+    assert evaluation.metrics_by_cutoff[1]["r_precision"] == 1.0
+    assert evaluation.metrics_by_cutoff[2]["r_precision"] == 1.0
+
+
+def test_evaluate_cutoff_rankings_rejects_invalid_evidence_ranking() -> None:
+    with pytest.raises(EvaluationError, match="could not be computed"):
+        evaluate_cutoff_rankings(
+            query_id="q1",
+            retrieved_ids=["a", "a"],
+            retrieved_ids_by_cutoff={1: ["a"]},
+            relevance_grades={"a": 1},
+            top_k=(1,),
+        )
+
+
 def test_aggregate_metrics_rejects_empty_evaluations() -> None:
     with pytest.raises(EvaluationError, match="at least one query evaluation"):
         aggregate_metrics([], (1,))

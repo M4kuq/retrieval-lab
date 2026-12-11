@@ -24,6 +24,7 @@ _LAZY_MODULES = {
 _EAGER_MODULES = {
     "average_precision_at_k": "retrieval_lab.evaluation.metrics",
     "f1_at_k": "retrieval_lab.evaluation.metrics",
+    "r_precision": "retrieval_lab.evaluation.metrics",
     "hit_rate_at_k": "retrieval_lab.evaluation.metrics",
     "ndcg_at_k": "retrieval_lab.evaluation.metrics",
     "precision_at_k": "retrieval_lab.evaluation.metrics",

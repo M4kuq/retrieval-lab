@@ -9,6 +9,7 @@
         "mrr@1": 0.9,
         "ndcg@1": 0.9,
         "precision@1": 0.9,
+        "r_precision@1": 0.9,
         "recall@1": 0.9
       },
       "per_query": [
@@ -20,6 +21,7 @@
             "mrr@1": 0.9,
             "ndcg@1": 0.9,
             "precision@1": 0.9,
+            "r_precision@1": 0.9,
             "recall@1": 0.9
           },
           "query_id": "q-ci-1",

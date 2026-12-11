@@ -2,7 +2,7 @@
 
 This page is the reference for the stable public API defined in
 [API minimum](api-minimum.md). Every name listed here is importable from the
-package root, except the seven metric functions at the end, which are imported
+package root, except the eight metric functions at the end, which are imported
 from `retrieval_lab.metrics` and are not exported from the package root. The
 list is pinned to `retrieval_lab.__all__` (plus `retrieval_lab.metrics.__all__`)
 by the public-API tests, so it cannot drift from the exported surface.
@@ -271,5 +271,6 @@ they are not exported from the package root.
 - `hit_rate_at_k` — Return 1.0 when a relevant identifier occurs in the first k results.
 - `ndcg_at_k` — Return graded nDCG@k using gain 2**relevance - 1.
 - `precision_at_k` — Return relevant results divided by k; missing positions are misses.
+- `r_precision` — Return precision at R, where R is the number of relevant items.
 - `recall_at_k` — Return the fraction of relevant identifiers retrieved in the first k.
 - `reciprocal_rank` — Return the reciprocal rank of the first relevant result, optionally at k.

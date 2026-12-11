@@ -9,6 +9,20 @@ Versioning once the first public release is published.
 
 ### Added
 
+- R-precision as an eighth retrieval metric: `r_precision()` returns
+  precision at R, where R is the number of relevant items (equivalently
+  recall at R; missing positions count as non-relevant), the shared
+  evaluation engine reports it as `r_precision` at every cutoff (the
+  value does not depend on the cutoff), and it is accepted everywhere
+  the other metrics are — config `evaluation.metrics`, quality-gate
+  names such as `r_precision@5`, benchmark reports, and demo
+  explanations. Configurations written with the previous seven- or
+  six-metric sets remain readable: the legacy sets are accepted and
+  normalized to the current eight metrics. Benchmark reports written
+  with either previous key set remain readable as-is (no R-precision
+  values are invented for them), provided every retriever in a run
+  uses the same key set.
+
 - F1@k as a seventh retrieval metric: `f1_at_k()` returns the harmonic
   mean of precision@k and recall@k (0.0 when both are 0), the shared
   evaluation engine reports it as `f1`, and it is accepted everywhere

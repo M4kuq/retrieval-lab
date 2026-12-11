@@ -428,6 +428,7 @@ def test_evaluate_fused_results_supports_chunk_level_datasets() -> None:
         "mrr": 1.0,
         "ndcg": pytest.approx(1.0 / 3.0),
         "precision": 1.0,
+        "r_precision": 1.0,
         "recall": 0.5,
     }
     # Gains are [1, 3] observed and [3, 1] ideal.
