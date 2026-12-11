@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import json
 import unicodedata
 from collections.abc import Mapping, Sequence
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import cast
 
 from retrieval_lab.domain import Document
-from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
+from retrieval_lab.domain._strict_json import (
+    loads_strict_object as _loads_strict_object,
+)
 from retrieval_lab.domain._strict_json import (
     reject_non_json_constant as _reject_non_json_constant,
 )
-from retrieval_lab.domain._strict_json import unique_object_pairs as _unique_object
 from retrieval_lab.domain._validation import normalize_json_mapping
 from retrieval_lab.exceptions import CorpusValidationError
 
@@ -225,25 +224,14 @@ def _parse_json_object(
     path: Path,
     line_number: int,
 ) -> dict[str, object]:
-    try:
-        value = cast(
-            object,
-            json.loads(
-                line,
-                object_pairs_hook=_unique_object,
-                parse_constant=_reject_non_json_constant,
-                parse_float=_parse_float,
-            ),
-        )
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise CorpusValidationError(
-            f"{path}:{line_number}: invalid JSON: {exc}"
-        ) from exc
-    if not isinstance(value, dict):
-        raise CorpusValidationError(
-            f"{path}:{line_number}: each record must be a JSON object"
-        )
-    return value
+    return _loads_strict_object(
+        line,
+        parse_constant=_reject_non_json_constant,
+        not_object_message="each record must be a JSON object",
+        error_factory=lambda message: CorpusValidationError(
+            f"{path}:{line_number}: {message}"
+        ),
+    )
 
 
 def _parse_corpus_record(
