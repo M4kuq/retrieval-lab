@@ -16,6 +16,7 @@ from retrieval_lab.domain._strict_json import DuplicateKeyError as _DuplicateKey
 from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
 from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
 from retrieval_lab.domain._strict_json import unique_object_pairs as _object_pairs
+from retrieval_lab.domain._validation import require_non_empty_string
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.evaluation.latency import LatencyStats
 from retrieval_lab.exceptions import EvaluationError
@@ -96,12 +97,6 @@ def _required_mapping(
     return result
 
 
-def _string(value: object, path: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise EvaluationError(f"{path} must be a non-empty string")
-    return value
-
-
 def _finite_number(value: object, path: str) -> float:
     import math
 
@@ -123,7 +118,7 @@ def _positive_int(value: object, path: str) -> int:
 
 
 def _metric_key(value: object, path: str) -> tuple[str, int]:
-    key = _string(value, path)
+    key = require_non_empty_string(value, field_name=path, error_type=EvaluationError)
     if key.count("@") != 1:
         raise EvaluationError(f"{path} must use exactly one metric@cutoff separator")
     name, raw_cutoff = key.split("@")
@@ -156,7 +151,12 @@ def _parse_latency(value: object, path: str) -> LatencyStats:
         warnings_value, (str, bytes)
     ):
         raise EvaluationError(f"{path}.warnings must be a list of strings")
-    warnings = tuple(_string(item, f"{path}.warnings[]") for item in warnings_value)
+    warnings = tuple(
+        require_non_empty_string(
+            item, field_name=f"{path}.warnings[]", error_type=EvaluationError
+        )
+        for item in warnings_value
+    )
     return LatencyStats(
         mean_ms=_finite_number(mapping["mean_ms"], f"{path}.mean_ms"),
         p50_ms=_finite_number(mapping["p50_ms"], f"{path}.p50_ms"),
@@ -181,7 +181,7 @@ def _positive_or_zero_int(value: object, path: str) -> int:
 def _optional_string(value: object, path: str) -> str | None:
     if value is None:
         return None
-    return _string(value, path)
+    return require_non_empty_string(value, field_name=path, error_type=EvaluationError)
 
 
 def _boolean(value: object, path: str) -> bool:
@@ -203,16 +203,24 @@ def _parse_quality_gates(
     for index, raw_gate in enumerate(value):
         gate_path = f"{path}[{index}]"
         gate = _required_mapping(raw_gate, gate_path, _REQUIRED_GATE)
-        retriever = _string(gate["retriever"], f"{gate_path}.retriever")
-        metric = _string(gate["metric"], f"{gate_path}.metric")
+        retriever = require_non_empty_string(
+            gate["retriever"],
+            field_name=f"{gate_path}.retriever",
+            error_type=EvaluationError,
+        )
+        metric = require_non_empty_string(
+            gate["metric"], field_name=f"{gate_path}.metric", error_type=EvaluationError
+        )
         gate_index = _positive_or_zero_int(
             gate["gate_index"], f"{gate_path}.gate_index"
         )
         baseline_run_id = _optional_string(
             gate["baseline_run_id"], f"{gate_path}.baseline_run_id"
         )
-        stored_candidate = _string(
-            gate["candidate_run_id"], f"{gate_path}.candidate_run_id"
+        stored_candidate = require_non_empty_string(
+            gate["candidate_run_id"],
+            field_name=f"{gate_path}.candidate_run_id",
+            error_type=EvaluationError,
         )
         if stored_candidate != candidate_run_id:
             raise EvaluationError(
@@ -225,7 +233,11 @@ def _parse_quality_gates(
         for check_index, raw_check in enumerate(raw_checks):
             check_path = f"{gate_path}.checks[{check_index}]"
             check = _required_mapping(raw_check, check_path, _REQUIRED_GATE_CHECK)
-            constraint = _string(check["constraint"], f"{check_path}.constraint")
+            constraint = require_non_empty_string(
+                check["constraint"],
+                field_name=f"{check_path}.constraint",
+                error_type=EvaluationError,
+            )
             actual_value = check["actual"]
             actual = (
                 None
@@ -234,14 +246,22 @@ def _parse_quality_gates(
             )
             threshold = _finite_number(check["threshold"], f"{check_path}.threshold")
             passed = _boolean(check["passed"], f"{check_path}.passed")
-            reason = _string(check["reason"], f"{check_path}.reason")
+            reason = require_non_empty_string(
+                check["reason"],
+                field_name=f"{check_path}.reason",
+                error_type=EvaluationError,
+            )
             absolute_tolerance = _finite_number(
                 check["absolute_tolerance"], f"{check_path}.absolute_tolerance"
             )
             relative_tolerance = _finite_number(
                 check["relative_tolerance"], f"{check_path}.relative_tolerance"
             )
-            status = _string(check["status"], f"{check_path}.status")
+            status = require_non_empty_string(
+                check["status"],
+                field_name=f"{check_path}.status",
+                error_type=EvaluationError,
+            )
             check_retriever = _optional_string(
                 check.get("retriever"), f"{check_path}.retriever"
             )
@@ -307,7 +327,10 @@ def _parse_query(value: object, path: str) -> QueryEvaluation:
     if not isinstance(retrieved, Sequence) or isinstance(retrieved, (str, bytes)):
         raise EvaluationError(f"{path}.retrieved_ids must be a list of strings")
     retrieved_ids = tuple(
-        _string(item, f"{path}.retrieved_ids[]") for item in retrieved
+        require_non_empty_string(
+            item, field_name=f"{path}.retrieved_ids[]", error_type=EvaluationError
+        )
+        for item in retrieved
     )
     latency_value = mapping.get("search_latency_ms")
     search_latency = (
@@ -320,7 +343,12 @@ def _parse_query(value: object, path: str) -> QueryEvaluation:
         warnings_value, (str, bytes)
     ):
         raise EvaluationError(f"{path}.warnings must be a list of strings")
-    warnings = tuple(_string(item, f"{path}.warnings[]") for item in warnings_value)
+    warnings = tuple(
+        require_non_empty_string(
+            item, field_name=f"{path}.warnings[]", error_type=EvaluationError
+        )
+        for item in warnings_value
+    )
     raw_cutoff_evidence = mapping.get("retrieved_ids_by_cutoff")
     cutoff_evidence: dict[int, tuple[str, ...]] | None = None
     if raw_cutoff_evidence is not None:
@@ -346,11 +374,19 @@ def _parse_query(value: object, path: str) -> QueryEvaluation:
                     f"{path}.retrieved_ids_by_cutoff[{raw_cutoff}] must be a list"
                 )
             cutoff_evidence[cutoff] = tuple(
-                _string(item, f"{path}.retrieved_ids_by_cutoff[{raw_cutoff}][]")
+                require_non_empty_string(
+                    item,
+                    field_name=f"{path}.retrieved_ids_by_cutoff[{raw_cutoff}][]",
+                    error_type=EvaluationError,
+                )
                 for item in raw_ids
             )
     return QueryEvaluation(
-        query_id=_string(mapping["query_id"], f"{path}.query_id"),
+        query_id=require_non_empty_string(
+            mapping["query_id"],
+            field_name=f"{path}.query_id",
+            error_type=EvaluationError,
+        ),
         retrieved_ids=retrieved_ids,
         metrics_by_cutoff=_flattened_metrics(mapping["metrics"], f"{path}.metrics"),
         search_latency_ms=search_latency,
@@ -399,7 +435,9 @@ def result_from_dict(payload: Mapping[str, object]) -> EvaluationResult:
         raise EvaluationError("result.schema_version must be exactly 1")
     quality_gates = root["quality_gates"]
     run = _required_mapping(root["run"], "result.run", _REQUIRED_RUN)
-    run_id = _string(run["id"], "result.run.id")
+    run_id = require_non_empty_string(
+        run["id"], field_name="result.run.id", error_type=EvaluationError
+    )
     manifest = _mapping(run["manifest"], "result.run.manifest")
     parsed_quality_gates = _parse_quality_gates(
         quality_gates,
@@ -417,7 +455,9 @@ def result_from_dict(payload: Mapping[str, object]) -> EvaluationResult:
     expected_metric_shape: Mapping[int, Mapping[str, float]] | None = None
     latency_presence: bool | None = None
     for name, raw_retriever in retriever_mapping.items():
-        retriever_name = _string(name, "result.retrievers name")
+        retriever_name = require_non_empty_string(
+            name, field_name="result.retrievers name", error_type=EvaluationError
+        )
         mapping = _required_mapping(
             raw_retriever,
             f"result.retrievers[{retriever_name!r}]",
