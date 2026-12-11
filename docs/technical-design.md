@@ -344,7 +344,7 @@ report:
 
 E5系のようにquery/document prefixを要求するモデルがあるため、Dense設定は両方のpromptを明示的に持つ。モデル名だけから暗黙推論してよいのは既知モデル用presetを選んだ場合だけとし、実際に使ったpromptをmanifestへ残す。
 
-Hybridは、各sourceから最終表示件数より広い `candidate_k` を取得してからRRFする。`candidate_k` は全sourceで共通にし、`max(top_k)` 未満を設定した場合は検証エラーとする。
+Hybridは、各sourceから最終表示件数より広い `candidate_k` を取得してからRRFする。`candidate_k` は全sourceで共通にし、`max(top_k)` 未満を設定した場合は検証エラーとする。さらにRunnerは、評価深度（`max(max(top_k), クエリごとの正解数の最大値)`）未満の `candidate_k` を構築時に検証エラーとする。
 
 ## 9. 指標仕様
 
@@ -365,7 +365,7 @@ Hybridは、各sourceから最終表示件数より広い `candidate_k` を取�
 ## 10. レイテンシ計測仕様
 
 - インデックス構築時間とクエリ検索時間を分離
-- 各Retrieverは `max(top_k)` を一度だけ検索し、各kの指標は同じランキングをsliceして計算
+- 各Retrieverは評価深度 `max(max(top_k), R)`（Rはクエリの正解数）を一度だけ検索し、各kの指標は同じランキングをsliceして計算（R-precisionはランキング全体から計算）
 - デフォルトは `concurrency=1`、`repetitions=1`
 - `perf_counter_ns()` で検索呼出しを計測
 - mean、p50、p95、最大値、失敗数を保存

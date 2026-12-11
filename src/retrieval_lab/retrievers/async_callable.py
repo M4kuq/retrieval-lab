@@ -120,7 +120,8 @@ async def evaluate_async_retrievers(
 ) -> EvaluationResult:
     """Evaluate asynchronous retrievers without a corpus or index.
 
-    Each retriever/query/repetition call receives ``max(top_k)`` and is
+    Each retriever/query/repetition call receives ``max(max(top_k), R)``,
+    where ``R`` is that query's number of relevant items, and is
     bounded by the shared ``concurrency`` limit.  The first repetition is the
     ranking used for quality metrics; later repetitions must have identical
     ranking identity (item IDs, parent IDs, ranks, and order), while scores

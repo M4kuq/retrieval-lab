@@ -279,7 +279,8 @@ EvaluationRunner.quick_evaluate(
 ```
 
 The `keyword` and `bm25` strategies are accepted. The runner uses a shared
-`FixedSizeChunker` and searches once at `max(top_k)` for each query. Unsupported
+`FixedSizeChunker` and searches once at `max(max(top_k), R)` for each query,
+where `R` is that query's number of relevant items. Unsupported
 strategies fail explicitly.
 
 `EvaluationRunner.from_dataset()` preserves graded relevance loaded from JSONL.

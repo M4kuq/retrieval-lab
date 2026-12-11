@@ -147,7 +147,8 @@ def evaluate_retrievers(
 ) -> EvaluationResult:
     """Evaluate synchronous external retrievers without a corpus or index.
 
-    Each retriever is called once per query at ``max(top_k)``.  Fully scored
+    Each retriever is called once per query at ``max(max(top_k), R)``,
+    where ``R`` is that query's number of relevant items.  Fully scored
     rankings are normalized by descending score and item ID so ties remain
     deterministic. Rankings without complete score evidence preserve the
     external system's order.
