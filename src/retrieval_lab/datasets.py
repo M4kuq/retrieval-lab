@@ -11,14 +11,15 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Literal, Self, TypeVar, cast
+from typing import Literal, Self, TypeVar
 
 from retrieval_lab.domain import Chunk, Document, EvaluationQuery
-from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
+from retrieval_lab.domain._strict_json import (
+    loads_strict_object as _loads_strict_object,
+)
 from retrieval_lab.domain._strict_json import (
     reject_non_json_constant as _reject_non_json_constant,
 )
-from retrieval_lab.domain._strict_json import unique_object_pairs as _unique_object
 from retrieval_lab.domain._validation import normalize_json_mapping
 from retrieval_lab.exceptions import CorpusValidationError, DatasetValidationError
 
@@ -525,21 +526,12 @@ def _parse_json_object(
     path: Path,
     line_number: int,
 ) -> dict[str, object]:
-    try:
-        value = cast(
-            object,
-            json.loads(
-                line,
-                object_pairs_hook=_unique_object,
-                parse_constant=_reject_non_json_constant,
-                parse_float=_parse_float,
-            ),
-        )
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise _dataset_error(path, line_number, f"invalid JSON: {exc}") from exc
-    if not isinstance(value, dict):
-        raise _dataset_error(path, line_number, "each record must be a JSON object")
-    return value
+    return _loads_strict_object(
+        line,
+        parse_constant=_reject_non_json_constant,
+        not_object_message="each record must be a JSON object",
+        error_factory=lambda message: _dataset_error(path, line_number, message),
+    )
 
 
 def _parse_dataset_record(

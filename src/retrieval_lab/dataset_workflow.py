@@ -16,9 +16,10 @@ from retrieval_lab.dataset_authoring import (
     DraftQuery,
 )
 from retrieval_lab.datasets import RelevanceLevel
-from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
+from retrieval_lab.domain._strict_json import (
+    loads_strict_object as _loads_strict_object,
+)
 from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
-from retrieval_lab.domain._strict_json import unique_object_pairs as _unique_object
 from retrieval_lab.domain._validation import normalize_json_mapping
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.exceptions import DatasetValidationError
@@ -412,21 +413,13 @@ def _validate_relevance_mapping(value: Mapping[str, int]) -> dict[str, int]:
 
 def _read_json_object(path: Path, *, max_bytes: int, label: str) -> dict[str, object]:
     text = _read_text(path, max_bytes=max_bytes, label=label)
-    try:
-        value = cast(
-            object,
-            json.loads(
-                text,
-                object_pairs_hook=_unique_object,
-                parse_constant=_reject_constant,
-                parse_float=_parse_float,
-            ),
-        )
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise DatasetValidationError(f"invalid {label} JSON: {exc}") from exc
-    if not isinstance(value, dict):
-        raise DatasetValidationError(f"{label} must be a JSON object")
-    return value
+    return _loads_strict_object(
+        text,
+        parse_constant=_reject_constant,
+        not_object_message=f"{label} must be a JSON object",
+        error_factory=DatasetValidationError,
+        invalid_message=lambda exc: f"invalid {label} JSON: {exc}",
+    )
 
 
 def _read_text(path: Path, *, max_bytes: int, label: str) -> str:
@@ -450,21 +443,12 @@ def _read_text(path: Path, *, max_bytes: int, label: str) -> str:
 
 
 def _loads_object(line: str, *, path: Path, line_number: int) -> dict[str, object]:
-    try:
-        value = cast(
-            object,
-            json.loads(
-                line,
-                object_pairs_hook=_unique_object,
-                parse_constant=_reject_constant,
-                parse_float=_parse_float,
-            ),
-        )
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise _line_error(path, line_number, f"invalid JSON: {exc}") from exc
-    if not isinstance(value, dict):
-        raise _line_error(path, line_number, "record must be a JSON object")
-    return value
+    return _loads_strict_object(
+        line,
+        parse_constant=_reject_constant,
+        not_object_message="record must be a JSON object",
+        error_factory=lambda message: _line_error(path, line_number, message),
+    )
 
 
 def _string(value: object, field: str, path: Path, line_number: int) -> str:
