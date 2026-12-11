@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-import math
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from retrieval_lab.domain._validation import read_clock as _read_clock
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
+from retrieval_lab.generation import Clock
 from retrieval_lab.models import SearchResult
 from retrieval_lab.retrievers import BaseRetriever
-
-Clock = Callable[[], float]
 
 
 @dataclass(frozen=True)
@@ -200,16 +199,6 @@ def _require_retrievers(
             raise EvaluationError(f"retriever names must be unique; duplicate {name!r}")
         names.add(name)
     return retrievers
-
-
-def _read_clock(clock: Clock) -> float:
-    try:
-        value = float(clock())
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise EvaluationError("clock must return a finite number") from exc
-    if not math.isfinite(value):
-        raise EvaluationError("clock must return a finite number")
-    return value
 
 
 def _validate_results(

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from retrieval_lab.domain._validation import normalize_json_mapping
+from retrieval_lab.domain._validation import read_clock as _read_clock
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.exceptions import EvaluationError
 
@@ -280,16 +281,6 @@ def _generator_name(generator: Generator) -> str:
             "generator must provide non-empty name and callable generate()"
         )
     return name
-
-
-def _read_clock(clock: Clock) -> float:
-    try:
-        value = float(clock())
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise EvaluationError("clock must return a finite number") from exc
-    if not math.isfinite(value):
-        raise EvaluationError("clock must return a finite number")
-    return value
 
 
 __all__ = [

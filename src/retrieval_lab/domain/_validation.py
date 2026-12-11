@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from types import MappingProxyType
 from typing import NoReturn, TypeVar
 
@@ -87,6 +87,18 @@ def finite_float(value: object, field_name: str) -> float:
     if not math.isfinite(normalized):
         fail(EvaluationError, f"{field_name} must be a finite number")
     return normalized
+
+
+def read_clock(clock: Callable[[], float]) -> float:
+    """Return a finite clock reading as ``float``, raising ``EvaluationError``."""
+
+    try:
+        value = float(clock())
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise EvaluationError("clock must return a finite number") from exc
+    if not math.isfinite(value):
+        fail(EvaluationError, "clock must return a finite number")
+    return value
 
 
 def has_unique_items(
