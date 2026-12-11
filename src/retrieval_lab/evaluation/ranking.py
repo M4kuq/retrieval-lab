@@ -7,12 +7,12 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from retrieval_lab.domain import SearchResult
+from retrieval_lab.domain._validation import require_positive_int
 from retrieval_lab.exceptions import RetrieverContractError
 
 
 def _validate_top_k(top_k: int) -> None:
-    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
-        raise RetrieverContractError("top_k must be a positive integer")
+    require_positive_int(top_k, field_name="top_k", error_type=RetrieverContractError)
 
 
 def validate_search_results(

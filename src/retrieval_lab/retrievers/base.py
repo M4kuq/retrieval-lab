@@ -4,15 +4,18 @@ import json
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 
+from retrieval_lab.domain._validation import require_positive_int
 from retrieval_lab.exceptions import RetrieverContractError
 from retrieval_lab.models import Chunk, JSONValue, SearchResult
 
 
 def _validate_top_k(top_k: int) -> None:
-    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
-        raise RetrieverContractError(
-            "top_k must be a positive integer; for example, top_k=5"
-        )
+    require_positive_int(
+        top_k,
+        field_name="top_k",
+        error_type=RetrieverContractError,
+        message="top_k must be a positive integer; for example, top_k=5",
+    )
 
 
 def _validate_query(query: str) -> None:

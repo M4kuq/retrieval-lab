@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from retrieval_lab.domain._validation import read_clock as _read_clock
+from retrieval_lab.domain._validation import require_positive_int
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
 from retrieval_lab.generation import Clock
@@ -171,9 +172,7 @@ def _require_query(value: object) -> str:
 
 
 def _require_top_k(value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise EvaluationError("top_k must be a positive integer")
-    return value
+    return require_positive_int(value, field_name="top_k", error_type=EvaluationError)
 
 
 def _require_retrievers(
