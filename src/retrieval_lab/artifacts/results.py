@@ -16,7 +16,12 @@ from retrieval_lab.domain._strict_json import DuplicateKeyError as _DuplicateKey
 from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
 from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
 from retrieval_lab.domain._strict_json import unique_object_pairs as _object_pairs
-from retrieval_lab.domain._validation import require_non_empty_string
+from retrieval_lab.domain._validation import (
+    require_finite_float,
+    require_non_empty_string,
+    require_non_negative_int,
+    require_positive_int,
+)
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.evaluation.latency import LatencyStats
 from retrieval_lab.exceptions import EvaluationError
@@ -97,26 +102,6 @@ def _required_mapping(
     return result
 
 
-def _finite_number(value: object, path: str) -> float:
-    import math
-
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise EvaluationError(f"{path} must be a finite number")
-    try:
-        result = float(value)
-    except OverflowError as exc:
-        raise EvaluationError(f"{path} must be a finite number") from exc
-    if not math.isfinite(result):
-        raise EvaluationError(f"{path} must be a finite number")
-    return result
-
-
-def _positive_int(value: object, path: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise EvaluationError(f"{path} must be a positive integer")
-    return value
-
-
 def _metric_key(value: object, path: str) -> tuple[str, int]:
     key = require_non_empty_string(value, field_name=path, error_type=EvaluationError)
     if key.count("@") != 1:
@@ -126,7 +111,9 @@ def _metric_key(value: object, path: str) -> tuple[str, int]:
         raise EvaluationError(f"{path} must use a non-empty metric and cutoff")
     if raw_cutoff != str(int(raw_cutoff)):
         raise EvaluationError(f"{path} cutoff must be canonical decimal")
-    cutoff = _positive_int(int(raw_cutoff), f"{path} cutoff")
+    cutoff = require_positive_int(
+        int(raw_cutoff), field_name=f"{path} cutoff", error_type=EvaluationError
+    )
     return name, cutoff
 
 
@@ -140,7 +127,9 @@ def _flattened_metrics(value: object, path: str) -> dict[int, dict[str, float]]:
         metrics = result.setdefault(cutoff, {})
         if name in metrics:
             raise EvaluationError(f"{path} contains duplicate metric {name!r}")
-        metrics[name] = _finite_number(raw_value, f"{path}.{raw_key}")
+        metrics[name] = require_finite_float(
+            raw_value, field_name=f"{path}.{raw_key}", error_type=EvaluationError
+        )
     return result
 
 
@@ -158,24 +147,30 @@ def _parse_latency(value: object, path: str) -> LatencyStats:
         for item in warnings_value
     )
     return LatencyStats(
-        mean_ms=_finite_number(mapping["mean_ms"], f"{path}.mean_ms"),
-        p50_ms=_finite_number(mapping["p50_ms"], f"{path}.p50_ms"),
-        p95_ms=_finite_number(mapping["p95_ms"], f"{path}.p95_ms"),
-        max_ms=_finite_number(mapping["max_ms"], f"{path}.max_ms"),
-        sample_count=_positive_or_zero_int(
-            mapping["sample_count"], f"{path}.sample_count"
+        mean_ms=require_finite_float(
+            mapping["mean_ms"], field_name=f"{path}.mean_ms", error_type=EvaluationError
         ),
-        failure_count=_positive_or_zero_int(
-            mapping["failure_count"], f"{path}.failure_count"
+        p50_ms=require_finite_float(
+            mapping["p50_ms"], field_name=f"{path}.p50_ms", error_type=EvaluationError
+        ),
+        p95_ms=require_finite_float(
+            mapping["p95_ms"], field_name=f"{path}.p95_ms", error_type=EvaluationError
+        ),
+        max_ms=require_finite_float(
+            mapping["max_ms"], field_name=f"{path}.max_ms", error_type=EvaluationError
+        ),
+        sample_count=require_non_negative_int(
+            mapping["sample_count"],
+            field_name=f"{path}.sample_count",
+            error_type=EvaluationError,
+        ),
+        failure_count=require_non_negative_int(
+            mapping["failure_count"],
+            field_name=f"{path}.failure_count",
+            error_type=EvaluationError,
         ),
         warnings=warnings,
     )
-
-
-def _positive_or_zero_int(value: object, path: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise EvaluationError(f"{path} must be a non-negative integer")
-    return value
 
 
 def _optional_string(value: object, path: str) -> str | None:
@@ -211,8 +206,10 @@ def _parse_quality_gates(
         metric = require_non_empty_string(
             gate["metric"], field_name=f"{gate_path}.metric", error_type=EvaluationError
         )
-        gate_index = _positive_or_zero_int(
-            gate["gate_index"], f"{gate_path}.gate_index"
+        gate_index = require_non_negative_int(
+            gate["gate_index"],
+            field_name=f"{gate_path}.gate_index",
+            error_type=EvaluationError,
         )
         baseline_run_id = _optional_string(
             gate["baseline_run_id"], f"{gate_path}.baseline_run_id"
@@ -242,20 +239,32 @@ def _parse_quality_gates(
             actual = (
                 None
                 if actual_value is None
-                else _finite_number(actual_value, f"{check_path}.actual")
+                else require_finite_float(
+                    actual_value,
+                    field_name=f"{check_path}.actual",
+                    error_type=EvaluationError,
+                )
             )
-            threshold = _finite_number(check["threshold"], f"{check_path}.threshold")
+            threshold = require_finite_float(
+                check["threshold"],
+                field_name=f"{check_path}.threshold",
+                error_type=EvaluationError,
+            )
             passed = _boolean(check["passed"], f"{check_path}.passed")
             reason = require_non_empty_string(
                 check["reason"],
                 field_name=f"{check_path}.reason",
                 error_type=EvaluationError,
             )
-            absolute_tolerance = _finite_number(
-                check["absolute_tolerance"], f"{check_path}.absolute_tolerance"
+            absolute_tolerance = require_finite_float(
+                check["absolute_tolerance"],
+                field_name=f"{check_path}.absolute_tolerance",
+                error_type=EvaluationError,
             )
-            relative_tolerance = _finite_number(
-                check["relative_tolerance"], f"{check_path}.relative_tolerance"
+            relative_tolerance = require_finite_float(
+                check["relative_tolerance"],
+                field_name=f"{check_path}.relative_tolerance",
+                error_type=EvaluationError,
             )
             status = require_non_empty_string(
                 check["status"],
@@ -336,7 +345,11 @@ def _parse_query(value: object, path: str) -> QueryEvaluation:
     search_latency = (
         None
         if latency_value is None
-        else _finite_number(latency_value, f"{path}.search_latency_ms")
+        else require_finite_float(
+            latency_value,
+            field_name=f"{path}.search_latency_ms",
+            error_type=EvaluationError,
+        )
     )
     warnings_value = mapping.get("warnings", [])
     if not isinstance(warnings_value, Sequence) or isinstance(
