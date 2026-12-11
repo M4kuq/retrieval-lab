@@ -15,7 +15,10 @@ Versioning once the first public release is published.
   evaluation engine reports it as `r_precision` at every cutoff (the
   value does not depend on the cutoff), retrieval-based evaluation
   requests `max(max(top_k), R)` items per query so the value is not
-  capped by the largest cutoff, and it is accepted everywhere
+  capped by the largest cutoff — a retriever-contract change: when
+  `R > max(top_k)`, retrievers are asked for more items than the
+  largest configured cutoff and measured search latency reflects the
+  deeper request — and it is accepted everywhere
   the other metrics are — config `evaluation.metrics`, quality-gate
   names such as `r_precision@5`, benchmark reports, and demo
   explanations. Configurations written with the previous seven- or
