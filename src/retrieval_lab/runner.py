@@ -125,6 +125,20 @@ class EvaluationRunner:
                 "chunker must be a FixedSizeChunker or SentenceBoundaryChunker"
             )
         self._retrievers = _resolve_retrievers(retrievers, strategies)
+        required_depth = max(
+            max(self._top_k),
+            max(len(grades) for grades in self._relevance_grades_by_query.values()),
+        )
+        for retriever in self._retrievers:
+            if (
+                isinstance(retriever, HybridRetriever)
+                and retriever.candidate_k < required_depth
+            ):
+                raise ConfigurationError(
+                    "hybrid candidate_k must be at least "
+                    f"{required_depth}: the evaluation depth is "
+                    "max(max(top_k), largest per-query relevant count)"
+                )
         self._cache_max_bytes = _validate_cache_max_bytes(cache_max_bytes)
         if cache_dir is None:
             self._cache_dir: Path | None = None
@@ -348,21 +362,6 @@ class EvaluationRunner:
                     )
                 index_sizes_bytes[retriever.name] = index_size
 
-            if isinstance(retriever, HybridRetriever):
-                required_depth = max(
-                    max_k,
-                    max(
-                        len(grades)
-                        for grades in self._relevance_grades_by_query.values()
-                    ),
-                )
-                if retriever.candidate_k < required_depth:
-                    raise ConfigurationError(
-                        "hybrid candidate_k must be at least "
-                        f"{required_depth} to evaluate R-precision "
-                        f"(max(top_k)={max_k}, largest relevant count "
-                        "exceeds candidate_k)"
-                    )
             samples: list[float] = []
             failures = [0]
             evaluations: list[QueryEvaluation] = []
