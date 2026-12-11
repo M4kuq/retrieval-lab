@@ -4,7 +4,27 @@ import json
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 
+from retrieval_lab.exceptions import RetrieverContractError
 from retrieval_lab.models import Chunk, JSONValue, SearchResult
+
+
+def _validate_top_k(top_k: int) -> None:
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
+        raise RetrieverContractError(
+            "top_k must be a positive integer; for example, top_k=5"
+        )
+
+
+def _validate_query(query: str) -> None:
+    if not isinstance(query, str):
+        raise RetrieverContractError("query must be a string")
+
+
+def validate_search_arguments(query: str, top_k: int) -> None:
+    """Validate the ``top_k`` and ``query`` arguments shared by ``search``."""
+
+    _validate_top_k(top_k)
+    _validate_query(query)
 
 
 def _chunk_payload(chunk: Chunk) -> dict[str, object]:

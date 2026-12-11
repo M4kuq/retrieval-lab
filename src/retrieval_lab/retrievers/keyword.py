@@ -9,6 +9,7 @@ from retrieval_lab.retrievers.base import (
     BaseRetriever,
     _chunk_payload,
     _serialized_index_size_bytes,
+    validate_search_arguments,
 )
 
 
@@ -76,12 +77,7 @@ class KeywordRetriever(BaseRetriever):
             raise RetrieverContractError(
                 "keyword retriever is not indexed; call index(chunks) before search"
             )
-        if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
-            raise RetrieverContractError(
-                "top_k must be a positive integer; for example, top_k=5"
-            )
-        if not isinstance(query, str):
-            raise RetrieverContractError("query must be a string")
+        validate_search_arguments(query, top_k)
 
         terms = set(_normalize(query).split())
         if not terms:

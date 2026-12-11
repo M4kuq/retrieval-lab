@@ -10,7 +10,11 @@ from retrieval_lab.domain import JSONValue, SearchResult
 from retrieval_lab.evaluation.ranking import validate_search_results
 from retrieval_lab.exceptions import RetrievalLabError, RetrieverContractError
 from retrieval_lab.models import Chunk
-from retrieval_lab.retrievers.base import BaseRetriever
+from retrieval_lab.retrievers.base import (
+    BaseRetriever,
+    _validate_query,
+    _validate_top_k,
+)
 
 
 class HybridRetriever(BaseRetriever):
@@ -162,16 +166,12 @@ class HybridRetriever(BaseRetriever):
             raise RetrieverContractError(
                 "hybrid retriever is not indexed; call index(chunks) before search"
             )
-        if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
-            raise RetrieverContractError(
-                "top_k must be a positive integer; for example, top_k=5"
-            )
+        _validate_top_k(top_k)
         if self._candidate_k < top_k:
             raise RetrieverContractError(
                 "candidate_k must be greater than or equal to top_k"
             )
-        if not isinstance(query, str):
-            raise RetrieverContractError("query must be a string")
+        _validate_query(query)
 
         rankings: dict[str, tuple[SearchResult, ...]] = {}
         for source_name, source in zip(self._source_names, self._sources, strict=True):
