@@ -7,7 +7,6 @@ import os
 import platform
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import UTC, datetime
 from importlib import metadata as importlib_metadata
 from pathlib import Path
 from time import perf_counter_ns
@@ -65,6 +64,7 @@ from retrieval_lab.retrievers import (
     HybridRetriever,
     KeywordRetriever,
 )
+from retrieval_lab.retrievers.callable import _utc_timestamp
 
 if TYPE_CHECKING:
     from retrieval_lab.config import RetrievalConfig
@@ -651,10 +651,6 @@ def _validate_cache_max_bytes(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ConfigurationError("cache_max_bytes must be a positive integer")
     return value
-
-
-def _utc_timestamp() -> str:
-    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def _elapsed_ms(started_ns: int) -> float:
