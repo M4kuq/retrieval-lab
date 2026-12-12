@@ -35,6 +35,10 @@ from retrieval_lab.domain import (
     QueryEvaluation,
     RetrieverMetrics,
 )
+from retrieval_lab.domain._validation import (
+    require_non_negative_int,
+    require_positive_int,
+)
 from retrieval_lab.evaluation.engine import (
     aggregate_metrics,
     content_hash,
@@ -657,15 +661,15 @@ def _validate_documents(documents: Sequence[Document]) -> tuple[Document, ...]:
 
 
 def _validate_seed(seed: object) -> int:
-    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
-        raise ConfigurationError("seed must be a non-negative integer")
-    return seed
+    return require_non_negative_int(
+        seed, field_name="seed", error_type=ConfigurationError
+    )
 
 
 def _validate_cache_max_bytes(value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise ConfigurationError("cache_max_bytes must be a positive integer")
-    return value
+    return require_positive_int(
+        value, field_name="cache_max_bytes", error_type=ConfigurationError
+    )
 
 
 def _elapsed_ms(started_ns: int) -> float:

@@ -7,7 +7,6 @@ recorded in an evaluation manifest.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
@@ -15,6 +14,8 @@ from typing import Literal, TypeAlias, TypeVar
 
 from retrieval_lab.domain import JSONValue
 from retrieval_lab.domain._validation import (
+    require_finite_float,
+    require_non_empty_string,
     require_non_negative_int,
     require_positive_int,
 )
@@ -61,21 +62,15 @@ def _unique_set(values: Iterable[_ValueT], error_message: str) -> set[_ValueT]:
 
 
 def _non_empty(value: object, field_name: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise ConfigurationError(f"{field_name} must be a non-empty string")
-    return value
+    return require_non_empty_string(
+        value, field_name=field_name, error_type=ConfigurationError
+    )
 
 
 def _finite(value: object, field_name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ConfigurationError(f"{field_name} must be a finite number")
-    try:
-        normalized = float(value)
-    except OverflowError as exc:
-        raise ConfigurationError(f"{field_name} must be a finite number") from exc
-    if not math.isfinite(normalized):
-        raise ConfigurationError(f"{field_name} must be a finite number")
-    return normalized
+    return require_finite_float(
+        value, field_name=field_name, error_type=ConfigurationError
+    )
 
 
 def _path(value: object, field_name: str) -> Path:
