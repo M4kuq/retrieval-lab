@@ -11,6 +11,7 @@ from json import dumps
 from numbers import Real
 from typing import Protocol, cast
 
+from retrieval_lab.domain._validation import require_non_empty_string
 from retrieval_lab.exceptions import (
     OptionalDependencyError,
     RetrievalLabError,
@@ -38,7 +39,9 @@ class EmbeddingModelMetadata:
     resolved_revision: str | None = None
 
     def __post_init__(self) -> None:
-        _validate_non_empty_string(self.model_id, field_name="model_id")
+        require_non_empty_string(
+            self.model_id, field_name="model_id", error_type=RetrieverContractError
+        )
         _validate_optional_revision(
             self.requested_revision,
             field_name="requested_revision",
@@ -208,7 +211,9 @@ class DenseRetriever(BaseRetriever):
         until the first indexing or search encode call.
         """
 
-        _validate_non_empty_string(model_id, field_name="model_id")
+        require_non_empty_string(
+            model_id, field_name="model_id", error_type=RetrieverContractError
+        )
         _validate_optional_revision(revision, field_name="revision")
         if not isinstance(normalize_embeddings, bool):
             raise RetrieverContractError("normalize_embeddings must be a boolean")
@@ -521,11 +526,6 @@ class DenseRetriever(BaseRetriever):
                 "embedding backend metadata must be an EmbeddingModelMetadata value"
             )
         return metadata
-
-
-def _validate_non_empty_string(value: object, *, field_name: str) -> None:
-    if not isinstance(value, str) or not value.strip():
-        raise RetrieverContractError(f"{field_name} must be a non-empty string")
 
 
 def _validate_optional_revision(value: object, *, field_name: str) -> None:
