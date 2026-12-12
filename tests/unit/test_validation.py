@@ -1,6 +1,10 @@
 import pytest
 
-from retrieval_lab.domain._validation import require_positive_int
+from retrieval_lab.domain._validation import (
+    finite_float,
+    require_finite_float,
+    require_positive_int,
+)
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
 from retrieval_lab.retrievers.base import validate_search_arguments
 
@@ -51,3 +55,26 @@ def test_search_arguments_keep_example_in_top_k_message(top_k: object) -> None:
     assert (
         str(excinfo.value) == "top_k must be a positive integer; for example, top_k=5"
     )
+
+
+def test_finite_float_returns_valid_value() -> None:
+    assert finite_float(3, "value") == 3.0
+    assert finite_float(1.5, "value") == 1.5
+
+
+def test_finite_float_rejects_int_that_overflows_float() -> None:
+    with pytest.raises(
+        EvaluationError, match="value must be a finite number"
+    ) as raised:
+        finite_float(10**400, "value")
+
+    assert isinstance(raised.value.__cause__, OverflowError)
+
+
+def test_require_finite_float_rejects_int_that_overflows_float() -> None:
+    with pytest.raises(
+        EvaluationError, match="value must be a finite number"
+    ) as raised:
+        require_finite_float(10**400, field_name="value", error_type=EvaluationError)
+
+    assert isinstance(raised.value.__cause__, OverflowError)
