@@ -8,6 +8,7 @@ from fractions import Fraction
 
 from retrieval_lab.datasets import EvaluationDataset
 from retrieval_lab.domain import EvaluationResult, JSONValue
+from retrieval_lab.domain._validation import require_positive_int
 from retrieval_lab.evaluation.engine import content_hash
 from retrieval_lab.evaluation.precomputed import RetrievedQueryResult, evaluate_results
 from retrieval_lab.exceptions import (
@@ -122,9 +123,9 @@ def _fuse_validated(
 
 
 def _validate_rrf_k(rrf_k: int) -> int:
-    if isinstance(rrf_k, bool) or not isinstance(rrf_k, int) or rrf_k <= 0:
-        raise RetrieverContractError("rrf_k must be a positive integer")
-    return rrf_k
+    return require_positive_int(
+        rrf_k, field_name="rrf_k", error_type=RetrieverContractError
+    )
 
 
 def _validate_rankings(
