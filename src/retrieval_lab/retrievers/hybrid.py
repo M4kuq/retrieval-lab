@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from retrieval_lab.domain import JSONValue, SearchResult
+from retrieval_lab.domain._validation import require_positive_int
 from retrieval_lab.evaluation.ranking import validate_search_results
 from retrieval_lab.exceptions import RetrievalLabError, RetrieverContractError
 from retrieval_lab.models import Chunk
@@ -37,14 +38,12 @@ class HybridRetriever(BaseRetriever):
             raise RetrieverContractError(
                 "sources must be a sequence of BaseRetriever implementations"
             )
-        if isinstance(rrf_k, bool) or not isinstance(rrf_k, int) or rrf_k <= 0:
-            raise RetrieverContractError("rrf_k must be a positive integer")
-        if (
-            isinstance(candidate_k, bool)
-            or not isinstance(candidate_k, int)
-            or candidate_k <= 0
-        ):
-            raise RetrieverContractError("candidate_k must be a positive integer")
+        rrf_k = require_positive_int(
+            rrf_k, field_name="rrf_k", error_type=RetrieverContractError
+        )
+        candidate_k = require_positive_int(
+            candidate_k, field_name="candidate_k", error_type=RetrieverContractError
+        )
 
         normalized_sources = tuple(sources)
         if len(normalized_sources) < 2:
