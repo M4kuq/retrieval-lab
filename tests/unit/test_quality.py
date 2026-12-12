@@ -791,3 +791,32 @@ def test_quality_gate_report_to_json_wraps_unserializable_state() -> None:
         report.to_json()
 
     assert isinstance(exc_info.value.__cause__, TypeError)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"actual": 10**400},
+        {"threshold": 10**400},
+        {"absolute_tolerance": 10**400},
+        {"relative_tolerance": 10**400},
+    ],
+)
+def test_quality_gate_check_rejects_int_that_overflows_float(
+    changes: Mapping[str, object],
+) -> None:
+    values: dict[str, object] = {
+        "retriever": "bm25",
+        "metric": "recall@1",
+        "constraint": "min_value",
+        "actual": 0.5,
+        "threshold": 0.4,
+        "passed": True,
+        "reason": "candidate meets minimum",
+        "candidate_run_id": "candidate",
+    }
+    values.update(changes)
+    with pytest.raises(EvaluationError) as raised:
+        QualityGateCheck(**values)  # type: ignore[arg-type]
+
+    assert isinstance(raised.value.__cause__, OverflowError)

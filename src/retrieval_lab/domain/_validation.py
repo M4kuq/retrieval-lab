@@ -89,7 +89,10 @@ def finite_float(value: object, field_name: str) -> float:
 
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         fail(EvaluationError, f"{field_name} must be a finite number")
-    normalized = float(value)
+    try:
+        normalized = float(value)
+    except OverflowError as exc:
+        raise EvaluationError(f"{field_name} must be a finite number") from exc
     if not math.isfinite(normalized):
         fail(EvaluationError, f"{field_name} must be a finite number")
     return normalized

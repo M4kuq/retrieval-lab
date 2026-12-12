@@ -1091,3 +1091,34 @@ def test_bootstrap_exact_percentile_positions_use_order_statistics() -> None:
     assert result.ci_upper == pytest.approx(0.675)
     assert result.p_value == 0.0
     assert result.significant is True
+
+
+@pytest.mark.parametrize("field_name", ["absolute", "relative"])
+def test_comparison_tolerance_rejects_int_that_overflows_float(
+    field_name: str,
+) -> None:
+    with pytest.raises(
+        EvaluationError,
+        match=rf"tolerance\.{field_name} must be a finite non-negative number",
+    ) as raised:
+        ComparisonTolerance(**{field_name: 10**400})  # type: ignore[arg-type]
+
+    assert isinstance(raised.value.__cause__, OverflowError)
+
+
+def test_metric_delta_rejects_int_that_overflows_float() -> None:
+    with pytest.raises(
+        EvaluationError, match=r"MetricDelta\.baseline must be a finite number"
+    ) as raised:
+        _valid_delta(baseline=10**400)
+
+    assert isinstance(raised.value.__cause__, OverflowError)
+
+
+def test_query_delta_extreme_rejects_int_that_overflows_float() -> None:
+    with pytest.raises(
+        EvaluationError, match="query delta must be a finite number"
+    ) as raised:
+        QueryDeltaExtreme("q", 10**400, 0.0)  # type: ignore[arg-type]
+
+    assert isinstance(raised.value.__cause__, OverflowError)
