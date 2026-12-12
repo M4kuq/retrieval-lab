@@ -12,6 +12,7 @@ from retrieval_lab.dataset_authoring import (
     DraftQuery,
 )
 from retrieval_lab.domain import Document
+from retrieval_lab.domain._validation import require_non_empty_string
 from retrieval_lab.exceptions import DatasetValidationError
 
 
@@ -45,10 +46,11 @@ class CallableSyntheticGenerator:
     callback: SyntheticGenerateCallable
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not self.name.strip():
-            raise DatasetValidationError(
-                "CallableSyntheticGenerator.name must be a non-empty string"
-            )
+        require_non_empty_string(
+            self.name,
+            field_name="CallableSyntheticGenerator.name",
+            error_type=DatasetValidationError,
+        )
         if not callable(self.callback):
             raise DatasetValidationError(
                 "CallableSyntheticGenerator.callback must be callable"
