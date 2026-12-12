@@ -25,6 +25,10 @@ from retrieval_lab.domain import Chunk, JSONValue
 from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
 from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
 from retrieval_lab.domain._strict_json import unique_object_pairs as _object_pairs
+from retrieval_lab.domain._validation import (
+    require_non_empty_string,
+    require_positive_int,
+)
 from retrieval_lab.exceptions import EvaluationError
 
 CHUNK_ARTIFACT_TYPE = "retrieval_lab.chunk"
@@ -423,8 +427,9 @@ def write_dense_index_artifact(
 
     valid_index_hash = _validate_hash(index_hash, field_name="index_hash")
     valid_chunk_hash = _validate_hash(chunk_hash, field_name="chunk_hash")
-    if not isinstance(model_id, str) or not model_id.strip():
-        raise EvaluationError("model_id must be a non-empty string")
+    model_id = require_non_empty_string(
+        model_id, field_name="model_id", error_type=EvaluationError
+    )
     if requested_revision is not None and not isinstance(requested_revision, str):
         raise EvaluationError("requested_revision must be a string or None")
     if resolved_revision is not None and not isinstance(resolved_revision, str):
@@ -491,8 +496,9 @@ def _validate_vectors(
     count: int,
     dimension: int,
 ) -> tuple[tuple[float, ...], ...]:
-    if isinstance(dimension, bool) or not isinstance(dimension, int) or dimension <= 0:
-        raise EvaluationError("dimension must be a positive integer")
+    dimension = require_positive_int(
+        dimension, field_name="dimension", error_type=EvaluationError
+    )
     matrix = tuple(tuple(row) for row in vectors)
     if len(matrix) != count:
         raise EvaluationError("vector count does not match chunk count")
