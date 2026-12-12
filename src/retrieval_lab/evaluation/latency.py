@@ -10,6 +10,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from retrieval_lab.domain._validation import require_non_negative_int
 from retrieval_lab.exceptions import EvaluationError
 
 P95_WARNING = "p95 may be unstable with fewer than 20 samples"
@@ -64,11 +65,11 @@ class LatencyStats:
                 ),
             )
         for field_name in ("sample_count", "failure_count"):
-            value = getattr(self, field_name)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise EvaluationError(
-                    f"LatencyStats.{field_name} must be a non-negative integer"
-                )
+            require_non_negative_int(
+                getattr(self, field_name),
+                field_name=f"LatencyStats.{field_name}",
+                error_type=EvaluationError,
+            )
         if isinstance(self.warnings, (str, bytes)) or not isinstance(
             self.warnings, Sequence
         ):
@@ -93,12 +94,11 @@ class LatencyStats:
 
         if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
             raise EvaluationError("latency values must be a sequence")
-        if (
-            isinstance(failure_count, bool)
-            or not isinstance(failure_count, int)
-            or failure_count < 0
-        ):
-            raise EvaluationError("failure_count must be a non-negative integer")
+        require_non_negative_int(
+            failure_count,
+            field_name="failure_count",
+            error_type=EvaluationError,
+        )
         samples = tuple(
             _require_non_negative_float(value, "latency value") for value in values
         )
