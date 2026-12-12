@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from retrieval_lab.chunkers.ids import stable_chunk_id
+from retrieval_lab.domain._validation import require_positive_int
 from retrieval_lab.exceptions import CorpusValidationError
 from retrieval_lab.models import Chunk, Document
 
@@ -24,10 +25,12 @@ class SentenceBoundaryChunker:
 
     def __init__(self, size: int = 512, overlap: int = 64) -> None:
         """Configure the character count and overlap for each chunk."""
-        if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
-            raise CorpusValidationError(
-                "chunk size must be a positive integer; for example, size=512"
-            )
+        size = require_positive_int(
+            size,
+            field_name="chunk size",
+            error_type=CorpusValidationError,
+            message="chunk size must be a positive integer; for example, size=512",
+        )
         if (
             isinstance(overlap, bool)
             or not isinstance(overlap, int)
