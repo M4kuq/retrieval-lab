@@ -130,6 +130,31 @@ def test_rag_evaluation_validates_scores_and_query() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    "field", ["faithfulness", "context_precision", "context_recall"]
+)
+def test_rag_evaluation_rejects_overflowing_scores(field: str) -> None:
+    scores = {"faithfulness": 0.5, "context_precision": 0.5, "context_recall": 0.5}
+    scores[field] = 10**400
+    with pytest.raises(
+        EvaluationError,
+        match=rf"^{field} must be a number between 0\.0 and 1\.0$",
+    ) as raised:
+        RagEvaluation(query_id="q", **scores)  # type: ignore[arg-type]
+    assert isinstance(raised.value.__cause__, OverflowError)
+
+
+@pytest.mark.parametrize(
+    "field", ["faithfulness", "context_precision", "context_recall"]
+)
+@pytest.mark.parametrize("value", [True, "high"])
+def test_rag_evaluation_rejects_non_numeric_scores(field: str, value: object) -> None:
+    scores = {"faithfulness": 0.5, "context_precision": 0.5, "context_recall": 0.5}
+    scores[field] = value
+    with pytest.raises(EvaluationError):
+        RagEvaluation(query_id="q", **scores)  # type: ignore[arg-type]
+
+
 @pytest.mark.parametrize("claims", ["", b"", {}, 1])
 def test_evaluate_rag_answer_rejects_non_sequence_claims(claims: object) -> None:
     with pytest.raises(EvaluationError):
