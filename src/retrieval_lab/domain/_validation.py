@@ -84,6 +84,32 @@ def require_finite_float(
     return normalized
 
 
+def require_ranged_float(
+    value: object,
+    *,
+    error_type: type[_ErrorT],
+    message: str,
+    minimum: float,
+    maximum: float | None = None,
+    minimum_exclusive: bool = False,
+) -> float:
+    """Return a finite numeric value as ``float`` within the given bounds."""
+
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        fail(error_type, message)
+    try:
+        normalized = float(value)
+    except OverflowError as exc:
+        raise error_type(message) from exc
+    if not math.isfinite(normalized):
+        fail(error_type, message)
+    if normalized <= minimum if minimum_exclusive else normalized < minimum:
+        fail(error_type, message)
+    if maximum is not None and normalized > maximum:
+        fail(error_type, message)
+    return normalized
+
+
 def finite_float(value: object, field_name: str) -> float:
     """Return a finite numeric value as ``float``, raising ``EvaluationError``."""
 

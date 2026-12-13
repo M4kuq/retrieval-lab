@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -20,6 +19,7 @@ from ._validation import (
     require_finite_float,
     require_non_empty_string,
     require_positive_int,
+    require_ranged_float,
 )
 from .gates import QualityGateReport, QualityGateResult
 from .json_types import JSONValue
@@ -204,24 +204,15 @@ class QueryEvaluation:
                 MappingProxyType(normalized_evidence),
             )
         if self.search_latency_ms is not None:
-            latency = self.search_latency_ms
-            if isinstance(latency, bool) or not isinstance(latency, (int, float)):
-                raise EvaluationError(
+            normalized_latency = require_ranged_float(
+                self.search_latency_ms,
+                error_type=EvaluationError,
+                message=(
                     f"QueryEvaluation[{query_id!r}].search_latency_ms must be a "
                     "finite non-negative number"
-                )
-            try:
-                normalized_latency = float(latency)
-            except OverflowError as exc:
-                raise EvaluationError(
-                    f"QueryEvaluation[{query_id!r}].search_latency_ms must be a "
-                    "finite non-negative number"
-                ) from exc
-            if not math.isfinite(normalized_latency) or normalized_latency < 0.0:
-                raise EvaluationError(
-                    f"QueryEvaluation[{query_id!r}].search_latency_ms must be a "
-                    "finite non-negative number"
-                )
+                ),
+                minimum=0.0,
+            )
             object.__setattr__(self, "search_latency_ms", normalized_latency)
         if isinstance(self.warnings, (str, bytes)) or not isinstance(
             self.warnings, Sequence

@@ -13,7 +13,10 @@ from __future__ import annotations
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
-from retrieval_lab.domain._validation import require_non_empty_string
+from retrieval_lab.domain._validation import (
+    require_non_empty_string,
+    require_ranged_float,
+)
 from retrieval_lab.exceptions import EvaluationError
 
 __all__ = [
@@ -189,11 +192,10 @@ def _validated_context(
 def _validate_score(value: object, name: str, *, allow_none: bool) -> None:
     if value is None and allow_none:
         return
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise EvaluationError(f"{name} must be a number between 0.0 and 1.0")
-    try:
-        normalized = float(value)
-    except OverflowError as exc:
-        raise EvaluationError(f"{name} must be a number between 0.0 and 1.0") from exc
-    if not 0.0 <= normalized <= 1.0:
-        raise EvaluationError(f"{name} must be a number between 0.0 and 1.0")
+    require_ranged_float(
+        value,
+        error_type=EvaluationError,
+        message=f"{name} must be a number between 0.0 and 1.0",
+        minimum=0.0,
+        maximum=1.0,
+    )

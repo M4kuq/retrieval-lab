@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from retrieval_lab.domain._validation import read_clock as _read_clock
+from retrieval_lab.domain._validation import require_ranged_float
 from retrieval_lab.exceptions import EvaluationError
 from retrieval_lab.generation import Clock
 
@@ -42,18 +43,12 @@ class JudgeUsage:
                     f"JudgeUsage.{field_name} must be a non-negative integer or None"
                 )
         if self.cost_usd is not None:
-            if isinstance(self.cost_usd, bool) or not isinstance(
-                self.cost_usd, (int, float)
-            ):
-                raise EvaluationError("JudgeUsage.cost_usd must be finite and >= 0")
-            try:
-                normalized = float(self.cost_usd)
-            except OverflowError as exc:
-                raise EvaluationError(
-                    "JudgeUsage.cost_usd must be finite and >= 0"
-                ) from exc
-            if not math.isfinite(normalized) or normalized < 0.0:
-                raise EvaluationError("JudgeUsage.cost_usd must be finite and >= 0")
+            normalized = require_ranged_float(
+                self.cost_usd,
+                error_type=EvaluationError,
+                message="JudgeUsage.cost_usd must be finite and >= 0",
+                minimum=0.0,
+            )
             object.__setattr__(self, "cost_usd", normalized)
 
 
@@ -156,14 +151,13 @@ class JudgeVerdict:
     usage: JudgeUsage | None = None
 
     def __post_init__(self) -> None:
-        if isinstance(self.score, bool) or not isinstance(self.score, (int, float)):
-            raise EvaluationError("JudgeVerdict.score must be between 0 and 1")
-        try:
-            normalized = float(self.score)
-        except OverflowError as exc:
-            raise EvaluationError("JudgeVerdict.score must be between 0 and 1") from exc
-        if not math.isfinite(normalized) or not 0.0 <= normalized <= 1.0:
-            raise EvaluationError("JudgeVerdict.score must be between 0 and 1")
+        normalized = require_ranged_float(
+            self.score,
+            error_type=EvaluationError,
+            message="JudgeVerdict.score must be between 0 and 1",
+            minimum=0.0,
+            maximum=1.0,
+        )
         object.__setattr__(self, "score", normalized)
         if self.rationale is not None and not isinstance(self.rationale, str):
             raise EvaluationError("JudgeVerdict.rationale must be a string or None")
@@ -185,18 +179,12 @@ class JudgeOutput:
             raise EvaluationError("JudgeOutput.judge must be non-empty")
         if not isinstance(self.verdict, JudgeVerdict):
             raise EvaluationError("JudgeOutput.verdict must be a JudgeVerdict")
-        if isinstance(self.latency_ms, bool) or not isinstance(
-            self.latency_ms, (int, float)
-        ):
-            raise EvaluationError("JudgeOutput.latency_ms must be finite and >= 0")
-        try:
-            normalized = float(self.latency_ms)
-        except OverflowError as exc:
-            raise EvaluationError(
-                "JudgeOutput.latency_ms must be finite and >= 0"
-            ) from exc
-        if not math.isfinite(normalized) or normalized < 0.0:
-            raise EvaluationError("JudgeOutput.latency_ms must be finite and >= 0")
+        normalized = require_ranged_float(
+            self.latency_ms,
+            error_type=EvaluationError,
+            message="JudgeOutput.latency_ms must be finite and >= 0",
+            minimum=0.0,
+        )
         object.__setattr__(self, "latency_ms", normalized)
         if not isinstance(self.prompt, str):
             raise EvaluationError("JudgeOutput.prompt must be a string")

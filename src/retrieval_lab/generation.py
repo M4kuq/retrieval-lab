@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-import math
 import time
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from retrieval_lab.domain._validation import normalize_json_mapping
+from retrieval_lab.domain._validation import (
+    normalize_json_mapping,
+    require_ranged_float,
+)
 from retrieval_lab.domain._validation import read_clock as _read_clock
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.exceptions import EvaluationError
@@ -130,23 +132,12 @@ class GeneratedAnswer:
         ):
             raise EvaluationError("GeneratedAnswer.token_usage must be an integer >= 0")
         if estimated_cost is not None:
-            if isinstance(estimated_cost, bool) or not isinstance(
-                estimated_cost, (int, float)
-            ):
-                raise EvaluationError(
-                    "GeneratedAnswer.estimated_cost must be a finite number >= 0"
-                )
-            try:
-                normalized_cost = float(estimated_cost)
-            except OverflowError as exc:
-                raise EvaluationError(
-                    "GeneratedAnswer.estimated_cost must be a finite number >= 0"
-                ) from exc
-            if not math.isfinite(normalized_cost) or normalized_cost < 0.0:
-                raise EvaluationError(
-                    "GeneratedAnswer.estimated_cost must be a finite number >= 0"
-                )
-            estimated_cost = normalized_cost
+            estimated_cost = require_ranged_float(
+                estimated_cost,
+                error_type=EvaluationError,
+                message="GeneratedAnswer.estimated_cost must be a finite number >= 0",
+                minimum=0.0,
+            )
         object.__setattr__(self, "text", unicodedata.normalize("NFC", text))
         object.__setattr__(self, "citation_ids", tuple(normalized_citations))
         object.__setattr__(self, "token_usage", token_usage)
@@ -175,18 +166,12 @@ class GenerationOutput:
             raise EvaluationError("GenerationOutput.generator must be non-empty")
         if not isinstance(self.answer, GeneratedAnswer):
             raise EvaluationError("GenerationOutput.answer must be a GeneratedAnswer")
-        if isinstance(self.latency_ms, bool) or not isinstance(
-            self.latency_ms, (int, float)
-        ):
-            raise EvaluationError("GenerationOutput.latency_ms must be finite and >= 0")
-        try:
-            normalized = float(self.latency_ms)
-        except OverflowError as exc:
-            raise EvaluationError(
-                "GenerationOutput.latency_ms must be finite and >= 0"
-            ) from exc
-        if not math.isfinite(normalized) or normalized < 0.0:
-            raise EvaluationError("GenerationOutput.latency_ms must be finite and >= 0")
+        normalized = require_ranged_float(
+            self.latency_ms,
+            error_type=EvaluationError,
+            message="GenerationOutput.latency_ms must be finite and >= 0",
+            minimum=0.0,
+        )
         object.__setattr__(self, "latency_ms", normalized)
 
 
