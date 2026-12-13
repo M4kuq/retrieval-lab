@@ -102,6 +102,7 @@ def test_require_finite_float_custom_message_keeps_overflow_cause() -> None:
             message="score must be a finite number or None",
         )
 
+    assert str(raised.value) == "score must be a finite number or None"
     assert isinstance(raised.value.__cause__, OverflowError)
 
 
