@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 
+from retrieval_lab.chunkers._validation import _validate_overlap
 from retrieval_lab.chunkers.ids import stable_chunk_id
 from retrieval_lab.domain._validation import require_positive_int
 from retrieval_lab.exceptions import CorpusValidationError
@@ -19,18 +20,8 @@ class FixedSizeChunker:
             error_type=CorpusValidationError,
             message="chunk size must be a positive integer; for example, size=512",
         )
-        if (
-            isinstance(overlap, bool)
-            or not isinstance(overlap, int)
-            or overlap < 0
-            or overlap >= size
-        ):
-            raise CorpusValidationError(
-                "chunk overlap must be an integer satisfying "
-                "0 <= overlap < size; for example, overlap=64 with size=512"
-            )
         self.size = size
-        self.overlap = overlap
+        self.overlap = _validate_overlap(overlap, size)
 
     def chunk(self, documents: Sequence[Document]) -> list[Chunk]:
         """Chunk documents while preserving document and offset order."""
