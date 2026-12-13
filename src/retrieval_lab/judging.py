@@ -46,7 +46,12 @@ class JudgeUsage:
                 self.cost_usd, (int, float)
             ):
                 raise EvaluationError("JudgeUsage.cost_usd must be finite and >= 0")
-            normalized = float(self.cost_usd)
+            try:
+                normalized = float(self.cost_usd)
+            except OverflowError as exc:
+                raise EvaluationError(
+                    "JudgeUsage.cost_usd must be finite and >= 0"
+                ) from exc
             if not math.isfinite(normalized) or normalized < 0.0:
                 raise EvaluationError("JudgeUsage.cost_usd must be finite and >= 0")
             object.__setattr__(self, "cost_usd", normalized)
@@ -153,7 +158,10 @@ class JudgeVerdict:
     def __post_init__(self) -> None:
         if isinstance(self.score, bool) or not isinstance(self.score, (int, float)):
             raise EvaluationError("JudgeVerdict.score must be between 0 and 1")
-        normalized = float(self.score)
+        try:
+            normalized = float(self.score)
+        except OverflowError as exc:
+            raise EvaluationError("JudgeVerdict.score must be between 0 and 1") from exc
         if not math.isfinite(normalized) or not 0.0 <= normalized <= 1.0:
             raise EvaluationError("JudgeVerdict.score must be between 0 and 1")
         object.__setattr__(self, "score", normalized)
@@ -181,7 +189,12 @@ class JudgeOutput:
             self.latency_ms, (int, float)
         ):
             raise EvaluationError("JudgeOutput.latency_ms must be finite and >= 0")
-        normalized = float(self.latency_ms)
+        try:
+            normalized = float(self.latency_ms)
+        except OverflowError as exc:
+            raise EvaluationError(
+                "JudgeOutput.latency_ms must be finite and >= 0"
+            ) from exc
         if not math.isfinite(normalized) or normalized < 0.0:
             raise EvaluationError("JudgeOutput.latency_ms must be finite and >= 0")
         object.__setattr__(self, "latency_ms", normalized)

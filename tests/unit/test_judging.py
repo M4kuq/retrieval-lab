@@ -91,7 +91,7 @@ def test_judge_request_validation() -> None:
 def test_verdict_and_usage_validation() -> None:
     assert JudgeVerdict(1).score == 1.0
     assert JudgeVerdict(0, usage=JudgeUsage(10, 5, 0)).score == 0.0
-    for bad_score in (-0.1, 1.1, float("nan"), True, "high"):
+    for bad_score in (-0.1, 1.1, float("nan"), True, "high", 10**400):
         with pytest.raises(EvaluationError):
             JudgeVerdict(bad_score)  # type: ignore[arg-type]
     with pytest.raises(EvaluationError):
@@ -104,6 +104,8 @@ def test_verdict_and_usage_validation() -> None:
         JudgeUsage(cost_usd=-0.5)
     with pytest.raises(EvaluationError):
         JudgeUsage(cost_usd=float("inf"))
+    with pytest.raises(EvaluationError):
+        JudgeUsage(cost_usd=10**400)
 
 
 def test_judge_answer_records_prompt_latency_and_usage() -> None:
@@ -246,6 +248,10 @@ def test_panel_judgment_rejects_inconsistent_records() -> None:
         JudgeOutput(judge="", verdict=JudgeVerdict(0.5), latency_ms=0.0, prompt="p")
     with pytest.raises(EvaluationError):
         JudgeOutput(judge="j", verdict=JudgeVerdict(0.5), latency_ms=-1.0, prompt="p")
+    with pytest.raises(EvaluationError):
+        JudgeOutput(
+            judge="j", verdict=JudgeVerdict(0.5), latency_ms=10**400, prompt="p"
+        )
 
 
 @pytest.mark.parametrize("bad_cost", [True, "0.5"])

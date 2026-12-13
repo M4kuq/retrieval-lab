@@ -136,7 +136,12 @@ class GeneratedAnswer:
                 raise EvaluationError(
                     "GeneratedAnswer.estimated_cost must be a finite number >= 0"
                 )
-            normalized_cost = float(estimated_cost)
+            try:
+                normalized_cost = float(estimated_cost)
+            except OverflowError as exc:
+                raise EvaluationError(
+                    "GeneratedAnswer.estimated_cost must be a finite number >= 0"
+                ) from exc
             if not math.isfinite(normalized_cost) or normalized_cost < 0.0:
                 raise EvaluationError(
                     "GeneratedAnswer.estimated_cost must be a finite number >= 0"
@@ -174,7 +179,12 @@ class GenerationOutput:
             self.latency_ms, (int, float)
         ):
             raise EvaluationError("GenerationOutput.latency_ms must be finite and >= 0")
-        normalized = float(self.latency_ms)
+        try:
+            normalized = float(self.latency_ms)
+        except OverflowError as exc:
+            raise EvaluationError(
+                "GenerationOutput.latency_ms must be finite and >= 0"
+            ) from exc
         if not math.isfinite(normalized) or normalized < 0.0:
             raise EvaluationError("GenerationOutput.latency_ms must be finite and >= 0")
         object.__setattr__(self, "latency_ms", normalized)

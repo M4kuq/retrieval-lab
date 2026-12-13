@@ -601,7 +601,12 @@ def test_dense_reader_rejects_bad_schema_fields_and_values(tmp_path: Path) -> No
 
 @pytest.mark.parametrize(
     ("vectors", "dimension"),
-    [(((0.0, 0.0),), 2), (((1.0,),), 2), (((float("nan"), 1.0),), 2)],
+    [
+        (((0.0, 0.0),), 2),
+        (((1.0,),), 2),
+        (((float("nan"), 1.0),), 2),
+        (((10**400, 1.0),), 2),
+    ],
 )
 def test_dense_artifact_writer_rejects_unsafe_vectors(
     tmp_path: Path,
