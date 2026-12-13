@@ -102,6 +102,14 @@ def test_rank_biased_precision_uses_default_persistence() -> None:
     assert rank_biased_precision(("b", "a"), {"a"}, 2) == pytest.approx(0.05 * 0.95)
 
 
+def test_rank_biased_precision_never_exceeds_one() -> None:
+    # With p = 0.09 and twenty hits the unclamped sum rounds to
+    # 1.0000000000000002; the metric contract caps the value at 1.0.
+    identifiers = tuple(f"d{index}" for index in range(20))
+    result = rank_biased_precision(identifiers, frozenset(identifiers), 20, p=0.09)
+    assert result == 1.0
+
+
 def test_rank_biased_precision_counts_missing_positions_as_non_relevant() -> None:
     assert rank_biased_precision(("a",), {"a"}, 3, p=0.5) == pytest.approx(0.5)
     assert rank_biased_precision((), {"a"}, 3, p=0.5) == 0.0

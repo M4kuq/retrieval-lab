@@ -145,7 +145,7 @@ def rank_biased_precision(
         for rank, identifier in enumerate(retrieved[:k], start=1)
         if identifier in relevant
     )
-    return (1.0 - persistence) * weighted
+    return min(1.0, (1.0 - persistence) * weighted)
 
 
 def reciprocal_rank(
