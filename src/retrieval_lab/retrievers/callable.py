@@ -20,7 +20,10 @@ from retrieval_lab.domain import (
     QueryEvaluation,
     RetrieverMetrics,
 )
-from retrieval_lab.domain._validation import require_positive_int
+from retrieval_lab.domain._validation import (
+    require_non_empty_string,
+    require_positive_int,
+)
 from retrieval_lab.evaluation.engine import (
     aggregate_metrics,
     content_hash,
@@ -52,8 +55,9 @@ class RetrievedItem:
     rank: int | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.id, str) or not self.id.strip():
-            raise RetrieverContractError("RetrievedItem.id must be a non-empty string")
+        require_non_empty_string(
+            self.id, field_name="RetrievedItem.id", error_type=RetrieverContractError
+        )
         if self.parent_document_id is not None and (
             not isinstance(self.parent_document_id, str)
             or not self.parent_document_id.strip()

@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
+from retrieval_lab.domain._validation import require_non_empty_string
 from retrieval_lab.exceptions import EvaluationError
 
 __all__ = [
@@ -33,8 +34,9 @@ class ClaimAssessment:
     supported: bool
 
     def __post_init__(self) -> None:
-        if not isinstance(self.claim, str) or not self.claim.strip():
-            raise EvaluationError("claim must be a non-empty string")
+        require_non_empty_string(
+            self.claim, field_name="claim", error_type=EvaluationError
+        )
         if not isinstance(self.supported, bool):
             raise EvaluationError("supported must be a boolean")
 
@@ -88,8 +90,9 @@ class RagEvaluation:
     context_recall: float
 
     def __post_init__(self) -> None:
-        if not isinstance(self.query_id, str) or not self.query_id.strip():
-            raise EvaluationError("query_id must be a non-empty string")
+        require_non_empty_string(
+            self.query_id, field_name="query_id", error_type=EvaluationError
+        )
         _validate_score(self.faithfulness, "faithfulness", allow_none=True)
         _validate_score(self.context_precision, "context_precision", allow_none=False)
         _validate_score(self.context_recall, "context_recall", allow_none=False)
@@ -119,8 +122,9 @@ def evaluate_rag_answer(
     inputs were not supplied.
     """
 
-    if not isinstance(query_id, str) or not query_id.strip():
-        raise EvaluationError("query_id must be a non-empty string")
+    require_non_empty_string(
+        query_id, field_name="query_id", error_type=EvaluationError
+    )
     assessed = _validated_claims(claims, allow_empty=True)
     return RagEvaluation(
         query_id=query_id,
