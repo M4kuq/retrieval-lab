@@ -13,7 +13,7 @@ from retrieval_lab.domain import (
     JSONValue,
     QueryEvaluation,
 )
-from retrieval_lab.domain._validation import has_unique_items
+from retrieval_lab.domain._validation import has_unique_items, require_non_empty_string
 from retrieval_lab.evaluation.engine import (
     aggregate_metrics,
     content_hash,
@@ -47,10 +47,11 @@ class RetrievedQueryResult:
     ) -> None:
         """Validate and defensively copy a precomputed ranking."""
 
-        if not isinstance(query_id, str) or not query_id.strip():
-            raise DatasetValidationError(
-                "RetrievedQueryResult.query_id must be a non-empty string"
-            )
+        require_non_empty_string(
+            query_id,
+            field_name="RetrievedQueryResult.query_id",
+            error_type=DatasetValidationError,
+        )
         if isinstance(retrieved_document_ids, (str, bytes)) or not isinstance(
             retrieved_document_ids, Sequence
         ):
@@ -149,17 +150,17 @@ def evaluate_results(
 
 
 def _validate_name(name: str) -> str:
-    if not isinstance(name, str) or not name.strip():
-        raise ConfigurationError("name must be a non-empty string")
-    return name
+    return require_non_empty_string(
+        name, field_name="name", error_type=ConfigurationError
+    )
 
 
 def _validate_chunk_hash(chunk_hash: str | None) -> str | None:
     if chunk_hash is None:
         return None
-    if not isinstance(chunk_hash, str) or not chunk_hash.strip():
-        raise ConfigurationError("chunk_hash must be a non-empty string")
-    return chunk_hash
+    return require_non_empty_string(
+        chunk_hash, field_name="chunk_hash", error_type=ConfigurationError
+    )
 
 
 def _chunk_set_hash(grades_by_query: Mapping[str, Mapping[str, int]]) -> str:
