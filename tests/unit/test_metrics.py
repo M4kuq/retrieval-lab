@@ -12,6 +12,7 @@ from retrieval_lab.metrics import (
     ndcg_at_k,
     precision_at_k,
     r_precision,
+    rank_biased_precision,
     recall_at_k,
     reciprocal_rank,
 )
@@ -85,6 +86,45 @@ def test_r_precision_rejects_invalid_inputs() -> None:
         r_precision(("a", "a"), {"a"})
     with pytest.raises(ValueError, match="non-empty strings"):
         r_precision(("a",), {""})
+
+
+def test_rank_biased_precision_matches_hand_calculated_example() -> None:
+    # (1 - 0.5) * (1 + 0 + 0.5**2) = 0.625: hits at ranks 1 and 3.
+    result = rank_biased_precision(("a", "b", "c"), {"a", "c"}, 3, p=0.5)
+    assert result == pytest.approx(0.625)
+    assert rank_biased_precision(("x", "y"), {"a"}, 2, p=0.5) == 0.0
+    assert rank_biased_precision(("a",), {"a"}, 1, p=0.5) == pytest.approx(0.5)
+
+
+def test_rank_biased_precision_uses_default_persistence() -> None:
+    # Default p = 0.95: a single hit at rank 1 scores 1 - 0.95.
+    assert rank_biased_precision(("a", "b"), {"a"}, 2) == pytest.approx(0.05)
+    assert rank_biased_precision(("b", "a"), {"a"}, 2) == pytest.approx(0.05 * 0.95)
+
+
+def test_rank_biased_precision_never_exceeds_one() -> None:
+    # With p = 0.09 and twenty hits the unclamped sum rounds to
+    # 1.0000000000000002; the metric contract caps the value at 1.0.
+    identifiers = tuple(f"d{index}" for index in range(20))
+    result = rank_biased_precision(identifiers, frozenset(identifiers), 20, p=0.09)
+    assert result == 1.0
+
+
+def test_rank_biased_precision_counts_missing_positions_as_non_relevant() -> None:
+    assert rank_biased_precision(("a",), {"a"}, 3, p=0.5) == pytest.approx(0.5)
+    assert rank_biased_precision((), {"a"}, 3, p=0.5) == 0.0
+
+
+def test_rank_biased_precision_rejects_invalid_inputs() -> None:
+    with pytest.raises(ValueError, match="must not be empty"):
+        rank_biased_precision(("a",), set(), 1)
+    with pytest.raises(ValueError, match="must be unique"):
+        rank_biased_precision(("a", "a"), {"a"}, 1)
+    with pytest.raises(ValueError, match="positive integer"):
+        rank_biased_precision(("a",), {"a"}, 0)
+    for invalid_p in (0.0, 1.0, -0.5, 1.5, True, 10**400, float("inf"), float("nan")):
+        with pytest.raises(ValueError, match="greater than 0 and less than 1"):
+            rank_biased_precision(("a",), {"a"}, 1, p=invalid_p)
 
 
 def test_precision_counts_missing_positions_as_non_relevant() -> None:
@@ -301,6 +341,7 @@ def test_generated_metrics_stay_within_unit_interval() -> None:
             average_precision_at_k(retrieved, relevant, k),
             f1_at_k(retrieved, relevant, k),
             r_precision(retrieved, relevant),
+            rank_biased_precision(retrieved, relevant, k),
             ndcg_at_k(retrieved, grades, k),
         )
         assert all(0.0 <= value <= 1.0 for value in values)

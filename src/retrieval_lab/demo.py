@@ -164,6 +164,10 @@ def retrieval_metric_explanations() -> Mapping[str, str]:
                 "Precision at R, where R is the number of relevant items; "
                 "it does not depend on the cutoff."
             ),
+            "rbp": (
+                "Rank-biased precision within the cutoff, weighting each rank "
+                "by persistence p = 0.95 raised to the preceding rank count."
+            ),
             "recall": "Share of known relevant items recovered within the cutoff.",
         }
     )

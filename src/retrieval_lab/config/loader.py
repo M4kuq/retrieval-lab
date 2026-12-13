@@ -402,7 +402,17 @@ def _parse_evaluation(value: object, errors: _Errors) -> EvaluationConfig:
             errors.add("evaluation.top_k", "must not contain duplicates")
     metrics_value = data.get(
         "metrics",
-        ["hit_rate", "recall", "precision", "mrr", "ndcg", "ap", "f1", "r_precision"],
+        [
+            "hit_rate",
+            "recall",
+            "precision",
+            "mrr",
+            "ndcg",
+            "ap",
+            "f1",
+            "r_precision",
+            "rbp",
+        ],
     )
     metrics: tuple[str, ...] = ()
     if not isinstance(metrics_value, Sequence) or isinstance(
@@ -421,15 +431,16 @@ def _parse_evaluation(value: object, errors: _Errors) -> EvaluationConfig:
                     f"evaluation.metrics[{index}]",
                     f"unsupported metric {metric!r}",
                     "use hit_rate, recall, precision, mrr, ndcg, ap, f1, "
-                    "or r_precision",
+                    "r_precision, or rbp",
                 )
         if len(set(metrics)) != len(metrics):
             errors.add("evaluation.metrics", "must not contain duplicates")
         if frozenset(metrics) not in ACCEPTED_METRIC_SETS:
             errors.add(
                 "evaluation.metrics",
-                "must contain all eight v0.1 metrics",
-                "use hit_rate, recall, precision, mrr, ndcg, ap, f1, and r_precision",
+                "must contain all nine v0.1 metrics",
+                "use hit_rate, recall, precision, mrr, ndcg, ap, f1, "
+                "r_precision, and rbp",
             )
     repetitions_value = _int(
         data.get("repetitions"), "evaluation.repetitions", errors, default=1

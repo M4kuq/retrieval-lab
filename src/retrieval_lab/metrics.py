@@ -7,6 +7,7 @@ from retrieval_lab.evaluation.metrics import (
     ndcg_at_k,
     precision_at_k,
     r_precision,
+    rank_biased_precision,
     recall_at_k,
     reciprocal_rank,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "ndcg_at_k",
     "precision_at_k",
     "r_precision",
+    "rank_biased_precision",
     "recall_at_k",
     "reciprocal_rank",
 ]

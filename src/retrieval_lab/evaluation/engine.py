@@ -19,6 +19,7 @@ from retrieval_lab.evaluation.metrics import (
     ndcg_at_k,
     precision_at_k,
     r_precision,
+    rank_biased_precision,
     recall_at_k,
     reciprocal_rank,
 )
@@ -33,6 +34,7 @@ METRIC_NAMES = (
     "ap",
     "f1",
     "r_precision",
+    "rbp",
 )
 
 
@@ -79,6 +81,7 @@ def evaluate_ranking(
                 "ap": average_precision_at_k(retrieved_ids, relevant_ids, cutoff),
                 "f1": f1_at_k(retrieved_ids, relevant_ids, cutoff),
                 "r_precision": r_prec,
+                "rbp": rank_biased_precision(retrieved_ids, relevant_ids, cutoff),
             }
     except (OverflowError, ValueError) as exc:
         raise EvaluationError(

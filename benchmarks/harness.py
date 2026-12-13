@@ -671,7 +671,8 @@ def _validate_benchmark_run(
     expected_metric_keys = {
         f"{metric}@{cutoff}" for metric in METRIC_NAMES for cutoff in top_k
     }
-    legacy_metric_keys = expected_metric_keys - {
+    pre_rbp_metric_keys = expected_metric_keys - {f"rbp@{cutoff}" for cutoff in top_k}
+    legacy_metric_keys = pre_rbp_metric_keys - {
         f"r_precision@{cutoff}" for cutoff in top_k
     }
     original_metric_keys = legacy_metric_keys - {f"f1@{cutoff}" for cutoff in top_k}
@@ -680,6 +681,8 @@ def _validate_benchmark_run(
         metric_values = _report_number_mapping(values, f"{path}.metrics.{retriever}")
         if set(metric_values) == expected_metric_keys:
             metric_forms.add("current")
+        elif set(metric_values) == pre_rbp_metric_keys:
+            metric_forms.add("pre_rbp")
         elif set(metric_values) == legacy_metric_keys:
             metric_forms.add("legacy")
         elif set(metric_values) == original_metric_keys:

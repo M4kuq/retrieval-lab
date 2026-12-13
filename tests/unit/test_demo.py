@@ -270,6 +270,7 @@ def test_metric_explanations_cover_public_retrieval_metrics() -> None:
         "ndcg",
         "precision",
         "r_precision",
+        "rbp",
         "recall",
     }
     assert all(explanations.values())

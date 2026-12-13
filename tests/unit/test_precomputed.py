@@ -73,8 +73,10 @@ def test_evaluate_results_computes_hand_calculated_metrics_and_macro() -> None:
         "ndcg": pytest.approx(1.0 / 7.0),
         "precision": 1.0,
         "r_precision": 0.5,
+        "rbp": pytest.approx(0.05),
         "recall": 0.5,
     }
+    assert first.metrics_by_cutoff[3]["rbp"] == pytest.approx(0.05 * (1.0 + 0.95**2))
     assert first.metrics_by_cutoff[3]["precision"] == pytest.approx(2.0 / 3.0)
     assert first.metrics_by_cutoff[3]["recall"] == 1.0
     assert first.metrics_by_cutoff[3]["ap"] == pytest.approx((1.0 + 2 / 3) / 2)
@@ -250,6 +252,7 @@ def test_evaluate_results_computes_hand_calculated_chunk_metrics() -> None:
         "ndcg": pytest.approx(1.0 / 7.0),
         "precision": 1.0,
         "r_precision": 0.5,
+        "rbp": pytest.approx(0.05),
         "recall": 0.5,
     }
     assert first.metrics_by_cutoff[3]["recall"] == 1.0
