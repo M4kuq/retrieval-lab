@@ -23,7 +23,7 @@
             "ndcg@1": 0.6,
             "precision@1": 0.6,
             "r_precision@1": 0.6,
-        "rbp@1": 0.6,
+            "rbp@1": 0.6,
             "recall@1": 0.6
           },
           "query_id": "q-ci-1",

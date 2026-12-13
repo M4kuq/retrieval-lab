@@ -51,14 +51,16 @@ def test_evaluate_ranking_reports_rbp_per_cutoff() -> None:
 def test_evaluate_cutoff_rankings_reports_rbp_from_each_cutoff_ranking() -> None:
     evaluation = evaluate_cutoff_rankings(
         query_id="q1",
-        retrieved_ids=["x", "b", "a"],
-        retrieved_ids_by_cutoff={1: ["x"], 2: ["x", "b"]},
+        retrieved_ids=["b", "a"],
+        retrieved_ids_by_cutoff={1: ["b"], 2: ["b"]},
         relevance_grades={"a": 1, "b": 1},
         top_k=(1, 2),
     )
 
-    assert evaluation.metrics_by_cutoff[1]["rbp"] == 0.0
-    assert evaluation.metrics_by_cutoff[2]["rbp"] == pytest.approx(0.05 * 0.95)
+    # The cutoff-2 ranking is shorter than the evidence ranking, so an RBP
+    # computed from the evidence ranking (0.05 * 1.95) would differ.
+    assert evaluation.metrics_by_cutoff[1]["rbp"] == pytest.approx(0.05)
+    assert evaluation.metrics_by_cutoff[2]["rbp"] == pytest.approx(0.05)
 
 
 def test_evaluate_cutoff_rankings_rejects_invalid_evidence_ranking() -> None:

@@ -111,6 +111,22 @@ def test_benchmark_rejects_mixed_current_and_legacy_metric_keys(
         load_benchmark(output)
 
 
+def test_benchmark_rejects_mixed_current_and_pre_rbp_metric_keys(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "benchmark.json"
+    save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    for phase in ("cold", "warm"):
+        metrics = payload["runs"][phase]["metrics"]["bm25"]
+        for key in [key for key in metrics if key.startswith("rbp@")]:
+            del metrics[key]
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(EvaluationError, match="mixes current and legacy"):
+        load_benchmark(output)
+
+
 def test_benchmark_accepts_fully_legacy_metric_keys(tmp_path: Path) -> None:
     output = tmp_path / "benchmark.json"
     save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
