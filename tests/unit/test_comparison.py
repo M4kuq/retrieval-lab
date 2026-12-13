@@ -951,6 +951,14 @@ def test_bootstrap_rejects_overflowing_confidence_level() -> None:
         )
 
 
+def test_bootstrap_rejects_non_numeric_confidence_level() -> None:
+    with pytest.raises(EvaluationError, match="confidence_level"):
+        bootstrap_metric_delta(
+            _bootstrap_comparison([0.5, 0.5]),
+            confidence_level="0.95",  # type: ignore[arg-type]
+        )
+
+
 def test_bootstrap_constant_deltas_have_a_point_interval() -> None:
     result = bootstrap_metric_delta(_bootstrap_comparison([0.5, 0.5, 0.5]))
 

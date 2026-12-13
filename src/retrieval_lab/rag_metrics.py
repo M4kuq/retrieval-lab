@@ -189,9 +189,11 @@ def _validated_context(
 def _validate_score(value: object, name: str, *, allow_none: bool) -> None:
     if value is None and allow_none:
         return
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not 0.0 <= float(value) <= 1.0
-    ):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise EvaluationError(f"{name} must be a number between 0.0 and 1.0")
+    try:
+        normalized = float(value)
+    except OverflowError as exc:
+        raise EvaluationError(f"{name} must be a number between 0.0 and 1.0") from exc
+    if not 0.0 <= normalized <= 1.0:
         raise EvaluationError(f"{name} must be a number between 0.0 and 1.0")
