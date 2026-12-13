@@ -36,6 +36,7 @@ from retrieval_lab.domain import (
     RetrieverMetrics,
 )
 from retrieval_lab.domain._validation import (
+    require_finite_float,
     require_non_negative_int,
     require_positive_int,
 )
@@ -680,8 +681,11 @@ def _elapsed_ms(started_ns: int) -> float:
 
 
 def _event_duration_ms(event: Mapping[str, JSONValue]) -> float:
-    value = event.get("duration_ms", 0.0)
-    return float(value) if isinstance(value, (int, float)) else 0.0
+    if "duration_ms" not in event:
+        return 0.0
+    return require_finite_float(
+        event["duration_ms"], field_name="duration_ms", error_type=EvaluationError
+    )
 
 
 def _index_size_bytes(retriever: BaseRetriever) -> int | None:
