@@ -20,8 +20,9 @@ class FixedSizeChunker:
             error_type=CorpusValidationError,
             message="chunk size must be a positive integer; for example, size=512",
         )
+        overlap = _validate_overlap(overlap, size)
         self.size = size
-        self.overlap = _validate_overlap(overlap, size)
+        self.overlap = overlap
 
     def chunk(self, documents: Sequence[Document]) -> list[Chunk]:
         """Chunk documents while preserving document and offset order."""
