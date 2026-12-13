@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Sequence
@@ -11,6 +10,7 @@ from typing import Literal
 
 from retrieval_lab.datasets import EvaluationDataset
 from retrieval_lab.domain import Chunk, Document
+from retrieval_lab.domain._validation import require_ranged_float
 from retrieval_lab.exceptions import DatasetValidationError
 
 DatasetInspectionCode = Literal[
@@ -210,16 +210,14 @@ def _normalize(value: str) -> str:
 
 
 def _validate_probability(value: object) -> float:
-    message = "relevance_concentration_threshold must be a finite number in (0, 1]"
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise DatasetValidationError(message)
-    try:
-        normalized = float(value)
-    except OverflowError as exc:
-        raise DatasetValidationError(message) from exc
-    if not math.isfinite(normalized) or normalized <= 0.0 or normalized > 1.0:
-        raise DatasetValidationError(message)
-    return normalized
+    return require_ranged_float(
+        value,
+        error_type=DatasetValidationError,
+        message="relevance_concentration_threshold must be a finite number in (0, 1]",
+        minimum=0.0,
+        maximum=1.0,
+        minimum_exclusive=True,
+    )
 
 
 def _validate_integer(value: object, *, minimum: int) -> int:

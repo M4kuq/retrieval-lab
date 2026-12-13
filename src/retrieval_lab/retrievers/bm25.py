@@ -12,6 +12,7 @@ from itertools import pairwise
 from json import dumps
 from types import CodeType, FunctionType
 
+from retrieval_lab.domain._validation import require_ranged_float
 from retrieval_lab.exceptions import RetrieverContractError
 from retrieval_lab.models import Chunk, JSONValue, SearchResult
 from retrieval_lab.retrievers.base import (
@@ -110,31 +111,23 @@ def _default_tokenizer(value: str) -> tuple[str, ...]:
 
 
 def _validate_k1(value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise RetrieverContractError("k1 must be a finite number greater than zero")
-    try:
-        normalized = float(value)
-    except OverflowError as exc:
-        raise RetrieverContractError(
-            "k1 must be a finite number greater than zero"
-        ) from exc
-    if not math.isfinite(normalized) or normalized <= 0.0:
-        raise RetrieverContractError("k1 must be a finite number greater than zero")
-    return normalized
+    return require_ranged_float(
+        value,
+        error_type=RetrieverContractError,
+        message="k1 must be a finite number greater than zero",
+        minimum=0.0,
+        minimum_exclusive=True,
+    )
 
 
 def _validate_b(value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise RetrieverContractError("b must be a finite number between zero and one")
-    try:
-        normalized = float(value)
-    except OverflowError as exc:
-        raise RetrieverContractError(
-            "b must be a finite number between zero and one"
-        ) from exc
-    if not math.isfinite(normalized) or not 0.0 <= normalized <= 1.0:
-        raise RetrieverContractError("b must be a finite number between zero and one")
-    return normalized
+    return require_ranged_float(
+        value,
+        error_type=RetrieverContractError,
+        message="b must be a finite number between zero and one",
+        minimum=0.0,
+        maximum=1.0,
+    )
 
 
 class BM25Retriever(BaseRetriever):

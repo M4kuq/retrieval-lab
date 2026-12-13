@@ -12,6 +12,7 @@ from typing import Literal, cast
 
 from retrieval_lab.domain import EvaluationResult, JSONValue, QueryEvaluation
 from retrieval_lab.domain._validation import finite_float as _finite
+from retrieval_lab.domain._validation import require_ranged_float
 from retrieval_lab.exceptions import EvaluationError, IncomparableRunError
 
 MetricDirection = Literal["higher_is_better", "lower_is_better"]
@@ -33,17 +34,12 @@ _LATENCY_METRICS = (
 
 
 def _finite_non_negative(value: object, field_name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise EvaluationError(f"{field_name} must be a finite non-negative number")
-    try:
-        normalized = float(value)
-    except OverflowError as exc:
-        raise EvaluationError(
-            f"{field_name} must be a finite non-negative number"
-        ) from exc
-    if not math.isfinite(normalized) or normalized < 0.0:
-        raise EvaluationError(f"{field_name} must be a finite non-negative number")
-    return normalized
+    return require_ranged_float(
+        value,
+        error_type=EvaluationError,
+        message=f"{field_name} must be a finite non-negative number",
+        minimum=0.0,
+    )
 
 
 def _require_tolerance(value: object) -> ComparisonTolerance:

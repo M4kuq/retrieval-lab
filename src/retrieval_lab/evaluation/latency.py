@@ -10,7 +10,10 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from retrieval_lab.domain._validation import require_non_negative_int
+from retrieval_lab.domain._validation import (
+    require_non_negative_int,
+    require_ranged_float,
+)
 from retrieval_lab.exceptions import EvaluationError
 
 P95_WARNING = "p95 may be unstable with fewer than 20 samples"
@@ -138,17 +141,12 @@ class LatencyStats:
 
 
 def _require_non_negative_float(value: object, field_name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise EvaluationError(f"{field_name} must be a finite non-negative number")
-    try:
-        normalized = float(value)
-    except OverflowError as exc:
-        raise EvaluationError(
-            f"{field_name} must be a finite non-negative number"
-        ) from exc
-    if not math.isfinite(normalized) or normalized < 0.0:
-        raise EvaluationError(f"{field_name} must be a finite non-negative number")
-    return normalized
+    return require_ranged_float(
+        value,
+        error_type=EvaluationError,
+        message=f"{field_name} must be a finite non-negative number",
+        minimum=0.0,
+    )
 
 
 __all__ = ["P95_WARNING", "LatencyStats", "nearest_rank_percentile"]

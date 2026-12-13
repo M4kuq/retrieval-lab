@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import builtins
-import math
 from collections.abc import Awaitable, Mapping, Sequence
 from time import perf_counter_ns
 from typing import Protocol, cast
@@ -17,7 +16,7 @@ from retrieval_lab.domain import (
     QueryEvaluation,
     RetrieverMetrics,
 )
-from retrieval_lab.domain._validation import require_positive_int
+from retrieval_lab.domain._validation import require_positive_int, require_ranged_float
 from retrieval_lab.evaluation.engine import (
     aggregate_metrics,
     evaluate_cutoff_rankings,
@@ -397,17 +396,13 @@ def _validate_async_retrievers(
 def _validate_timeout(value: object) -> float | None:
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ConfigurationError("timeout_s must be None or a finite positive number")
-    try:
-        normalized = float(value)
-    except OverflowError as exc:
-        raise ConfigurationError(
-            "timeout_s must be None or a finite positive number"
-        ) from exc
-    if normalized <= 0.0 or not math.isfinite(normalized):
-        raise ConfigurationError("timeout_s must be None or a finite positive number")
-    return normalized
+    return require_ranged_float(
+        value,
+        error_type=ConfigurationError,
+        message="timeout_s must be None or a finite positive number",
+        minimum=0.0,
+        minimum_exclusive=True,
+    )
 
 
 def _first_task_error(error: BaseException) -> BaseException:
