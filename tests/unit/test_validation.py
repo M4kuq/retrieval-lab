@@ -3,6 +3,7 @@ import pytest
 from retrieval_lab.domain._validation import (
     finite_float,
     require_finite_float,
+    require_non_empty_string,
     require_positive_int,
 )
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
@@ -78,3 +79,46 @@ def test_require_finite_float_rejects_int_that_overflows_float() -> None:
         require_finite_float(10**400, field_name="value", error_type=EvaluationError)
 
     assert isinstance(raised.value.__cause__, OverflowError)
+
+
+def test_require_finite_float_uses_custom_message() -> None:
+    with pytest.raises(EvaluationError) as excinfo:
+        require_finite_float(
+            float("inf"),
+            field_name="score",
+            error_type=EvaluationError,
+            message="score must be a finite number or None",
+        )
+
+    assert str(excinfo.value) == "score must be a finite number or None"
+
+
+def test_require_finite_float_custom_message_keeps_overflow_cause() -> None:
+    with pytest.raises(EvaluationError) as raised:
+        require_finite_float(
+            10**400,
+            field_name="score",
+            error_type=EvaluationError,
+            message="score must be a finite number or None",
+        )
+
+    assert isinstance(raised.value.__cause__, OverflowError)
+
+
+def test_require_non_empty_string_uses_custom_message() -> None:
+    with pytest.raises(EvaluationError) as excinfo:
+        require_non_empty_string(
+            "  ",
+            field_name="revision",
+            error_type=EvaluationError,
+            message="revision must be a non-empty string or None",
+        )
+
+    assert str(excinfo.value) == "revision must be a non-empty string or None"
+
+
+def test_require_non_empty_string_uses_default_message() -> None:
+    with pytest.raises(EvaluationError) as excinfo:
+        require_non_empty_string("", field_name="name", error_type=EvaluationError)
+
+    assert str(excinfo.value) == "name must be a non-empty string"

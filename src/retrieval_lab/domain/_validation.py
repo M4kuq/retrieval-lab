@@ -25,11 +25,17 @@ def require_non_empty_string(
     *,
     field_name: str,
     error_type: type[_ErrorT],
+    message: str | None = None,
 ) -> str:
     """Return a string after validating that it contains visible content."""
 
     if not isinstance(value, str) or not value.strip():
-        fail(error_type, f"{field_name} must be a non-empty string")
+        fail(
+            error_type,
+            message
+            if message is not None
+            else f"{field_name} must be a non-empty string",
+        )
     return value
 
 
@@ -70,17 +76,19 @@ def require_finite_float(
     *,
     field_name: str,
     error_type: type[_ErrorT],
+    message: str | None = None,
 ) -> float:
     """Return a finite numeric value as ``float``."""
 
+    text = message if message is not None else f"{field_name} must be a finite number"
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        fail(error_type, f"{field_name} must be a finite number")
+        fail(error_type, text)
     try:
         normalized = float(value)
     except OverflowError as exc:
-        raise error_type(f"{field_name} must be a finite number") from exc
+        raise error_type(text) from exc
     if not math.isfinite(normalized):
-        fail(error_type, f"{field_name} must be a finite number")
+        fail(error_type, text)
     return normalized
 
 
@@ -113,15 +121,9 @@ def require_ranged_float(
 def finite_float(value: object, field_name: str) -> float:
     """Return a finite numeric value as ``float``, raising ``EvaluationError``."""
 
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        fail(EvaluationError, f"{field_name} must be a finite number")
-    try:
-        normalized = float(value)
-    except OverflowError as exc:
-        raise EvaluationError(f"{field_name} must be a finite number") from exc
-    if not math.isfinite(normalized):
-        fail(EvaluationError, f"{field_name} must be a finite number")
-    return normalized
+    return require_finite_float(
+        value, field_name=field_name, error_type=EvaluationError
+    )
 
 
 def read_clock(clock: Callable[[], float]) -> float:

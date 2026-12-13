@@ -529,8 +529,13 @@ class DenseRetriever(BaseRetriever):
 
 
 def _validate_optional_revision(value: object, *, field_name: str) -> None:
-    if value is not None and (not isinstance(value, str) or not value.strip()):
-        raise RetrieverContractError(f"{field_name} must be a non-empty string or None")
+    if value is not None:
+        require_non_empty_string(
+            value,
+            field_name=field_name,
+            error_type=RetrieverContractError,
+            message=f"{field_name} must be a non-empty string or None",
+        )
 
 
 def _validate_chunks(chunks: Sequence[Chunk]) -> tuple[Chunk, ...]:
