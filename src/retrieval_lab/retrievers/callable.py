@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import builtins
-import math
 import platform
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -21,6 +20,7 @@ from retrieval_lab.domain import (
     RetrieverMetrics,
 )
 from retrieval_lab.domain._validation import (
+    require_finite_float,
     require_non_empty_string,
     require_positive_int,
 )
@@ -58,36 +58,33 @@ class RetrievedItem:
         require_non_empty_string(
             self.id, field_name="RetrievedItem.id", error_type=RetrieverContractError
         )
-        if self.parent_document_id is not None and (
-            not isinstance(self.parent_document_id, str)
-            or not self.parent_document_id.strip()
-        ):
-            raise RetrieverContractError(
-                "RetrievedItem.parent_document_id must be a non-empty string or None"
+        if self.parent_document_id is not None:
+            require_non_empty_string(
+                self.parent_document_id,
+                field_name="RetrievedItem.parent_document_id",
+                error_type=RetrieverContractError,
+                message=(
+                    "RetrievedItem.parent_document_id must be a non-empty "
+                    "string or None"
+                ),
             )
         if self.score is not None:
-            if isinstance(self.score, bool) or not isinstance(self.score, (int, float)):
-                raise RetrieverContractError(
-                    "RetrievedItem.score must be a finite number or None"
-                )
-            try:
-                normalized_score = float(self.score)
-            except OverflowError as exc:
-                raise RetrieverContractError(
-                    "RetrievedItem.score must be a finite number or None"
-                ) from exc
-            if not math.isfinite(normalized_score):
-                raise RetrieverContractError(
-                    "RetrievedItem.score must be a finite number or None"
-                )
-            object.__setattr__(self, "score", normalized_score)
-        if self.rank is not None and (
-            isinstance(self.rank, bool)
-            or not isinstance(self.rank, int)
-            or self.rank <= 0
-        ):
-            raise RetrieverContractError(
-                "RetrievedItem.rank must be a positive integer or None"
+            object.__setattr__(
+                self,
+                "score",
+                require_finite_float(
+                    self.score,
+                    field_name="RetrievedItem.score",
+                    error_type=RetrieverContractError,
+                    message="RetrievedItem.score must be a finite number or None",
+                ),
+            )
+        if self.rank is not None:
+            require_positive_int(
+                self.rank,
+                field_name="RetrievedItem.rank",
+                error_type=RetrieverContractError,
+                message="RetrievedItem.rank must be a positive integer or None",
             )
 
 
