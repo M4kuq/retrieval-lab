@@ -502,6 +502,7 @@ def _validate_vectors(
     matrix = tuple(tuple(row) for row in vectors)
     if len(matrix) != count:
         raise EvaluationError("vector count does not match chunk count")
+    normalized_rows = []
     for row in matrix:
         if len(row) != dimension:
             raise EvaluationError("vector dimension does not match shape")
@@ -510,12 +511,16 @@ def _validate_vectors(
             for value in row
         ):
             raise EvaluationError("vectors must contain numeric values")
-        values = tuple(float(value) for value in row)
+        try:
+            values = tuple(float(value) for value in row)
+        except OverflowError as exc:
+            raise EvaluationError("vectors must contain finite values") from exc
         if any(not math.isfinite(value) for value in values):
             raise EvaluationError("vectors must contain finite values")
         if math.hypot(*values) == 0.0:
             raise EvaluationError("vectors must not contain zero vectors")
-    return tuple(tuple(float(value) for value in row) for row in matrix)
+        normalized_rows.append(values)
+    return tuple(normalized_rows)
 
 
 def read_dense_index_artifact(

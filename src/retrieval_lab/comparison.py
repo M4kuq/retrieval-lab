@@ -1175,11 +1175,15 @@ def bootstrap_metric_delta(
         raise EvaluationError("comparison must be a MetricComparison")
     if isinstance(resamples, bool) or not isinstance(resamples, int) or resamples <= 0:
         raise EvaluationError("resamples must be a positive integer")
-    if (
-        isinstance(confidence_level, bool)
-        or not isinstance(confidence_level, (int, float))
-        or not 0.0 < float(confidence_level) < 1.0
+    if isinstance(confidence_level, bool) or not isinstance(
+        confidence_level, (int, float)
     ):
+        raise EvaluationError("confidence_level must be between 0 and 1")
+    try:
+        normalized_confidence = float(confidence_level)
+    except OverflowError as exc:
+        raise EvaluationError("confidence_level must be between 0 and 1") from exc
+    if not 0.0 < normalized_confidence < 1.0:
         raise EvaluationError("confidence_level must be between 0 and 1")
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise EvaluationError("seed must be an integer")
@@ -1194,7 +1198,7 @@ def bootstrap_metric_delta(
         math.fsum(rng.choices(deltas, k=len(deltas))) / len(deltas)
         for _ in range(resamples)
     )
-    tail = (1.0 - float(confidence_level)) / 2.0
+    tail = (1.0 - normalized_confidence) / 2.0
     ci_lower = _percentile(means, tail)
     ci_upper = _percentile(means, 1.0 - tail)
     below = sum(1 for mean in means if mean <= 0.0) / resamples
@@ -1209,7 +1213,7 @@ def bootstrap_metric_delta(
         observed_delta=observed,
         ci_lower=ci_lower,
         ci_upper=ci_upper,
-        confidence_level=float(confidence_level),
+        confidence_level=normalized_confidence,
         resamples=resamples,
         seed=seed,
         p_value=p_value,

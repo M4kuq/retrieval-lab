@@ -99,7 +99,7 @@ def test_generated_answer_rejects_invalid_token_usage(value: object) -> None:
         GeneratedAnswer("answer", token_usage=value)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("value", [-1.0, math.inf, math.nan, True, "1"])
+@pytest.mark.parametrize("value", [-1.0, math.inf, math.nan, True, "1", 10**400])
 def test_generated_answer_rejects_invalid_estimated_cost(value: object) -> None:
     with pytest.raises(EvaluationError, match="estimated_cost"):
         GeneratedAnswer("answer", estimated_cost=value)  # type: ignore[arg-type]
@@ -266,7 +266,7 @@ def test_generation_output_rejects_non_answer_values() -> None:
         GenerationOutput("mock", "answer", 0.0)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("latency_ms", [True, "1", math.inf, math.nan])
+@pytest.mark.parametrize("latency_ms", [True, "1", math.inf, math.nan, 10**400])
 def test_generation_output_rejects_non_numeric_or_non_finite_latency(
     latency_ms: object,
 ) -> None:

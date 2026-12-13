@@ -213,7 +213,10 @@ def _validate_probability(value: object) -> float:
     message = "relevance_concentration_threshold must be a finite number in (0, 1]"
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise DatasetValidationError(message)
-    normalized = float(value)
+    try:
+        normalized = float(value)
+    except OverflowError as exc:
+        raise DatasetValidationError(message) from exc
     if not math.isfinite(normalized) or normalized <= 0.0 or normalized > 1.0:
         raise DatasetValidationError(message)
     return normalized

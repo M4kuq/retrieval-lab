@@ -132,7 +132,7 @@ def test_inspection_report_to_dict_is_json_compatible() -> None:
     assert isinstance(payload["issues"], list)
 
 
-@pytest.mark.parametrize("value", [0, -0.1, 1.1, float("inf"), True, "0.5"])
+@pytest.mark.parametrize("value", [0, -0.1, 1.1, float("inf"), True, "0.5", 10**400])
 def test_inspect_dataset_rejects_invalid_concentration_threshold(
     value: object,
 ) -> None:
