@@ -34,12 +34,24 @@ SUPPORTED_METRICS = (
     "ap",
     "f1",
     "r_precision",
+    "rbp",
 )
 LEGACY_METRICS = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap", "f1")
 _ORIGINAL_METRICS = ("hit_rate", "recall", "precision", "mrr", "ndcg", "ap")
+_PRE_RBP_METRICS = (
+    "hit_rate",
+    "recall",
+    "precision",
+    "mrr",
+    "ndcg",
+    "ap",
+    "f1",
+    "r_precision",
+)
 LEGACY_METRIC_SETS = (
     frozenset(LEGACY_METRICS),
     frozenset(_ORIGINAL_METRICS),
+    frozenset(_PRE_RBP_METRICS),
 )
 ACCEPTED_METRIC_SETS = (frozenset(SUPPORTED_METRICS), *LEGACY_METRIC_SETS)
 SUPPORTED_LATENCY_METRICS = (
@@ -368,7 +380,7 @@ class EvaluationConfig:
         if metric_set not in ACCEPTED_METRIC_SETS:
             raise ConfigurationError(
                 "evaluation.metrics must contain hit_rate, recall, precision, mrr, "
-                "ndcg, ap, f1, and r_precision in v0.1"
+                "ndcg, ap, f1, r_precision, and rbp in v0.1"
             )
         if isinstance(self.repetitions, bool) or self.repetitions != 1:
             raise ConfigurationError("evaluation.repetitions must be 1 in v0.1")

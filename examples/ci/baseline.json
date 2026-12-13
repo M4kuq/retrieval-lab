@@ -10,6 +10,7 @@
         "ndcg@1": 0.8,
         "precision@1": 0.8,
         "r_precision@1": 0.8,
+        "rbp@1": 0.8,
         "recall@1": 0.8
       },
       "per_query": [
@@ -22,6 +23,7 @@
             "ndcg@1": 0.8,
             "precision@1": 0.8,
             "r_precision@1": 0.8,
+        "rbp@1": 0.8,
             "recall@1": 0.8
           },
           "query_id": "q-ci-1",

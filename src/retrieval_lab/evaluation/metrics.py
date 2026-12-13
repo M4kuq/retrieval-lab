@@ -112,6 +112,42 @@ def r_precision(retrieved_ids: Sequence[str], relevant_ids: Collection[str]) -> 
     return hits / len(relevant)
 
 
+def _validated_persistence(p: float) -> float:
+    if isinstance(p, bool) or not isinstance(p, int | float):
+        raise ValueError("p must be greater than 0 and less than 1")
+    try:
+        persistence = float(p)
+    except OverflowError as error:
+        raise ValueError("p must be greater than 0 and less than 1") from error
+    if not math.isfinite(persistence) or not 0.0 < persistence < 1.0:
+        raise ValueError("p must be greater than 0 and less than 1")
+    return persistence
+
+
+def rank_biased_precision(
+    retrieved_ids: Sequence[str],
+    relevant_ids: Collection[str],
+    k: int,
+    p: float = 0.95,
+) -> float:
+    """Return truncated rank-biased precision at ``k`` with persistence ``p``.
+
+    RBP@k is ``(1 - p) * sum(rel_i * p**(i - 1))`` over the first ``k``
+    results with binary relevance; positions past the end of the ranking
+    count as non-relevant and no residual term is added for the unseen
+    tail.
+    """
+
+    retrieved, relevant = _binary_inputs(retrieved_ids, relevant_ids, k)
+    persistence = _validated_persistence(p)
+    weighted = sum(
+        persistence ** (rank - 1)
+        for rank, identifier in enumerate(retrieved[:k], start=1)
+        if identifier in relevant
+    )
+    return (1.0 - persistence) * weighted
+
+
 def reciprocal_rank(
     retrieved_ids: Sequence[str],
     relevant_ids: Collection[str],

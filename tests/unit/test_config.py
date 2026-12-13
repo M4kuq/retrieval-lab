@@ -29,6 +29,10 @@ from retrieval_lab import (
     load_documents,
 )
 
+_CURRENT_METRICS_LINE = (
+    "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision, rbp]"
+)
+
 
 def _write_fixture(tmp_path: Path, *, extra: str = "") -> Path:
     (tmp_path / "docs").mkdir(exist_ok=True)
@@ -58,7 +62,7 @@ def _write_fixture(tmp_path: Path, *, extra: str = "") -> Path:
         "    type: keyword",
         "evaluation:",
         "  top_k: [1, 3]",
-        "  metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision]",
+        "  metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision, rbp]",
         "  repetitions: 1",
         "  concurrency: 1",
         "quality_gates:",
@@ -266,7 +270,7 @@ def test_config_supports_windows_relative_path_spelling(tmp_path: Path) -> None:
         ("type: keyword", "type: keyword\n    batch_size: 2", "batch_size"),
         ("formats: [json, csv, html]", "formats: [xml]", "report.formats"),
         (
-            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision]",
+            _CURRENT_METRICS_LINE,
             "metrics: [recall]",
             "evaluation.metrics",
         ),
@@ -823,7 +827,7 @@ def test_config_rejects_quality_gate_for_unknown_retriever(tmp_path: Path) -> No
         (
             "[hit_rate, hit_rate, recall, precision, mrr, ndcg, ap, f1]",
             "must not contain duplicates",
-            "must contain all eight",
+            "must contain all nine",
         ),
     ],
 )
@@ -833,7 +837,7 @@ def test_config_rejects_invalid_metrics(
     path = _write_fixture(tmp_path)
     path.write_text(
         path.read_text(encoding="utf-8").replace(
-            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision]",
+            _CURRENT_METRICS_LINE,
             f"metrics: {metrics}",
         ),
         encoding="utf-8",
@@ -852,7 +856,7 @@ def test_config_accepts_legacy_six_metric_list(tmp_path: Path) -> None:
     path = _write_fixture(tmp_path)
     path.write_text(
         path.read_text(encoding="utf-8").replace(
-            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision]",
+            _CURRENT_METRICS_LINE,
             "metrics: [hit_rate, recall, precision, mrr, ndcg, ap]",
         ),
         encoding="utf-8",
@@ -862,7 +866,8 @@ def test_config_accepts_legacy_six_metric_list(tmp_path: Path) -> None:
 
     assert "f1" in config.evaluation.metrics
     assert "r_precision" in config.evaluation.metrics
-    assert len(config.evaluation.metrics) == 8
+    assert "rbp" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 9
 
 
 def test_evaluation_config_accepts_legacy_six_metric_list() -> None:
@@ -872,14 +877,15 @@ def test_evaluation_config_accepts_legacy_six_metric_list() -> None:
 
     assert "f1" in config.metrics
     assert "r_precision" in config.metrics
-    assert len(config.metrics) == 8
+    assert "rbp" in config.metrics
+    assert len(config.metrics) == 9
 
 
 def test_config_accepts_legacy_seven_metric_list(tmp_path: Path) -> None:
     path = _write_fixture(tmp_path)
     path.write_text(
         path.read_text(encoding="utf-8").replace(
-            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision]",
+            _CURRENT_METRICS_LINE,
             "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1]",
         ),
         encoding="utf-8",
@@ -888,7 +894,8 @@ def test_config_accepts_legacy_seven_metric_list(tmp_path: Path) -> None:
     config = load_config(path)
 
     assert "r_precision" in config.evaluation.metrics
-    assert len(config.evaluation.metrics) == 8
+    assert "rbp" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 9
 
 
 def test_evaluation_config_accepts_legacy_seven_metric_list() -> None:
@@ -897,7 +904,42 @@ def test_evaluation_config_accepts_legacy_seven_metric_list() -> None:
     )
 
     assert "r_precision" in config.metrics
-    assert len(config.metrics) == 8
+    assert "rbp" in config.metrics
+    assert len(config.metrics) == 9
+
+
+def test_config_accepts_legacy_eight_metric_list(tmp_path: Path) -> None:
+    path = _write_fixture(tmp_path)
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            _CURRENT_METRICS_LINE,
+            "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision]",
+        ),
+        encoding="utf-8",
+    )
+
+    config = load_config(path)
+
+    assert "rbp" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 9
+
+
+def test_evaluation_config_accepts_legacy_eight_metric_list() -> None:
+    config = EvaluationConfig(
+        metrics=(
+            "hit_rate",
+            "recall",
+            "precision",
+            "mrr",
+            "ndcg",
+            "ap",
+            "f1",
+            "r_precision",
+        )
+    )
+
+    assert "rbp" in config.metrics
+    assert len(config.metrics) == 9
 
 
 def test_config_rejects_retriever_name_that_differs_from_type(

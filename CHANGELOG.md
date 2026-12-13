@@ -9,6 +9,23 @@ Versioning once the first public release is published.
 
 ### Added
 
+- RBP (rank-biased precision) as a ninth retrieval metric:
+  `rank_biased_precision()` returns the truncated value
+  `(1 - p) * sum(rel_i * p**(i - 1))` over the first `k` results with
+  binary relevance and persistence `p` (default 0.95, the ir_measures
+  default; no residual term is added for the unseen tail), the shared
+  evaluation engine reports it as `rbp` at every cutoff using the
+  default persistence, and it is accepted everywhere the other metrics
+  are — config `evaluation.metrics`, quality-gate names such as
+  `rbp@5`, benchmark reports, and demo explanations. Unlike
+  R-precision it needs only the first `k` results, so the retrieval
+  depth contract is unchanged. Configurations written with the
+  previous eight-, seven-, or six-metric sets remain readable: the
+  legacy sets are accepted and normalized to the current nine metrics.
+  Benchmark reports written with any previous key set remain readable
+  as-is (no RBP values are invented for them), provided every
+  retriever in a run uses the same key set.
+
 - R-precision as an eighth retrieval metric: `r_precision()` returns
   precision at R, where R is the number of relevant items (equivalently
   recall at R; missing positions count as non-relevant), the shared

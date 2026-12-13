@@ -33,6 +33,12 @@ For a ranked identifier sequence `R`, positive relevant set `G`, and cutoff `k`:
   the first `R` results (missing positions count as non-relevant). It equals
   Recall@R as well and does not depend on `k`; the shared engine reports the
   same value at every cutoff so the per-cutoff schema stays uniform.
+- RBP@k (rank-biased precision) is `(1 - p) * sum(rel_i * p**(i - 1))` over
+  the first `k` results with binary relevance and persistence `p = 0.95`;
+  missing positions count as non-relevant and no residual term is added for
+  the unseen tail, matching the truncation of the other @k metrics. The pure
+  function `rank_biased_precision` accepts a custom `p` in `(0, 1)`; the
+  shared engine always uses the default 0.95.
 
 The dataset contract requires at least one positive relevant item, so public metric
 functions reject an empty relevant set instead of inventing a denominator.
@@ -78,6 +84,6 @@ sentence-sized token. Callers may replace the tokenizer.
 ## Shared evaluation engine
 
 Runner-based and precomputed-result evaluation calculate HitRate, Recall,
-Precision, MRR, nDCG, AP, F1, and R-precision through the same implementation. Their dataset hash
+Precision, MRR, nDCG, AP, F1, R-precision, and RBP through the same implementation. Their dataset hash
 uses canonical query text, metadata, and graded relevance, allowing the same qrels
 to be identified across both entry points.
