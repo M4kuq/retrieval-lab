@@ -127,6 +127,18 @@ def test_expected_reciprocal_rank_cascade_discounts_later_ranks() -> None:
     assert result == pytest.approx(7 / 8 + (1 / 8) * (7 / 8) / 2)
 
 
+def test_expected_reciprocal_rank_accumulates_continuation_over_three_hits() -> None:
+    # R = 1/2 at every rank: 1/2 + (1/2)(1/2)/2 + (1/2)(1/2)(1/2)/3.
+    result = expected_reciprocal_rank_at_k(("a", "b", "c"), {"a": 1, "b": 1, "c": 1}, 3)
+    assert result == pytest.approx(1 / 2 + 1 / 8 + 1 / 24)
+
+
+def test_expected_reciprocal_rank_preserves_tiny_positive_grades() -> None:
+    result = expected_reciprocal_rank_at_k(("a",), {"a": 1e-16, "b": 1}, 1)
+    assert result == pytest.approx(3.4657359027997265e-17, abs=0.0)
+    assert result > 0.0
+
+
 def test_expected_reciprocal_rank_is_zero_without_a_graded_hit() -> None:
     assert expected_reciprocal_rank_at_k(("x", "y"), {"a": 1}, 2) == 0.0
     assert expected_reciprocal_rank_at_k((), {"a": 1}, 2) == 0.0

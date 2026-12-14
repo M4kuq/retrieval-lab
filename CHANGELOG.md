@@ -14,7 +14,8 @@ Versioning once the first public release is published.
   `sum((1 / i) * R_i * prod(1 - R_j for j < i))` over the first `k`
   results, where `R(g) = (2**g - 1) / 2**g_max` is the satisfaction
   probability of grade `g` and `g_max` is the largest grade for the
-  query (the ir_measures / gdeval definition), the shared evaluation
+  query (per-query normalization; gdeval instead uses a fixed
+  judgment-scale maximum), the shared evaluation
   engine reports it as `err` at every cutoff, and it is accepted
   everywhere the other metrics are — config `evaluation.metrics`,
   quality-gate names such as `err@5`, benchmark reports, and demo

@@ -43,7 +43,9 @@ For a ranked identifier sequence `R`, positive relevant set `G`, and cutoff `k`:
   `sum((1 / i) * R_i * prod(1 - R_j for j < i))` over the first `k`
   results, where the satisfaction probability of a result with grade
   `g` is `R(g) = (2**g - 1) / 2**g_max` and `g_max` is the largest
-  grade for that query, matching ir_measures (gdeval). Missing
+  grade for that query (the cascade form used by ir_measures; note
+  gdeval instead normalizes by a fixed judgment-scale maximum).
+  Missing
   positions have grade 0, so they contribute nothing and do not stop
   the cascade.
 

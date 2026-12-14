@@ -172,7 +172,10 @@ def test_benchmark_accepts_fully_pre_err_metric_keys(tmp_path: Path) -> None:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
-    assert load_benchmark(output)["schema_version"] == 1
+    loaded = load_benchmark(output)
+    assert loaded["schema_version"] == 1
+    for phase in ("cold", "warm"):
+        assert loaded["runs"][phase]["metrics"] == payload["runs"][phase]["metrics"]
 
 
 def test_benchmark_accepts_fully_pre_rbp_metric_keys(tmp_path: Path) -> None:
