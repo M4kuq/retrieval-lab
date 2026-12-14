@@ -28,8 +28,10 @@ Versioning once the first public release is published.
   are unchanged. The benchmark loaders' own split validation is
   slightly stricter as a side effect of sharing the plain-file-name
   rule with the config layer: split names with leading or trailing
-  whitespace are now rejected with `DatasetValidationError` instead
-  of failing later as a missing file.
+  whitespace, or containing a colon, are now rejected with
+  `DatasetValidationError` instead of failing later as a missing
+  file (a colon could otherwise form a drive-relative path on
+  Windows).
 
 - Machine-readable run comparison serialization: `RunComparison.to_dict()`,
   `to_json()`, and `save_json(path)` serialize the complete comparison —

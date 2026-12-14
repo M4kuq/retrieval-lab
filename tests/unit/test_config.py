@@ -1521,6 +1521,22 @@ def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> No
             {
                 "dataset_format": "beir",
                 "dataset_path": _EXAMPLES_DIR / "beir-mini",
+                "split_yaml": "C:x",
+            },
+            "plain file name",
+        ),
+        (
+            {
+                "dataset_format": "beir",
+                "dataset_path": _EXAMPLES_DIR / "beir-mini",
+                "split_yaml": '" test"',
+            },
+            "plain file name",
+        ),
+        (
+            {
+                "dataset_format": "beir",
+                "dataset_path": _EXAMPLES_DIR / "beir-mini",
                 "corpus_lines": ("  path: docs",),
             },
             r"corpus\.path",
@@ -1649,6 +1665,37 @@ def test_runner_rejects_native_config_with_bypassed_corpus_path(
 
     with pytest.raises(ConfigurationError, match=r"corpus\.path is required"):
         EvaluationRunner.from_config(config)
+
+
+def test_runner_rejects_config_with_bypassed_dataset_format(
+    tmp_path: Path,
+) -> None:
+    config = _direct_config(
+        tmp_path,
+        corpus=CorpusConfig(),
+        dataset=DatasetConfig(path=tmp_path / "beir", format="beir"),
+    )
+    object.__setattr__(config.dataset, "format", "csv")
+
+    with pytest.raises(ConfigurationError, match=r"dataset\.format must be"):
+        EvaluationRunner.from_config(config)
+
+
+def test_load_config_non_string_format_does_not_add_corpus_error(
+    tmp_path: Path,
+) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="1",
+        dataset_path=Path("eval.jsonl"),
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "dataset.format" in message
+    assert "corpus.path" not in message
 
 
 def test_load_config_unknown_format_does_not_add_corpus_error(

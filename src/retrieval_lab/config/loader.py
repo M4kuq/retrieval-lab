@@ -20,6 +20,7 @@ from retrieval_lab.config.models import (
     ChunkerConfig,
     CorpusConfig,
     DatasetConfig,
+    DatasetFormat,
     DenseRetrieverConfig,
     EvaluationConfig,
     ExperimentConfig,
@@ -417,10 +418,7 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
         return None
     return DatasetConfig(
         path=path,
-        format=cast(
-            Literal["native_jsonl", "beir", "msmarco", "natural_questions"],
-            format_value,
-        ),
+        format=cast(DatasetFormat, format_value),
         relevance_level=cast(Literal["document", "chunk"], level),
         split=split,
     )

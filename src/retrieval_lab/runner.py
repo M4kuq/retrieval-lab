@@ -892,7 +892,12 @@ def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
         if dataset.split is None:
             return load_msmarco_dataset(dataset.path)
         return load_msmarco_dataset(dataset.path, split=dataset.split)
-    return load_natural_questions_dataset(dataset.path)
+    if dataset.format == "natural_questions":
+        return load_natural_questions_dataset(dataset.path)
+    raise ConfigurationError(
+        "dataset.format must be 'native_jsonl', 'beir', 'msmarco', "
+        "or 'natural_questions'"
+    )
 
 
 def _build_manifest(
