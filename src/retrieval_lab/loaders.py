@@ -87,7 +87,17 @@ def documents_to_jsonl(documents: Sequence[Document]) -> str:
             "text": _normalize_text(document.text),
         }
         if document.metadata:
-            record["metadata"] = dict(document.metadata)
+            try:
+                normalized_metadata = normalize_json_mapping(
+                    document.metadata,
+                    field_name=f"Document[{identifier!r}].metadata",
+                    error_type=CorpusValidationError,
+                )
+            except RecursionError as exc:
+                raise CorpusValidationError(
+                    f"document {identifier!r} metadata is cyclic or nested too deeply"
+                ) from exc
+            record["metadata"] = dict(normalized_metadata)
         records.append(_dumps_corpus_record(record, identifier))
     return "\n".join(records) + "\n"
 

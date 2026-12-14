@@ -425,6 +425,14 @@ def test_documents_to_jsonl_rejects_unserializable_metadata() -> None:
     document = Document(id="a", text="x")
     object.__setattr__(document, "metadata", {"score": float("nan")})
 
+    with pytest.raises(CorpusValidationError, match="NaN or infinity"):
+        documents_to_jsonl((document,))
+
+
+def test_documents_to_jsonl_rejects_surrogate_metadata() -> None:
+    document = Document(id="a", text="x")
+    object.__setattr__(document, "metadata", {"note": "\ud800"})
+
     with pytest.raises(CorpusValidationError, match="strict JSON"):
         documents_to_jsonl((document,))
 
@@ -519,3 +527,21 @@ def test_save_documents_rejects_non_jsonl_extension(tmp_path: Path) -> None:
         save_documents_to_jsonl((Document(id="a", text="x"),), tmp_path / "corpus.txt")
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_documents_to_jsonl_revalidates_metadata_mutated_after_construction() -> None:
+    document = Document(id="a", text="x", metadata={"tags": []})
+    document.metadata["tags"].append({1: "x"})  # type: ignore[attr-defined]
+
+    with pytest.raises(CorpusValidationError, match="metadata"):
+        documents_to_jsonl((document,))
+
+
+def test_documents_to_jsonl_rejects_cyclic_metadata() -> None:
+    document = Document(id="a", text="x", metadata={"tags": []})
+    cyclic: list[object] = []
+    cyclic.append(cyclic)
+    document.metadata["tags"].append(cyclic)  # type: ignore[attr-defined]
+
+    with pytest.raises(CorpusValidationError, match="cyclic or nested too deeply"):
+        documents_to_jsonl((document,))
