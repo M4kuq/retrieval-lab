@@ -1404,6 +1404,42 @@ def test_config_benchmark_formats_match_direct_loader_runs(
     assert result.manifest["config"]["dataset"]["split"] == split  # type: ignore[index]
 
 
+def test_config_msmarco_non_default_split_matches_direct_loader(
+    tmp_path: Path,
+) -> None:
+    source = _EXAMPLES_DIR / "msmarco-mini"
+    dataset_dir = tmp_path / "msmarco-dev"
+    dataset_dir.mkdir()
+    (dataset_dir / "collection.tsv").write_bytes(
+        (source / "collection.tsv").read_bytes()
+    )
+    (dataset_dir / "queries.dev.tsv").write_bytes(
+        (source / "queries.train.tsv").read_bytes()
+    )
+    (dataset_dir / "qrels.dev.tsv").write_bytes(
+        (source / "qrels.train.tsv").read_bytes()
+    )
+    config_path = _benchmark_config_path(
+        tmp_path,
+        dataset_format="msmarco",
+        dataset_path=dataset_dir,
+        split="dev",
+    )
+    benchmark = load_msmarco_dataset(dataset_dir, split="dev")
+
+    result = EvaluationRunner.from_config(config_path).run()
+    direct = EvaluationRunner.from_dataset(
+        documents=benchmark.documents,
+        dataset=benchmark.dataset,
+        retrievers=[KeywordRetriever()],
+        top_k=[1, 3],
+    ).run()
+
+    assert result.metrics == direct.metrics
+    assert result.run_id == direct.run_id
+    assert result.manifest["config"]["dataset"]["split"] == "dev"  # type: ignore[index]
+
+
 def test_config_benchmark_run_applies_configured_chunker(tmp_path: Path) -> None:
     dataset_path = _EXAMPLES_DIR / "beir-mini"
     config_path = _benchmark_config_path(

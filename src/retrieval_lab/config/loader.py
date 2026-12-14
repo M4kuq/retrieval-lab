@@ -12,6 +12,8 @@ import yaml
 from retrieval_lab.config.models import (
     ACCEPTED_METRIC_SETS,
     BENCHMARK_FORMATS,
+    DATASET_FORMATS,
+    SPLIT_FORMATS,
     SUPPORTED_METRICS,
     SUPPORTED_REPORT_FORMATS,
     BM25RetrieverConfig,
@@ -28,6 +30,7 @@ from retrieval_lab.config.models import (
     RetrievalConfig,
     RetrieverConfig,
 )
+from retrieval_lab.domain._validation import is_plain_file_name
 from retrieval_lab.exceptions import ConfigurationError
 
 
@@ -150,7 +153,7 @@ def load_config(path: str | Path) -> RetrievalConfig:
         )
     corpus = _parse_corpus(root.get("corpus", {}), base, errors)
     dataset = _parse_dataset(root.get("dataset"), base, errors)
-    _validate_corpus_dataset(root.get("corpus"), corpus, dataset, errors)
+    _validate_corpus_dataset(root.get("corpus"), root.get("dataset"), corpus, errors)
     evaluation = _parse_evaluation(root.get("evaluation", {}), errors)
     retrievers = _parse_retrievers(root.get("retrievers"), errors)
     quality_gates = _parse_quality_gates(root.get("quality_gates", []), errors)
@@ -167,7 +170,7 @@ def load_config(path: str | Path) -> RetrievalConfig:
     errors.raise_if_any()
     # All required values have been checked above; the assertions keep the
     # typed construction below explicit for static type checkers.
-    assert corpus is not None and dataset is not None
+    assert dataset is not None
     return RetrievalConfig(
         schema_version=1,
         corpus=corpus,
@@ -303,7 +306,7 @@ def _parse_experiment(value: object, base: Path, errors: _Errors) -> ExperimentC
         return ExperimentConfig()
 
 
-def _parse_corpus(value: object, base: Path, errors: _Errors) -> CorpusConfig | None:
+def _parse_corpus(value: object, base: Path, errors: _Errors) -> CorpusConfig:
     data = _mapping(value, "corpus", {"path", "include", "chunker"}, errors)
     path = _path(data.get("path"), "corpus.path", base, errors, optional=True)
     chunk_data = _mapping(
@@ -359,7 +362,7 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
         _str(data.get("format"), "dataset.format", errors, optional=True)
         or "native_jsonl"
     )
-    format_known = format_value in ("native_jsonl", *BENCHMARK_FORMATS)
+    format_known = format_value in DATASET_FORMATS
     if not format_known:
         errors.add(
             "dataset.format",
@@ -389,14 +392,14 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
         level = "document"
     split = _str(data.get("split"), "dataset.split", errors, optional=True)
     if split is not None:
-        if format_known and format_value not in ("beir", "msmarco"):
+        if format_known and format_value not in SPLIT_FORMATS:
             errors.add(
                 "dataset.split",
                 "is only valid for the 'beir' and 'msmarco' formats",
                 "remove split or use a benchmark format with splits",
             )
             split = None
-        elif "/" in split or "\\" in split or split in {".", ".."}:
+        elif not is_plain_file_name(split):
             errors.add(
                 "dataset.split",
                 "must be a plain file name",
@@ -418,33 +421,42 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
 
 def _validate_corpus_dataset(
     raw_corpus: object,
-    corpus: CorpusConfig | None,
-    dataset: DatasetConfig | None,
+    raw_dataset: object,
+    corpus: CorpusConfig,
     errors: _Errors,
 ) -> None:
-    if corpus is None or dataset is None:
-        return
     path_supplied = isinstance(raw_corpus, Mapping) and "path" in raw_corpus
-    if dataset.format == "native_jsonl":
-        if corpus.path is None and not path_supplied:
+    if (
+        path_supplied
+        and isinstance(raw_corpus, Mapping)
+        and raw_corpus.get("path") is None
+    ):
+        errors.add("corpus.path", "must be a non-empty string")
+    format_value = (
+        raw_dataset.get("format") if isinstance(raw_dataset, Mapping) else None
+    )
+    if format_value in BENCHMARK_FORMATS:
+        if corpus.path is not None:
             errors.add(
                 "corpus.path",
-                "field is required for the 'native_jsonl' dataset format",
-                "set corpus.path to the corpus directory or file",
+                "must not be set for benchmark dataset formats",
+                "remove corpus.path; the benchmark loader provides the corpus "
+                "documents from dataset.path",
+            )
+        if corpus.include:
+            errors.add(
+                "corpus.include",
+                "must be empty for benchmark dataset formats",
+                "remove corpus.include; benchmark corpora are loaded in full",
             )
         return
-    if corpus.path is not None:
+    if format_value is not None and format_value != "native_jsonl":
+        return
+    if corpus.path is None and not path_supplied:
         errors.add(
             "corpus.path",
-            "must not be set for benchmark dataset formats",
-            "remove corpus.path; the benchmark loader provides the corpus "
-            "documents from dataset.path",
-        )
-    if corpus.include:
-        errors.add(
-            "corpus.include",
-            "must be empty for benchmark dataset formats",
-            "remove corpus.include; benchmark corpora are loaded in full",
+            "field is required for the 'native_jsonl' dataset format",
+            "set corpus.path to the corpus directory or file",
         )
 
 

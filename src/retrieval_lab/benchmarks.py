@@ -20,7 +20,10 @@ from retrieval_lab.domain import Document, EvaluationQuery
 from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
 from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
 from retrieval_lab.domain._strict_json import unique_object_pairs as _object_pairs
-from retrieval_lab.domain._validation import require_non_empty_string
+from retrieval_lab.domain._validation import (
+    is_plain_file_name,
+    require_non_empty_string,
+)
 from retrieval_lab.exceptions import DatasetValidationError
 
 __all__ = [
@@ -206,7 +209,7 @@ def _validate_split(split: str) -> None:
     require_non_empty_string(
         split, field_name="split", error_type=DatasetValidationError
     )
-    if "/" in split or "\\" in split or split in {".", ".."}:
+    if not is_plain_file_name(split):
         raise DatasetValidationError("split must be a plain file name")
 
 

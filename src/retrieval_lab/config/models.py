@@ -14,6 +14,7 @@ from typing import Literal, TypeAlias, TypeVar
 
 from retrieval_lab.domain import JSONValue
 from retrieval_lab.domain._validation import (
+    is_plain_file_name,
     require_finite_float,
     require_non_empty_string,
     require_non_negative_int,
@@ -24,7 +25,8 @@ from retrieval_lab.exceptions import ConfigurationError
 ChunkerType = Literal["recursive_characters", "sentence_boundary"]
 DatasetFormat = Literal["native_jsonl", "beir", "msmarco", "natural_questions"]
 BENCHMARK_FORMATS = ("beir", "msmarco", "natural_questions")
-_SPLIT_FORMATS = ("beir", "msmarco")
+DATASET_FORMATS = ("native_jsonl", *BENCHMARK_FORMATS)
+SPLIT_FORMATS = ("beir", "msmarco")
 RelevanceLevel = Literal["document", "chunk"]
 RetrieverType = Literal["keyword", "bm25", "dense", "hybrid"]
 SUPPORTED_METRICS = (
@@ -216,7 +218,7 @@ class DatasetConfig:
 
     def __post_init__(self) -> None:
         _path(self.path, "dataset.path")
-        if self.format not in ("native_jsonl", *BENCHMARK_FORMATS):
+        if self.format not in DATASET_FORMATS:
             raise ConfigurationError(
                 "dataset.format must be 'native_jsonl', 'beir', 'msmarco', "
                 "or 'natural_questions'"
@@ -230,12 +232,12 @@ class DatasetConfig:
                 "dataset.relevance_level must be 'document' for benchmark formats"
             )
         if self.split is not None:
-            if self.format not in _SPLIT_FORMATS:
+            if self.format not in SPLIT_FORMATS:
                 raise ConfigurationError(
                     "dataset.split is only valid for the 'beir' and 'msmarco' formats"
                 )
             _non_empty(self.split, "dataset.split")
-            if "/" in self.split or "\\" in self.split or self.split in {".", ".."}:
+            if not is_plain_file_name(self.split):
                 raise ConfigurationError("dataset.split must be a plain file name")
 
 

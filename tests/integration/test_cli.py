@@ -789,3 +789,14 @@ def test_validate_benchmark_config_with_invalid_split_returns_two(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "configuration or input error" in captured.err
+
+
+def test_validate_benchmark_config_with_missing_split_returns_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_beir_config(tmp_path, split="dev")
+
+    assert main(["validate", "--config", str(config)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "configuration or input error" in captured.err

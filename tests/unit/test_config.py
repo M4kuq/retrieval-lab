@@ -1558,6 +1558,39 @@ def test_load_config_rejects_invalid_benchmark_combinations(
         load_config(path)
 
 
+def test_load_config_rejects_explicit_null_corpus_path(tmp_path: Path) -> None:
+    for dataset_format, dataset_path in (
+        ("beir", _EXAMPLES_DIR / "beir-mini"),
+        ("native_jsonl", Path("eval.jsonl")),
+    ):
+        path = _write_benchmark_config(
+            tmp_path,
+            dataset_format=dataset_format,
+            dataset_path=dataset_path,
+            corpus_lines=("  path: null",),
+        )
+
+        with pytest.raises(ConfigurationError, match=r"corpus\.path"):
+            load_config(path)
+
+
+def test_load_config_unknown_format_does_not_add_corpus_error(
+    tmp_path: Path,
+) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="csv",
+        dataset_path=Path("eval.jsonl"),
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "dataset.format" in message
+    assert "corpus.path" not in message
+
+
 @pytest.mark.parametrize("dataset_format", ["beir", "msmarco", "natural_questions"])
 def test_dataset_config_accepts_benchmark_formats(
     tmp_path: Path, dataset_format: str

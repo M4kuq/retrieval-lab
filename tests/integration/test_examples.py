@@ -10,8 +10,11 @@ import pytest
 
 from retrieval_lab import (
     DatasetInspectionIssue,
+    EvaluationRunner,
+    KeywordRetriever,
     compare_runs,
     evaluate_results,
+    load_beir_dataset,
     load_result,
 )
 
@@ -20,6 +23,22 @@ def test_file_input_example_runs_without_network_access() -> None:
     namespace = runpy.run_path("examples/from_files.py")
 
     assert namespace["result"].metrics["bm25"].recall_at(1) == 1.0
+
+
+def test_beir_config_example_runs_the_bundled_dataset() -> None:
+    root = Path(__file__).parents[2]
+    benchmark = load_beir_dataset(root / "examples" / "beir-mini")
+
+    result = EvaluationRunner.from_config(root / "examples" / "beir-config.yaml").run()
+    direct = EvaluationRunner.from_dataset(
+        documents=benchmark.documents,
+        dataset=benchmark.dataset,
+        retrievers=[KeywordRetriever()],
+        top_k=[1, 3, 5, 10],
+    ).run()
+
+    assert result.manifest["excluded_query_ids"] == ["q3"]
+    assert result.metrics["keyword"] == direct.metrics["keyword"]
 
 
 def test_readme_result_report_example_runs_without_network_access(

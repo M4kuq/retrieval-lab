@@ -882,9 +882,13 @@ def _resolve_retrievers(
 
 def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
     if dataset.format == "beir":
-        return load_beir_dataset(dataset.path, split=dataset.split or "test")
+        if dataset.split is None:
+            return load_beir_dataset(dataset.path)
+        return load_beir_dataset(dataset.path, split=dataset.split)
     if dataset.format == "msmarco":
-        return load_msmarco_dataset(dataset.path, split=dataset.split or "train")
+        if dataset.split is None:
+            return load_msmarco_dataset(dataset.path)
+        return load_msmarco_dataset(dataset.path, split=dataset.split)
     return load_natural_questions_dataset(dataset.path)
 
 
