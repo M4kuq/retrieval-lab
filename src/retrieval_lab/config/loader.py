@@ -72,6 +72,9 @@ _StrictSafeLoader.add_constructor(
 )
 
 
+_CORPUS_ABSENT = object()
+
+
 class _Errors:
     def __init__(self) -> None:
         self.items: list[str] = []
@@ -153,7 +156,9 @@ def load_config(path: str | Path) -> RetrievalConfig:
         )
     corpus = _parse_corpus(root.get("corpus", {}), base, errors)
     dataset = _parse_dataset(root.get("dataset"), base, errors)
-    _validate_corpus_dataset(root.get("corpus"), root.get("dataset"), corpus, errors)
+    _validate_corpus_dataset(
+        root.get("corpus", _CORPUS_ABSENT), root.get("dataset"), corpus, errors
+    )
     evaluation = _parse_evaluation(root.get("evaluation", {}), errors)
     retrievers = _parse_retrievers(root.get("retrievers"), errors)
     quality_gates = _parse_quality_gates(root.get("quality_gates", []), errors)
@@ -453,6 +458,8 @@ def _validate_corpus_dataset(
             )
         return
     if format_value is not None and format_value != "native_jsonl":
+        return
+    if raw_corpus is not _CORPUS_ABSENT and not isinstance(raw_corpus, Mapping):
         return
     if corpus.path is None and not path_supplied:
         errors.add(

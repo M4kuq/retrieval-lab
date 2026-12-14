@@ -108,6 +108,7 @@ def test_load_config_and_yaml_runner_are_deterministic(tmp_path: Path) -> None:
         seed=42,
     ).run()
     assert typed_result.run_id == result.run_id
+    assert "excluded_query_ids" not in result.manifest
     assert result.run_id != direct.run_id
     assert result.manifest["quality_gate_policy_hash"]
     assert typed_result.metrics == result.metrics
@@ -1555,6 +1556,22 @@ def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> No
             },
             r"dataset\.relevance_level",
         ),
+        (
+            {
+                "dataset_format": "msmarco",
+                "dataset_path": _EXAMPLES_DIR / "msmarco-mini",
+                "corpus_lines": ("  path: docs",),
+            },
+            r"corpus\.path",
+        ),
+        (
+            {
+                "dataset_format": "natural_questions",
+                "dataset_path": _EXAMPLES_DIR / "nq-mini.jsonl",
+                "corpus_lines": ('  include: ["**/*.txt"]',),
+            },
+            r"corpus\.include",
+        ),
     ],
 )
 def test_load_config_rejects_invalid_benchmark_combinations(
@@ -1578,8 +1595,10 @@ def test_load_config_rejects_explicit_null_corpus_path(tmp_path: Path) -> None:
             corpus_lines=("  path: null",),
         )
 
-        with pytest.raises(ConfigurationError, match=r"corpus\.path"):
+        with pytest.raises(ConfigurationError) as raised:
             load_config(path)
+
+        assert "corpus.path: must be a non-empty string" in str(raised.value)
 
 
 def test_load_config_rejects_null_corpus_block(tmp_path: Path) -> None:
@@ -1601,8 +1620,25 @@ def test_load_config_rejects_null_corpus_block(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    with pytest.raises(ConfigurationError, match="corpus"):
+    with pytest.raises(ConfigurationError) as raised:
         load_config(path)
+
+    message = str(raised.value)
+    assert "corpus: must be a mapping" in message
+    assert "field is required" not in message
+
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "  format: beir", "  format: native_jsonl"
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "corpus: must be a mapping" in message
+    assert "field is required" not in message
 
 
 def test_runner_rejects_native_config_with_bypassed_corpus_path(
@@ -1689,7 +1725,8 @@ def test_dataset_config_rejects_split_without_splits(
 
 
 @pytest.mark.parametrize(
-    "split", ["../escape", "a/b", "a\\b", ".", "..", "", "  ", " test", "test ", 42]
+    "split",
+    ["../escape", "a/b", "a\\b", ".", "..", "", "  ", " test", "test ", "C:x", 42],
 )
 def test_dataset_config_rejects_invalid_split_values(
     tmp_path: Path, split: object

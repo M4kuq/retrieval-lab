@@ -47,6 +47,7 @@ def is_plain_file_name(value: str) -> bool:
         and value not in {".", ".."}
         and "/" not in value
         and "\\" not in value
+        and ":" not in value
     )
 
 
