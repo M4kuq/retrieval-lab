@@ -444,3 +444,36 @@ def test_save_documents_rejects_directory_target(tmp_path: Path) -> None:
         save_documents_to_jsonl((Document(id="a", text="x"),), tmp_path)
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_documents_to_jsonl_rejects_ids_colliding_after_nfc_normalization() -> None:
+    documents = (Document(id="é", text="x"), Document(id="é", text="y"))
+
+    with pytest.raises(CorpusValidationError, match="duplicate document ID"):
+        documents_to_jsonl(documents)
+
+
+def test_documents_to_jsonl_rejects_lone_surrogates() -> None:
+    document = Document(id="a", text="x\ud800y")
+
+    with pytest.raises(CorpusValidationError, match="strict JSON"):
+        documents_to_jsonl((document,))
+
+
+def test_save_documents_failure_preserves_existing_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "corpus.jsonl"
+    original = b'{"id":"old","text":"keep"}\n'
+    target.write_bytes(original)
+
+    def fail_replace(source: object, destination: object) -> None:
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(loaders.os, "replace", fail_replace)
+
+    with pytest.raises(CorpusValidationError, match="cannot write corpus"):
+        save_documents_to_jsonl((Document(id="a", text="x"),), target)
+
+    assert target.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [target]

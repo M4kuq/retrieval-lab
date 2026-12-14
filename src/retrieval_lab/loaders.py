@@ -136,17 +136,19 @@ def save_documents_to_jsonl(documents: Sequence[Document], path: str | Path) -> 
 
 def _dumps_corpus_record(record: Mapping[str, object], identifier: str) -> str:
     try:
-        return json.dumps(
+        text = json.dumps(
             record,
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
             allow_nan=False,
         )
+        text.encode("utf-8")
     except (TypeError, ValueError) as exc:
         raise CorpusValidationError(
             f"document {identifier!r} cannot be serialized as strict JSON: {exc}"
         ) from exc
+    return text
 
 
 def _coerce_path(path: str | Path) -> Path:
