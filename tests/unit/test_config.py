@@ -1534,6 +1534,14 @@ def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> No
         ),
         (
             {
+                "dataset_format": "beir",
+                "dataset_path": _EXAMPLES_DIR / "beir-mini",
+                "corpus_lines": ("  include: []",),
+            },
+            r"corpus\.include",
+        ),
+        (
+            {
                 "dataset_format": "native_jsonl",
                 "dataset_path": Path("eval.jsonl"),
             },
@@ -1572,6 +1580,39 @@ def test_load_config_rejects_explicit_null_corpus_path(tmp_path: Path) -> None:
 
         with pytest.raises(ConfigurationError, match=r"corpus\.path"):
             load_config(path)
+
+
+def test_load_config_rejects_null_corpus_block(tmp_path: Path) -> None:
+    path = tmp_path / "null-corpus.yaml"
+    path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "corpus: null",
+                "dataset:",
+                f"  path: {_EXAMPLES_DIR / 'beir-mini'}",
+                "  format: beir",
+                "retrievers:",
+                "  - name: keyword",
+                "    type: keyword",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigurationError, match="corpus"):
+        load_config(path)
+
+
+def test_runner_rejects_native_config_with_bypassed_corpus_path(
+    tmp_path: Path,
+) -> None:
+    config = _direct_config(tmp_path)
+    object.__setattr__(config.corpus, "path", None)
+
+    with pytest.raises(ConfigurationError, match=r"corpus\.path is required"):
+        EvaluationRunner.from_config(config)
 
 
 def test_load_config_unknown_format_does_not_add_corpus_error(
@@ -1616,7 +1657,9 @@ def test_dataset_config_rejects_split_without_splits(
         )
 
 
-@pytest.mark.parametrize("split", ["../escape", "a/b", "a\\b", ".", "..", "", "  ", 42])
+@pytest.mark.parametrize(
+    "split", ["../escape", "a/b", "a\\b", ".", "..", "", "  ", " test", "test ", 42]
+)
 def test_dataset_config_rejects_invalid_split_values(
     tmp_path: Path, split: object
 ) -> None:

@@ -443,10 +443,10 @@ def _validate_corpus_dataset(
                 "remove corpus.path; the benchmark loader provides the corpus "
                 "documents from dataset.path",
             )
-        if corpus.include:
+        if isinstance(raw_corpus, Mapping) and "include" in raw_corpus:
             errors.add(
                 "corpus.include",
-                "must be empty for benchmark dataset formats",
+                "must not be set for benchmark dataset formats",
                 "remove corpus.include; benchmark corpora are loaded in full",
             )
         return

@@ -195,7 +195,10 @@ class EvaluationRunner:
         excluded_query_ids: tuple[str, ...] | None = None
         if config.dataset.format == "native_jsonl":
             corpus_path = config.corpus.path
-            assert corpus_path is not None
+            if corpus_path is None:
+                raise ConfigurationError(
+                    "corpus.path is required for the 'native_jsonl' dataset format"
+                )
             documents = load_documents(
                 corpus_path,
                 include=config.corpus.include,

@@ -42,7 +42,12 @@ def require_non_empty_string(
 def is_plain_file_name(value: str) -> bool:
     """Return whether a value is usable as a single path component."""
 
-    return value not in {".", ".."} and "/" not in value and "\\" not in value
+    return (
+        value == value.strip()
+        and value not in {".", ".."}
+        and "/" not in value
+        and "\\" not in value
+    )
 
 
 def require_positive_int(
