@@ -30,6 +30,9 @@ from retrieval_lab import (
 )
 
 _CURRENT_METRICS_LINE = (
+    "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision, rbp, err]"
+)
+_PRE_ERR_METRICS_LINE = (
     "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision, rbp]"
 )
 
@@ -62,7 +65,7 @@ def _write_fixture(tmp_path: Path, *, extra: str = "") -> Path:
         "    type: keyword",
         "evaluation:",
         "  top_k: [1, 3]",
-        "  metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision, rbp]",
+        f"  {_CURRENT_METRICS_LINE}",
         "  repetitions: 1",
         "  concurrency: 1",
         "quality_gates:",
@@ -827,7 +830,7 @@ def test_config_rejects_quality_gate_for_unknown_retriever(tmp_path: Path) -> No
         (
             "[hit_rate, hit_rate, recall, precision, mrr, ndcg, ap, f1]",
             "must not contain duplicates",
-            "must contain all nine",
+            "must contain all ten",
         ),
     ],
 )
@@ -867,7 +870,8 @@ def test_config_accepts_legacy_six_metric_list(tmp_path: Path) -> None:
     assert "f1" in config.evaluation.metrics
     assert "r_precision" in config.evaluation.metrics
     assert "rbp" in config.evaluation.metrics
-    assert len(config.evaluation.metrics) == 9
+    assert "err" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 10
 
 
 def test_evaluation_config_accepts_legacy_six_metric_list() -> None:
@@ -878,7 +882,8 @@ def test_evaluation_config_accepts_legacy_six_metric_list() -> None:
     assert "f1" in config.metrics
     assert "r_precision" in config.metrics
     assert "rbp" in config.metrics
-    assert len(config.metrics) == 9
+    assert "err" in config.metrics
+    assert len(config.metrics) == 10
 
 
 def test_config_accepts_legacy_seven_metric_list(tmp_path: Path) -> None:
@@ -895,7 +900,8 @@ def test_config_accepts_legacy_seven_metric_list(tmp_path: Path) -> None:
 
     assert "r_precision" in config.evaluation.metrics
     assert "rbp" in config.evaluation.metrics
-    assert len(config.evaluation.metrics) == 9
+    assert "err" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 10
 
 
 def test_evaluation_config_accepts_legacy_seven_metric_list() -> None:
@@ -905,7 +911,8 @@ def test_evaluation_config_accepts_legacy_seven_metric_list() -> None:
 
     assert "r_precision" in config.metrics
     assert "rbp" in config.metrics
-    assert len(config.metrics) == 9
+    assert "err" in config.metrics
+    assert len(config.metrics) == 10
 
 
 def test_config_accepts_legacy_eight_metric_list(tmp_path: Path) -> None:
@@ -921,7 +928,8 @@ def test_config_accepts_legacy_eight_metric_list(tmp_path: Path) -> None:
     config = load_config(path)
 
     assert "rbp" in config.evaluation.metrics
-    assert len(config.evaluation.metrics) == 9
+    assert "err" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 10
 
 
 def test_evaluation_config_accepts_legacy_eight_metric_list() -> None:
@@ -939,7 +947,43 @@ def test_evaluation_config_accepts_legacy_eight_metric_list() -> None:
     )
 
     assert "rbp" in config.metrics
-    assert len(config.metrics) == 9
+    assert "err" in config.metrics
+    assert len(config.metrics) == 10
+
+
+def test_config_accepts_legacy_nine_metric_list(tmp_path: Path) -> None:
+    path = _write_fixture(tmp_path)
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            _CURRENT_METRICS_LINE,
+            _PRE_ERR_METRICS_LINE,
+        ),
+        encoding="utf-8",
+    )
+
+    config = load_config(path)
+
+    assert "err" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 10
+
+
+def test_evaluation_config_accepts_legacy_nine_metric_list() -> None:
+    config = EvaluationConfig(
+        metrics=(
+            "hit_rate",
+            "recall",
+            "precision",
+            "mrr",
+            "ndcg",
+            "ap",
+            "f1",
+            "r_precision",
+            "rbp",
+        )
+    )
+
+    assert "err" in config.metrics
+    assert len(config.metrics) == 10
 
 
 def test_config_rejects_retriever_name_that_differs_from_type(

@@ -224,6 +224,39 @@ def ndcg_at_k(
     return _discounted_cumulative_gain(observed) / ideal_dcg
 
 
+def expected_reciprocal_rank_at_k(
+    retrieved_ids: Sequence[str],
+    relevance_by_id: Mapping[str, int | float],
+    k: int,
+) -> float:
+    """Return graded ERR@k under the cascade model of ir_measures / gdeval.
+
+    The satisfaction probability of a result with grade ``g`` is
+    ``(2**g - 1) / 2**g_max``, where ``g_max`` is the largest grade in
+    ``relevance_by_id``; ERR@k sums ``R_i / i`` over the first ``k``
+    results, discounting each rank by the probability that no earlier
+    result satisfied the user. Positions past the end of the ranking
+    have grade 0 and contribute nothing.
+    """
+
+    _validate_k(k)
+    retrieved = _validated_retrieved_ids(retrieved_ids)
+    relevance = _validated_relevance(relevance_by_id)
+    try:
+        denominator = math.pow(2.0, max(relevance.values()))
+    except OverflowError as error:
+        raise ValueError("relevance values are too large to calculate ERR") from error
+    total = 0.0
+    continuation = 1.0
+    for rank, identifier in enumerate(retrieved[:k], start=1):
+        grade = relevance.get(identifier, 0.0)
+        if grade > 0.0:
+            probability = (math.pow(2.0, grade) - 1.0) / denominator
+            total += continuation * probability / rank
+            continuation *= 1.0 - probability
+    return min(1.0, total)
+
+
 def average_precision_at_k(
     retrieved_ids: Sequence[str], relevant_ids: Collection[str], k: int
 ) -> float:

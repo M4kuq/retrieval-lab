@@ -429,6 +429,7 @@ def test_evaluate_fused_results_supports_chunk_level_datasets() -> None:
         "ndcg": pytest.approx(1.0 / 3.0),
         "precision": 1.0,
         "r_precision": 1.0,
+        "err": pytest.approx(0.25),
         "rbp": pytest.approx(0.05),
         "recall": 0.5,
     }
@@ -436,6 +437,7 @@ def test_evaluate_fused_results_supports_chunk_level_datasets() -> None:
     expected_ndcg_at_2 = (1.0 + 3.0 / math.log2(3)) / (3.0 + 1.0 / math.log2(3))
     assert metrics[2]["ndcg"] == pytest.approx(expected_ndcg_at_2)
     assert metrics[2]["rbp"] == pytest.approx(0.05 * (1.0 + 0.95))
+    assert metrics[2]["err"] == pytest.approx(0.25 + 0.75 * 0.75 / 2)
     assert metrics[2]["recall"] == 1.0
     assert metrics[2]["ap"] == 1.0
     assert fused.manifest["relevance_level"] == "chunk"

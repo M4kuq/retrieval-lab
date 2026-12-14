@@ -147,6 +147,11 @@ def retrieval_metric_explanations() -> Mapping[str, str]:
 
     return MappingProxyType(
         {
+            "err": (
+                "Expected reciprocal rank within the cutoff under a cascade "
+                "model, where each grade's satisfaction probability is "
+                "(2**grade - 1) / 2**max_grade."
+            ),
             "f1": "Harmonic mean of precision and recall within the cutoff.",
             "hit_rate": "Whether at least one relevant item appears within the cutoff.",
             "map": (
