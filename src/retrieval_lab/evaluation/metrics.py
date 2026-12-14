@@ -253,7 +253,7 @@ def expected_reciprocal_rank_at_k(
     for rank, identifier in enumerate(retrieved[:k], start=1):
         grade = relevance.get(identifier, 0.0)
         if grade > 0.0:
-            probability = math.expm1(grade * math.log(2.0)) / denominator
+            probability = min(1.0, math.expm1(grade * math.log(2.0)) / denominator)
             total += continuation * probability / rank
             continuation *= 1.0 - probability
     return min(1.0, total)

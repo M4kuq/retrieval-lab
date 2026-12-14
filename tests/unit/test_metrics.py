@@ -139,6 +139,17 @@ def test_expected_reciprocal_rank_preserves_tiny_positive_grades() -> None:
     assert result > 0.0
 
 
+def test_expected_reciprocal_rank_stays_monotonic_for_large_grades() -> None:
+    # expm1/pow rounding makes R(54) evaluate to 1.000000000000001
+    # unclamped; the clamped probability keeps ERR non-decreasing.
+    grades = {"a": 54, "b": 54}
+    at_2 = expected_reciprocal_rank_at_k(("x", "a"), grades, 2)
+    at_3 = expected_reciprocal_rank_at_k(("x", "a", "b"), grades, 3)
+    assert at_2 == pytest.approx(0.5)
+    assert at_3 == pytest.approx(0.5)
+    assert at_3 >= at_2
+
+
 def test_expected_reciprocal_rank_is_zero_without_a_graded_hit() -> None:
     assert expected_reciprocal_rank_at_k(("x", "y"), {"a": 1}, 2) == 0.0
     assert expected_reciprocal_rank_at_k((), {"a": 1}, 2) == 0.0
