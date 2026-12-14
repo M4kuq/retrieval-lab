@@ -9,6 +9,20 @@ Versioning once the first public release is published.
 
 ### Added
 
+- Machine-readable run comparison serialization: `RunComparison.to_dict()`,
+  `to_json()`, and `save_json(path)` serialize the complete comparison —
+  run IDs, the comparability report, and every retriever's metric
+  comparisons with aggregate and per-query deltas and best/worst query
+  extremes — in the canonical JSON form used by `EvaluationResult`
+  (sorted keys, two-space indent, UTF-8 text with a final newline, atomic
+  writes creating parent directories), closing the asymmetry where
+  comparisons could only be rendered as HTML. The nested records
+  (`ComparabilityReport`, `ComparabilityIssue`, `MetricComparison`,
+  `MetricDelta`, and `QueryDeltaExtreme`) each expose the `to_dict()` used
+  to build that form. Serialization is one-way: no `from_dict()` is
+  provided for comparison results, matching the application-layer
+  comparison output, which is also serialization-only.
+
 - Corpus document export: `documents_to_jsonl(documents)` serializes
   documents to the canonical native corpus JSONL format (`id`, `text`,
   and optional `metadata`) deterministically — documents in the given

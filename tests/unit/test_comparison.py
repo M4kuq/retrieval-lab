@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -1138,3 +1140,270 @@ def test_query_delta_extreme_rejects_int_that_overflows_float() -> None:
         QueryDeltaExtreme("q", 10**400, 0.0)  # type: ignore[arg-type]
 
     assert isinstance(raised.value.__cause__, OverflowError)
+
+
+def test_run_comparison_to_dict_serializes_complete_structure() -> None:
+    baseline = _result({"bm25": (0.2, 0.4, 0.6)}, latency=True)
+    candidate = _result({"bm25": (0.4, 0.4, 0.2)}, latency=True)
+
+    payload = compare_runs(baseline, candidate).to_dict()
+
+    assert payload["baseline_run_id"] == "run-id"
+    assert payload["candidate_run_id"] == "run-id"
+    comparability = cast(dict[str, object], payload["comparability"])
+    assert comparability["comparable"] is True
+    assert comparability["common_retrievers"] == ["bm25"]
+    assert comparability["issues"] == []
+    diagnostics = cast(list[dict[str, object]], comparability["diagnostics"])
+    assert [item["field"] for item in diagnostics] == ["latency[bm25].per_query"]
+    assert diagnostics[0]["blocking"] is False
+    variable = cast(list[dict[str, object]], comparability["variable_differences"])
+    assert variable == []
+    metrics = cast(dict[str, list[dict[str, object]]], payload["metrics"])
+    assert list(metrics) == ["bm25"]
+    recall = metrics["bm25"][0]
+    assert recall["retriever"] == "bm25"
+    assert recall["metric"] == "recall"
+    assert recall["cutoff"] == 1
+    aggregate = cast(dict[str, object], recall["aggregate"])
+    assert aggregate["baseline"] == pytest.approx(0.4)
+    assert aggregate["candidate"] == pytest.approx(1.0 / 3.0)
+    assert aggregate["absolute_delta"] == pytest.approx(-0.0666666666667)
+    assert aggregate["relative_status"] == "defined"
+    assert aggregate["classification"] == "regressed"
+    assert aggregate["direction"] == "higher_is_better"
+    assert aggregate["query_id"] is None
+    query_deltas = cast(list[dict[str, object]], recall["query_deltas"])
+    assert [delta["query_id"] for delta in query_deltas] == ["q1", "q2", "q3"]
+    assert query_deltas[0]["baseline"] == pytest.approx(0.2)
+    assert query_deltas[0]["candidate"] == pytest.approx(0.4)
+    best = cast(dict[str, object], recall["best"])
+    worst = cast(dict[str, object], recall["worst"])
+    assert best["query_id"] == "q1"
+    assert best["delta"] == pytest.approx(0.2)
+    assert worst["query_id"] == "q3"
+    assert worst["directional_delta"] == pytest.approx(-0.4)
+    latency = metrics["bm25"][-1]
+    assert latency["metric"] == "latency_max_ms"
+    assert latency["cutoff"] is None
+    assert latency["best"] is None
+    assert latency["worst"] is None
+    assert latency["query_deltas"] == []
+
+
+def test_metric_delta_to_dict_matches_application_row_shape() -> None:
+    comparison = compare_runs(
+        _result({"bm25": (0.2, 0.4, 0.6)}),
+        _result({"bm25": (0.4, 0.4, 0.2)}),
+    )
+    aggregate = comparison.metrics["bm25"][0].aggregate
+
+    payload = aggregate.to_dict()
+
+    assert set(payload) == {
+        "absolute_delta",
+        "baseline",
+        "candidate",
+        "classification",
+        "cutoff",
+        "direction",
+        "metric",
+        "query_id",
+        "relative_delta",
+        "relative_status",
+        "retriever",
+    }
+    assert payload["relative_delta"] == pytest.approx(-1.0 / 6.0)
+
+
+def test_run_comparison_to_json_is_deterministic_and_parseable() -> None:
+    comparison = compare_runs(
+        _result({"bm25": (0.2, 0.4, 0.6)}),
+        _result({"bm25": (0.4, 0.4, 0.2)}),
+    )
+
+    text = comparison.to_json()
+
+    assert text.endswith("\n")
+    assert json.loads(text) == comparison.to_dict()
+    assert comparison.to_json() == text
+
+
+def test_run_comparison_to_dict_returns_fresh_containers() -> None:
+    comparison = compare_runs(
+        _result({"bm25": (0.2, 0.4, 0.6)}),
+        _result({"bm25": (0.4, 0.4, 0.2)}),
+    )
+
+    payload = comparison.to_dict()
+    metrics = cast(dict[str, object], payload["metrics"])
+    metrics["injected"] = []
+
+    assert "injected" not in comparison.to_dict()["metrics"]
+
+
+def test_run_comparison_save_json_writes_parseable_file(tmp_path: Path) -> None:
+    comparison = compare_runs(
+        _result({"bm25": (0.2, 0.4, 0.6)}),
+        _result({"bm25": (0.4, 0.4, 0.2)}),
+    )
+    path = tmp_path / "nested" / "comparison.json"
+
+    comparison.save_json(path)
+
+    assert path.read_text(encoding="utf-8") == comparison.to_json()
+    assert json.loads(path.read_text(encoding="utf-8")) == comparison.to_dict()
+
+
+def test_comparability_serialization_includes_issue_values() -> None:
+    report = ComparabilityReport(
+        issues=(
+            ComparabilityIssue(
+                field="manifest.top_k",
+                reason="values differ",
+                baseline_value=[1, 3],
+                candidate_value=[1, 5],
+            ),
+        ),
+        diagnostics=(
+            ComparabilityIssue(
+                field="latency",
+                reason="latency is missing from candidate",
+                baseline_value=True,
+                candidate_value=False,
+                blocking=False,
+            ),
+        ),
+        variable_differences=(
+            ComparabilityIssue(
+                field="seed",
+                reason="experimental variable differs",
+                baseline_value=42,
+                candidate_value=43,
+                blocking=False,
+            ),
+        ),
+        common_retrievers=("bm25",),
+        removed_retrievers=("keyword",),
+    )
+    comparison = RunComparison(
+        baseline_run_id="baseline",
+        candidate_run_id="candidate",
+        comparability=report,
+        metrics={},
+    )
+
+    payload = comparison.to_dict()
+    comparability = cast(dict[str, object], payload["comparability"])
+
+    assert comparability["comparable"] is False
+    assert comparability["removed_retrievers"] == ["keyword"]
+    issues = cast(list[dict[str, object]], comparability["issues"])
+    assert issues[0]["baseline_value"] == [1, 3]
+    assert issues[0]["blocking"] is True
+    diagnostics = cast(list[dict[str, object]], comparability["diagnostics"])
+    assert diagnostics[0]["candidate_value"] is False
+    assert json.loads(comparison.to_json()) == payload
+
+
+def test_run_comparison_to_json_wraps_unserializable_state() -> None:
+    report = ComparabilityReport(
+        issues=(
+            ComparabilityIssue(
+                field="manifest.custom",
+                reason="values differ",
+                baseline_value=object(),  # type: ignore[arg-type]
+            ),
+        ),
+    )
+    comparison = RunComparison(
+        baseline_run_id="baseline",
+        candidate_run_id="candidate",
+        comparability=report,
+        metrics={},
+    )
+
+    with pytest.raises(EvaluationError, match="could not be serialized") as raised:
+        comparison.to_json()
+
+    assert isinstance(raised.value.__cause__, TypeError)
+
+
+def test_run_comparison_save_json_wraps_write_errors(tmp_path: Path) -> None:
+    comparison = compare_runs(
+        _result({"bm25": (0.2, 0.4, 0.6)}),
+        _result({"bm25": (0.4, 0.4, 0.2)}),
+    )
+    directory = tmp_path / "already-a-directory"
+    directory.mkdir()
+
+    with pytest.raises(EvaluationError, match="could not be saved"):
+        comparison.save_json(directory)
+
+
+def test_comparability_issue_to_dict_copies_nested_values() -> None:
+    issue = ComparabilityIssue(
+        field="manifest.top_k",
+        reason="values differ",
+        baseline_value=[1, 3],
+        candidate_value={"cutoffs": [1, 5]},
+    )
+
+    payload = issue.to_dict()
+    baseline_value = cast(list[object], payload["baseline_value"])
+    baseline_value.append(7)
+    candidate_value = cast(dict[str, list[object]], payload["candidate_value"])
+    candidate_value["cutoffs"].append(9)
+
+    assert issue.to_dict()["baseline_value"] == [1, 3]
+    assert issue.to_dict()["candidate_value"] == {"cutoffs": [1, 5]}
+
+
+def test_run_comparison_to_json_wraps_excessively_nested_values() -> None:
+    nested: list[object] = []
+    current = nested
+    for _ in range(2000):
+        child: list[object] = []
+        current.append(child)
+        current = child
+    report = ComparabilityReport(
+        issues=(
+            ComparabilityIssue(
+                field="manifest.custom",
+                reason="values differ",
+                baseline_value=nested,  # type: ignore[arg-type]
+            ),
+        ),
+    )
+    comparison = RunComparison(
+        baseline_run_id="baseline",
+        candidate_run_id="candidate",
+        comparability=report,
+        metrics={},
+    )
+
+    with pytest.raises(EvaluationError, match="could not be serialized"):
+        comparison.to_json()
+
+
+def test_run_comparison_to_json_rejects_non_finite_issue_values() -> None:
+    report = ComparabilityReport(
+        issues=(
+            ComparabilityIssue(
+                field="manifest.custom",
+                reason="values differ",
+                baseline_value=float("nan"),
+            ),
+        ),
+    )
+    comparison = RunComparison(
+        baseline_run_id="baseline",
+        candidate_run_id="candidate",
+        comparability=report,
+        metrics={},
+    )
+
+    with pytest.raises(EvaluationError, match="could not be serialized") as raised:
+        comparison.to_json()
+
+    assert isinstance(raised.value.__cause__, ValueError)

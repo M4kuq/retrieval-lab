@@ -498,6 +498,17 @@ reason only, never manifest values), aggregate metric changes, and per-query
 metric changes with baseline, candidate, absolute and relative deltas, and the
 improved/regressed/unchanged classification. `comparison_html()` is the
 equivalent function in `retrieval_lab.reporting`.
+`RunComparison.to_dict()`, `to_json()`, and `save_json(path)` serialize the
+complete comparison — run IDs, the comparability report (issues, diagnostics,
+and variable differences, including their recorded baseline/candidate values),
+and every retriever's metric comparisons with aggregate and per-query deltas
+and best/worst query extremes — in the same canonical JSON form as
+`EvaluationResult`: sorted keys, two-space indent, UTF-8 text with a final
+newline, and an atomic write that creates parent directories. The nested
+records (`ComparabilityReport`, `ComparabilityIssue`, `MetricComparison`,
+`MetricDelta`, and `QueryDeltaExtreme`) each expose the `to_dict()` used to
+build that form. Serialization is one-way: there is no `from_dict()` for
+comparison results.
 
 `summary()` returns deterministic plain text and never prints. `to_summary_csv()`
 and `to_per_query_csv()` return UTF-8 long-form CSV; the corresponding save
