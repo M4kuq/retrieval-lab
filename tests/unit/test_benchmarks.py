@@ -158,7 +158,10 @@ def test_load_beir_dataset_rejects_missing_paths(tmp_path: Path) -> None:
         load_beir_dataset(tmp_path / "x", split="../escape")
 
 
-@pytest.mark.parametrize("split", [" test", "test ", " dev", "C:x", "te\0st", "test."])
+@pytest.mark.parametrize(
+    "split",
+    [" test", "test ", " dev", "C:x", "te\0st", "test.", "a|b", "CON", "nul", "CON.x"],
+)
 def test_load_beir_dataset_rejects_non_plain_split_names(
     tmp_path: Path, split: str
 ) -> None:
@@ -367,6 +370,18 @@ def test_benchmark_dataset_rejects_invalid_members(
             documents=documents,  # type: ignore[arg-type]
             dataset=dataset,  # type: ignore[arg-type]
             excluded_query_ids=excluded_query_ids,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize("excluded", ["q9", {"q1"}, 42, b"q1"])
+def test_benchmark_dataset_rejects_non_sequence_excluded_ids(
+    excluded: object,
+) -> None:
+    with pytest.raises(DatasetValidationError, match="sequence of strings"):
+        BenchmarkDataset(
+            documents=(Document("d1", "body"),),
+            dataset=_dataset(),
+            excluded_query_ids=excluded,  # type: ignore[arg-type]
         )
 
 

@@ -104,8 +104,8 @@ class EvaluationRunner:
         cache_dir: str | os.PathLike[str] | None = None,
         cache_max_bytes: int = DEFAULT_CACHE_MAX_BYTES,
         seed: int = 42,
+        excluded_query_ids: Sequence[str] | None = None,
         _config_settings: Mapping[str, JSONValue] | None = None,
-        _excluded_query_ids: Sequence[str] | None = None,
     ) -> None:
         """Validate an in-memory retrieval experiment."""
 
@@ -167,16 +167,11 @@ class EvaluationRunner:
         self._config_settings = (
             plain_json(_config_settings) if _config_settings is not None else None
         )
-        if _excluded_query_ids is not None and (
-            isinstance(_excluded_query_ids, (str, bytes))
-            or not isinstance(_excluded_query_ids, Sequence)
-        ):
-            raise ConfigurationError("excluded query IDs must be a sequence of strings")
         self._excluded_query_ids = (
             require_unique_excluded_query_ids(
-                _excluded_query_ids, error_type=ConfigurationError
+                excluded_query_ids, error_type=ConfigurationError
             )
-            if _excluded_query_ids is not None
+            if excluded_query_ids is not None
             else None
         )
         if self._excluded_query_ids:
@@ -273,7 +268,7 @@ class EvaluationRunner:
             cache_dir=config.cache_dir,
             seed=config.experiment.seed,
             _config_settings=config.normalized_settings(),
-            _excluded_query_ids=excluded_query_ids,
+            excluded_query_ids=excluded_query_ids,
         )
 
     @classmethod
@@ -309,6 +304,7 @@ class EvaluationRunner:
         cache_dir: str | os.PathLike[str] | None = None,
         cache_max_bytes: int = DEFAULT_CACHE_MAX_BYTES,
         seed: int = 42,
+        excluded_query_ids: Sequence[str] | None = None,
     ) -> EvaluationRunner:
         """Create a runner without discarding graded dataset relevance."""
 
@@ -322,6 +318,7 @@ class EvaluationRunner:
             cache_dir=cache_dir,
             cache_max_bytes=cache_max_bytes,
             seed=seed,
+            excluded_query_ids=excluded_query_ids,
         )
 
     def run(self) -> EvaluationResult:

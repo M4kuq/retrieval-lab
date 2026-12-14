@@ -98,7 +98,9 @@ Questions). `dataset.split` selects the split for BEIR (default
 `test`) and MS MARCO (default `train`). The benchmark loaders provide
 the corpus, so `corpus.path` and `corpus.include` must not be set;
 only the `corpus.chunker` settings still apply. Excluded query IDs are
-recorded in the run manifest as `excluded_query_ids`.
+recorded in the run manifest as `excluded_query_ids`; from Python,
+pass a loaded `BenchmarkDataset`'s `excluded_query_ids` to
+`EvaluationRunner.from_dataset` for the same recording.
 `examples/beir-config.yaml` is a ready-to-run BEIR configuration
 against the bundled `examples/beir-mini` dataset.
 

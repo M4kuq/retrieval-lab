@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from types import MappingProxyType
 from typing import NoReturn, TypeVar
 
@@ -52,7 +52,7 @@ def is_plain_file_name(value: str) -> bool:
         and value == value.strip()
         and value.isprintable()
         and not value.endswith(".")
-        and value.upper() not in _RESERVED_FILE_NAMES
+        and value.split(".", 1)[0].upper() not in _RESERVED_FILE_NAMES
         and not any(character in value for character in '/\\:<>"|?*')
     )
 
@@ -64,6 +64,8 @@ def require_unique_excluded_query_ids(
 ) -> tuple[str, ...]:
     """Return excluded query IDs after checking they are unique and non-empty."""
 
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+        fail(error_type, "excluded query IDs must be a sequence of strings")
     result = tuple(values)
     for query_id in result:
         if not isinstance(query_id, str) or not query_id:

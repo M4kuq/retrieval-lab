@@ -31,6 +31,7 @@ from retrieval_lab.config.models import (
     RetrievalConfig,
     RetrieverConfig,
     dataset_format_choices,
+    split_format_choices,
 )
 from retrieval_lab.domain._validation import is_plain_file_name
 from retrieval_lab.exceptions import ConfigurationError
@@ -412,7 +413,7 @@ def _parse_dataset(
     ):
         errors.add(
             "dataset.split",
-            "is only valid for the 'beir' and 'msmarco' formats",
+            f"is only valid for the {split_format_choices()} formats",
             "remove split or use a benchmark format with splits",
         )
     if split is not None:
@@ -421,7 +422,7 @@ def _parse_dataset(
         elif format_value not in SPLIT_FORMATS:
             errors.add(
                 "dataset.split",
-                "is only valid for the 'beir' and 'msmarco' formats",
+                f"is only valid for the {split_format_choices()} formats",
                 "remove split or use a benchmark format with splits",
             )
             split = None

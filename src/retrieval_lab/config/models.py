@@ -34,6 +34,11 @@ def dataset_format_choices() -> str:
     return ", ".join(quoted[:-1]) + f", or {quoted[-1]}"
 
 
+def split_format_choices() -> str:
+    quoted = [f"'{name}'" for name in SPLIT_FORMATS]
+    return " and ".join(quoted)
+
+
 RelevanceLevel = Literal["document", "chunk"]
 RetrieverType = Literal["keyword", "bm25", "dense", "hybrid"]
 SUPPORTED_METRICS = (
@@ -240,7 +245,8 @@ class DatasetConfig:
         if self.split is not None:
             if self.format not in SPLIT_FORMATS:
                 raise ConfigurationError(
-                    "dataset.split is only valid for the 'beir' and 'msmarco' formats"
+                    "dataset.split is only valid for the "
+                    f"{split_format_choices()} formats"
                 )
             _non_empty(self.split, "dataset.split")
             if not is_plain_file_name(self.split):

@@ -1394,12 +1394,13 @@ def test_config_benchmark_formats_match_direct_loader_runs(
         dataset=benchmark.dataset,
         retrievers=[KeywordRetriever()],
         top_k=[1, 3],
+        excluded_query_ids=benchmark.excluded_query_ids,
     ).run()
 
     assert result.metrics == direct.metrics
     assert result.run_id == direct.run_id
     assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
-    assert "excluded_query_ids" not in direct.manifest
+    assert direct.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
     assert result.manifest["config"]["dataset"]["format"] == dataset_format  # type: ignore[index]
     assert result.manifest["config"]["dataset"].get("split") == split  # type: ignore[index, union-attr]
 
@@ -1413,7 +1414,7 @@ def test_runner_rejects_invalid_excluded_query_ids(
             documents=_valid_documents(),
             queries=_valid_queries(),
             retrievers=[KeywordRetriever()],
-            _excluded_query_ids=excluded,  # type: ignore[arg-type]
+            excluded_query_ids=excluded,  # type: ignore[arg-type]
         )
 
 
@@ -1423,7 +1424,7 @@ def test_runner_rejects_excluded_query_ids_overlapping_queries() -> None:
             documents=_valid_documents(),
             queries=_valid_queries(),
             retrievers=[KeywordRetriever()],
-            _excluded_query_ids=("q-1",),
+            excluded_query_ids=("q-1",),
         )
 
 
@@ -1432,7 +1433,7 @@ def test_runner_records_empty_excluded_query_ids() -> None:
         documents=_valid_documents(),
         queries=_valid_queries(),
         retrievers=[KeywordRetriever()],
-        _excluded_query_ids=(),
+        excluded_query_ids=(),
     ).run()
 
     assert result.manifest["excluded_query_ids"] == []
@@ -1448,7 +1449,7 @@ def test_excluded_query_ids_do_not_change_run_id() -> None:
         documents=_valid_documents(),
         queries=_valid_queries(),
         retrievers=[KeywordRetriever()],
-        _excluded_query_ids=("q-9",),
+        excluded_query_ids=("q-9",),
     ).run()
 
     assert with_excluded.run_id == without.run_id
@@ -1474,7 +1475,7 @@ def test_runner_overlap_check_scales_to_large_query_sets() -> None:
         documents=documents,
         queries=queries,
         retrievers=[KeywordRetriever()],
-        _excluded_query_ids=excluded,
+        excluded_query_ids=excluded,
     )
 
     assert runner._excluded_query_ids == excluded

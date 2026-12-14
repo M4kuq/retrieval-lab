@@ -819,6 +819,44 @@ def test_validate_benchmark_config_with_missing_split_returns_two(
 @pytest.mark.parametrize(
     ("dataset_format", "relative_path"),
     [
+        ("beir", "beir-mini"),
+        ("msmarco", "msmarco-mini"),
+        ("natural_questions", "nq-mini.jsonl"),
+    ],
+)
+def test_run_other_benchmark_config_formats(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    dataset_format: str,
+    relative_path: str,
+) -> None:
+    from retrieval_lab import (
+        load_beir_dataset,
+        load_msmarco_dataset,
+        load_natural_questions_dataset,
+    )
+
+    config = _write_benchmark_config(
+        tmp_path, dataset_format=dataset_format, relative_path=relative_path
+    )
+    dataset_path = Path(__file__).parents[2] / "examples" / relative_path
+    if dataset_format == "beir":
+        benchmark = load_beir_dataset(dataset_path)
+    elif dataset_format == "msmarco":
+        benchmark = load_msmarco_dataset(dataset_path)
+    else:
+        benchmark = load_natural_questions_dataset(dataset_path)
+
+    output_dir = tmp_path / f"artifacts-{dataset_format}"
+    assert main(["run", "-c", str(config), "-o", str(output_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+    result = load_result(output_dir / "result.json")
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+
+
+@pytest.mark.parametrize(
+    ("dataset_format", "relative_path"),
+    [
         ("msmarco", "msmarco-mini"),
         ("natural_questions", "nq-mini.jsonl"),
     ],
