@@ -104,7 +104,9 @@ def test_benchmark_rejects_mixed_current_and_legacy_metric_keys(
     for phase in ("cold", "warm"):
         metrics = payload["runs"][phase]["metrics"]["bm25"]
         for key in [
-            key for key in metrics if key.startswith(("r_precision@", "rbp@", "err@"))
+            key
+            for key in metrics
+            if key.startswith(("r_precision@", "rbp@", "err@", "dcg@"))
         ]:
             del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
@@ -121,7 +123,7 @@ def test_benchmark_rejects_mixed_current_and_pre_rbp_metric_keys(
     payload = json.loads(output.read_text(encoding="utf-8"))
     for phase in ("cold", "warm"):
         metrics = payload["runs"][phase]["metrics"]["bm25"]
-        for key in [key for key in metrics if key.startswith(("rbp@", "err@"))]:
+        for key in [key for key in metrics if key.startswith(("rbp@", "err@", "dcg@"))]:
             del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -138,7 +140,7 @@ def test_benchmark_accepts_fully_legacy_metric_keys(tmp_path: Path) -> None:
             for key in [
                 key
                 for key in metrics
-                if key.startswith(("r_precision@", "rbp@", "err@"))
+                if key.startswith(("r_precision@", "rbp@", "err@", "dcg@"))
             ]:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
@@ -157,7 +159,7 @@ def test_benchmark_rejects_mixed_current_and_pre_err_metric_keys(
     payload = json.loads(output.read_text(encoding="utf-8"))
     for phase in ("cold", "warm"):
         metrics = payload["runs"][phase]["metrics"]["bm25"]
-        for key in [key for key in metrics if key.startswith("err@")]:
+        for key in [key for key in metrics if key.startswith(("err@", "dcg@"))]:
             del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -171,7 +173,65 @@ def test_benchmark_accepts_fully_pre_err_metric_keys(tmp_path: Path) -> None:
     payload = json.loads(output.read_text(encoding="utf-8"))
     for phase in ("cold", "warm"):
         for metrics in payload["runs"][phase]["metrics"].values():
-            for key in [key for key in metrics if key.startswith("err@")]:
+            for key in [key for key in metrics if key.startswith(("err@", "dcg@"))]:
+                del metrics[key]
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded = load_benchmark(output)
+    assert loaded["schema_version"] == 1
+    for phase in ("cold", "warm"):
+        assert loaded["runs"][phase]["metrics"] == payload["runs"][phase]["metrics"]
+
+
+def test_benchmark_accepts_dcg_values_above_one(tmp_path: Path) -> None:
+    output = tmp_path / "benchmark.json"
+    save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    for phase in ("cold", "warm"):
+        for metrics in payload["runs"][phase]["metrics"].values():
+            for key in [key for key in metrics if key.startswith("dcg@")]:
+                metrics[key] = 2.5
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert load_benchmark(output)["schema_version"] == 1
+
+
+def test_benchmark_rejects_non_dcg_values_above_one(tmp_path: Path) -> None:
+    output = tmp_path / "benchmark.json"
+    save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    for phase in ("cold", "warm"):
+        for metrics in payload["runs"][phase]["metrics"].values():
+            metrics["ndcg@1"] = 1.5
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(EvaluationError, match="between 0 and 1"):
+        load_benchmark(output)
+
+
+def test_benchmark_rejects_mixed_current_and_pre_dcg_metric_keys(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "benchmark.json"
+    save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    for phase in ("cold", "warm"):
+        metrics = payload["runs"][phase]["metrics"]["bm25"]
+        for key in [key for key in metrics if key.startswith("dcg@")]:
+            del metrics[key]
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(EvaluationError, match="mixes current and legacy"):
+        load_benchmark(output)
+
+
+def test_benchmark_accepts_fully_pre_dcg_metric_keys(tmp_path: Path) -> None:
+    output = tmp_path / "benchmark.json"
+    save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    for phase in ("cold", "warm"):
+        for metrics in payload["runs"][phase]["metrics"].values():
+            for key in [key for key in metrics if key.startswith("dcg@")]:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -187,7 +247,9 @@ def test_benchmark_accepts_fully_pre_rbp_metric_keys(tmp_path: Path) -> None:
     payload = json.loads(output.read_text(encoding="utf-8"))
     for phase in ("cold", "warm"):
         for metrics in payload["runs"][phase]["metrics"].values():
-            for key in [key for key in metrics if key.startswith(("rbp@", "err@"))]:
+            for key in [
+                key for key in metrics if key.startswith(("rbp@", "err@", "dcg@"))
+            ]:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -206,7 +268,7 @@ def test_benchmark_accepts_fully_original_metric_keys(tmp_path: Path) -> None:
             for key in [
                 key
                 for key in metrics
-                if key.startswith(("f1@", "r_precision@", "rbp@", "err@"))
+                if key.startswith(("f1@", "r_precision@", "rbp@", "err@", "dcg@"))
             ]:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")

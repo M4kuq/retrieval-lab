@@ -147,6 +147,11 @@ def retrieval_metric_explanations() -> Mapping[str, str]:
 
     return MappingProxyType(
         {
+            "dcg": (
+                "Discounted cumulative gain within the cutoff: gains "
+                "2**grade - 1 discounted by log2(rank + 1), without "
+                "normalization, so values can exceed 1."
+            ),
             "err": (
                 "Expected reciprocal rank within the cutoff under a cascade "
                 "model, where each grade's satisfaction probability is "

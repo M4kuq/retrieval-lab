@@ -142,6 +142,21 @@ def test_err_quality_gate_is_evaluated() -> None:
     assert report.results[0].checks[0].reason == "candidate is below minimum"
 
 
+def test_dcg_quality_gate_is_evaluated_above_the_unit_interval() -> None:
+    candidate = _result(0.6)
+    object.__setattr__(
+        candidate.metrics["bm25"],
+        "metrics_by_cutoff",
+        {1: {"dcg": 2.5}},
+    )
+    report = evaluate_quality_gates(
+        candidate,
+        (QualityGateConfig(retriever="bm25", metric="dcg@1", min_value=3.0),),
+    )
+    assert not report.passed
+    assert report.results[0].checks[0].reason == "candidate is below minimum"
+
+
 def test_absolute_and_relative_retrieval_drop_use_higher_is_better() -> None:
     baseline = _result(0.8, run_id="baseline")
     candidate = _result(0.6, run_id="candidate")

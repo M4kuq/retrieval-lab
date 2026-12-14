@@ -14,6 +14,7 @@ from retrieval_lab.domain import (
 )
 from retrieval_lab.evaluation.metrics import (
     average_precision_at_k,
+    discounted_cumulative_gain_at_k,
     expected_reciprocal_rank_at_k,
     f1_at_k,
     hit_rate_at_k,
@@ -37,6 +38,7 @@ METRIC_NAMES = (
     "r_precision",
     "rbp",
     "err",
+    "dcg",
 )
 
 
@@ -85,6 +87,9 @@ def evaluate_ranking(
                 "r_precision": r_prec,
                 "rbp": rank_biased_precision(retrieved_ids, relevant_ids, cutoff),
                 "err": expected_reciprocal_rank_at_k(
+                    retrieved_ids, relevance_grades, cutoff
+                ),
+                "dcg": discounted_cumulative_gain_at_k(
                     retrieved_ids, relevance_grades, cutoff
                 ),
             }

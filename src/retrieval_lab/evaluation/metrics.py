@@ -224,6 +224,28 @@ def ndcg_at_k(
     return _discounted_cumulative_gain(observed) / ideal_dcg
 
 
+def discounted_cumulative_gain_at_k(
+    retrieved_ids: Sequence[str],
+    relevance_by_id: Mapping[str, int | float],
+    k: int,
+) -> float:
+    """Return graded DCG@k using gain ``2**relevance - 1``.
+
+    DCG@k sums ``(2**grade - 1) / log2(rank + 1)`` over the first
+    ``k`` results: the numerator of nDCG@k, without normalization by
+    the ideal DCG. Unlike the other metrics its values are not
+    bounded by 1; the scale depends on the grades and the cutoff.
+    Positions past the end of the ranking have grade 0 and contribute
+    nothing.
+    """
+
+    _validate_k(k)
+    retrieved = _validated_retrieved_ids(retrieved_ids)
+    relevance = _validated_relevance(relevance_by_id)
+    observed = [relevance.get(identifier, 0.0) for identifier in retrieved[:k]]
+    return _discounted_cumulative_gain(observed)
+
+
 def expected_reciprocal_rank_at_k(
     retrieved_ids: Sequence[str],
     relevance_by_id: Mapping[str, int | float],

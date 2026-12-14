@@ -413,6 +413,7 @@ def _parse_evaluation(value: object, errors: _Errors) -> EvaluationConfig:
             "r_precision",
             "rbp",
             "err",
+            "dcg",
         ],
     )
     metrics: tuple[str, ...] = ()
@@ -432,16 +433,16 @@ def _parse_evaluation(value: object, errors: _Errors) -> EvaluationConfig:
                     f"evaluation.metrics[{index}]",
                     f"unsupported metric {metric!r}",
                     "use hit_rate, recall, precision, mrr, ndcg, ap, f1, "
-                    "r_precision, rbp, or err",
+                    "r_precision, rbp, err, or dcg",
                 )
         if len(set(metrics)) != len(metrics):
             errors.add("evaluation.metrics", "must not contain duplicates")
         if frozenset(metrics) not in ACCEPTED_METRIC_SETS:
             errors.add(
                 "evaluation.metrics",
-                "must contain all ten v0.1 metrics",
+                "must contain all eleven v0.1 metrics",
                 "use hit_rate, recall, precision, mrr, ndcg, ap, f1, "
-                "r_precision, rbp, and err",
+                "r_precision, rbp, err, and dcg",
             )
     repetitions_value = _int(
         data.get("repetitions"), "evaluation.repetitions", errors, default=1
