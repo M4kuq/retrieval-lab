@@ -90,6 +90,18 @@ path, and the tutorial covers the loaders together with fusion of
 precomputed rankings, evaluation checkpoints, and comparison
 statistics.
 
+The same loaders are reachable from a YAML configuration, so the CLI
+can run a downloaded benchmark directly: set `dataset.format` to
+`beir`, `msmarco`, or `natural_questions` and point `dataset.path` at
+the dataset directory (BEIR / MS MARCO) or the JSONL file (Natural
+Questions). `dataset.split` selects the split for BEIR (default
+`test`) and MS MARCO (default `train`). The benchmark loaders provide
+the corpus, so `corpus.path` and `corpus.include` must not be set;
+only the `corpus.chunker` settings still apply. Excluded query IDs are
+recorded in the run manifest as `excluded_query_ids`.
+`examples/beir-config.yaml` is a ready-to-run BEIR configuration
+against the bundled `examples/beir-mini` dataset.
+
 ## Constraints
 
 This is an offline smoke benchmark, not a load generator. It exercises only

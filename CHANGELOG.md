@@ -9,6 +9,21 @@ Versioning once the first public release is published.
 
 ### Added
 
+- Benchmark loaders from configuration and the CLI: `dataset.format`
+  now accepts `beir`, `msmarco`, and `natural_questions` in addition to
+  `native_jsonl`, so a downloaded benchmark runs through
+  `EvaluationRunner.from_config` and the `validate` / `run` commands
+  without Python glue code. `dataset.split` selects the loader split
+  for BEIR (default `test`) and MS MARCO (default `train`) and is
+  rejected for the other formats, as are non-plain split names.
+  Benchmark formats provide their own corpus: `corpus.path` is now
+  optional in the typed record, must be omitted for benchmark formats
+  (together with `corpus.include`), and stays required for
+  `native_jsonl`; `corpus.chunker` settings still apply. The loaders'
+  `excluded_query_ids` are recorded in the run manifest instead of
+  being dropped. `schema_version` remains 1, and a ready-to-run
+  example ships as `examples/beir-config.yaml`.
+
 - Machine-readable run comparison serialization: `RunComparison.to_dict()`,
   `to_json()`, and `save_json(path)` serialize the complete comparison —
   run IDs, the comparability report, and every retriever's metric

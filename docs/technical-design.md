@@ -342,6 +342,10 @@ report:
 
 `schema_version` は必須にする。未知フィールドは原則エラーとし、タイプミスした設定が黙って無視されることを防ぐ。
 
+`dataset.format` は `native_jsonl`（デフォルト）のほか、標準ベンチマークローダーの `beir` / `msmarco` / `natural_questions` を指定できる。ベンチマーク形式ではローダーがコーパス文書とデータセットを一体で返すため、`dataset.path` が入力源そのものを指す（`beir` / `msmarco` はデータセットディレクトリ、`natural_questions` は JSONL ファイル）。この場合 `corpus.path` と `corpus.include` は指定できず（指定すると検証エラー）、`corpus` ブロック自体は省略できる（省略時はデフォルトの chunker）。`corpus.chunker` はベンチマーク形式でも従来通り有効である。`native_jsonl` では `corpus.path` は必須のままである。
+
+ベンチマーク形式では `dataset.split` を指定できる（`beir` / `msmarco` のみ。省略時はローダーのデフォルトで `beir` は `test`、`msmarco` は `train`）。split は単なるファイル名でなければならず、パス区切りや `.` / `..` は検証エラーになる。他の形式で `split` を指定した場合も検証エラーとする。ベンチマークローダーは常に文書レベルの relevance を返すため、ベンチマーク形式で `relevance_level: chunk` を指定することはできない。正例のないクエリは黙って落とさず、ローダーの `excluded_query_ids` をそのまま run の manifest の `excluded_query_ids` に記録する。
+
 E5系のようにquery/document prefixを要求するモデルがあるため、Dense設定は両方のpromptを明示的に持つ。モデル名だけから暗黙推論してよいのは既知モデル用presetを選んだ場合だけとし、実際に使ったpromptをmanifestへ残す。
 
 Hybridは、各sourceから最終表示件数より広い `candidate_k` を取得してからRRFする。`candidate_k` は全sourceで共通にし、`max(top_k)` 未満を設定した場合は検証エラーとする。さらにRunnerは、評価深度（`max(max(top_k), クエリごとの正解数の最大値)`）未満の `candidate_k` を構築時に検証エラーとする。

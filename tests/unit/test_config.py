@@ -1381,3 +1381,256 @@ def test_retrieval_config_rejects_unhashable_quality_gate_retriever(
         ConfigurationError, match=r"quality_gates\.retriever must be a non-empty string"
     ):
         _direct_config(tmp_path, quality_gates=(gate,))
+
+
+_EXAMPLES_DIR = Path(__file__).parents[2] / "examples"
+
+
+def _write_benchmark_config(
+    tmp_path: Path,
+    *,
+    dataset_format: str,
+    dataset_path: Path,
+    split_yaml: str | None = None,
+    relevance_level: str = "document",
+    corpus_lines: tuple[str, ...] = (),
+) -> Path:
+    lines = ["schema_version: 1"]
+    if corpus_lines:
+        lines.append("corpus:")
+        lines.extend(corpus_lines)
+    lines.extend(
+        [
+            "dataset:",
+            f"  path: {dataset_path}",
+            f"  format: {dataset_format}",
+            f"  relevance_level: {relevance_level}",
+        ]
+    )
+    if split_yaml is not None:
+        lines.append(f"  split: {split_yaml}")
+    lines.extend(
+        [
+            "retrievers:",
+            "  - name: keyword",
+            "    type: keyword",
+            "evaluation:",
+            "  top_k: [1, 3]",
+            f"  {_CURRENT_METRICS_LINE}",
+        ]
+    )
+    config = tmp_path / "benchmark.yaml"
+    config.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return config
+
+
+@pytest.mark.parametrize(
+    ("dataset_format", "relative_path", "split_yaml", "expected_split"),
+    [
+        ("beir", "beir-mini", None, None),
+        ("beir", "beir-mini", "test", "test"),
+        ("msmarco", "msmarco-mini", None, None),
+        ("msmarco", "msmarco-mini", "train", "train"),
+        ("natural_questions", "nq-mini.jsonl", None, None),
+    ],
+)
+def test_load_config_accepts_benchmark_formats(
+    tmp_path: Path,
+    dataset_format: str,
+    relative_path: str,
+    split_yaml: str | None,
+    expected_split: str | None,
+) -> None:
+    config = load_config(
+        _write_benchmark_config(
+            tmp_path,
+            dataset_format=dataset_format,
+            dataset_path=_EXAMPLES_DIR / relative_path,
+            split_yaml=split_yaml,
+        )
+    )
+
+    assert config.dataset.format == dataset_format
+    assert config.dataset.split == expected_split
+    assert config.corpus.path is None
+    assert config.corpus.chunker == ChunkerConfig()
+    settings = config.normalized_settings()
+    assert settings["corpus"]["path"] is None  # type: ignore[index]
+    assert settings["dataset"]["split"] == expected_split  # type: ignore[index]
+    assert settings["dataset"]["format"] == dataset_format  # type: ignore[index]
+
+
+def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> None:
+    config = load_config(
+        _write_benchmark_config(
+            tmp_path,
+            dataset_format="beir",
+            dataset_path=_EXAMPLES_DIR / "beir-mini",
+            corpus_lines=(
+                "  chunker:",
+                "    type: sentence_boundary",
+                "    size: 32",
+                "    overlap: 4",
+            ),
+        )
+    )
+
+    assert config.corpus.path is None
+    assert config.corpus.chunker.type == "sentence_boundary"
+    assert config.corpus.chunker.size == 32
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        (
+            {
+                "dataset_format": "native_jsonl",
+                "dataset_path": Path("eval.jsonl"),
+                "split_yaml": "test",
+                "corpus_lines": ("  path: docs",),
+            },
+            r"dataset\.split",
+        ),
+        (
+            {
+                "dataset_format": "natural_questions",
+                "dataset_path": _EXAMPLES_DIR / "nq-mini.jsonl",
+                "split_yaml": "test",
+            },
+            r"dataset\.split",
+        ),
+        (
+            {
+                "dataset_format": "beir",
+                "dataset_path": _EXAMPLES_DIR / "beir-mini",
+                "split_yaml": "../escape",
+            },
+            "plain file name",
+        ),
+        (
+            {
+                "dataset_format": "beir",
+                "dataset_path": _EXAMPLES_DIR / "beir-mini",
+                "split_yaml": '""',
+            },
+            r"dataset\.split",
+        ),
+        (
+            {
+                "dataset_format": "beir",
+                "dataset_path": _EXAMPLES_DIR / "beir-mini",
+                "corpus_lines": ("  path: docs",),
+            },
+            r"corpus\.path",
+        ),
+        (
+            {
+                "dataset_format": "beir",
+                "dataset_path": _EXAMPLES_DIR / "beir-mini",
+                "corpus_lines": ('  include: ["**/*.txt"]',),
+            },
+            r"corpus\.include",
+        ),
+        (
+            {
+                "dataset_format": "native_jsonl",
+                "dataset_path": Path("eval.jsonl"),
+            },
+            r"corpus\.path",
+        ),
+        (
+            {
+                "dataset_format": "msmarco",
+                "dataset_path": _EXAMPLES_DIR / "msmarco-mini",
+                "relevance_level": "chunk",
+            },
+            r"dataset\.relevance_level",
+        ),
+    ],
+)
+def test_load_config_rejects_invalid_benchmark_combinations(
+    tmp_path: Path, kwargs: dict[str, object], expected: str
+) -> None:
+    path = _write_benchmark_config(tmp_path, **kwargs)  # type: ignore[arg-type]
+
+    with pytest.raises(ConfigurationError, match=expected):
+        load_config(path)
+
+
+@pytest.mark.parametrize("dataset_format", ["beir", "msmarco", "natural_questions"])
+def test_dataset_config_accepts_benchmark_formats(
+    tmp_path: Path, dataset_format: str
+) -> None:
+    config = DatasetConfig(
+        path=tmp_path / "dataset",
+        format=dataset_format,  # type: ignore[arg-type]
+    )
+
+    assert config.format == dataset_format
+    assert config.split is None
+
+
+@pytest.mark.parametrize("dataset_format", ["native_jsonl", "natural_questions"])
+def test_dataset_config_rejects_split_without_splits(
+    tmp_path: Path, dataset_format: str
+) -> None:
+    with pytest.raises(ConfigurationError, match=r"dataset\.split is only valid"):
+        DatasetConfig(
+            path=tmp_path / "dataset",
+            format=dataset_format,  # type: ignore[arg-type]
+            split="test",
+        )
+
+
+@pytest.mark.parametrize("split", ["../escape", "a/b", "a\\b", ".", "..", "", "  ", 42])
+def test_dataset_config_rejects_invalid_split_values(
+    tmp_path: Path, split: object
+) -> None:
+    with pytest.raises(ConfigurationError, match=r"dataset\.split"):
+        DatasetConfig(
+            path=tmp_path / "dataset",
+            format="beir",
+            split=split,  # type: ignore[arg-type]
+        )
+
+
+def test_dataset_config_rejects_unknown_format(tmp_path: Path) -> None:
+    with pytest.raises(ConfigurationError, match=r"dataset\.format must be"):
+        DatasetConfig(
+            path=tmp_path / "dataset",
+            format="csv",  # type: ignore[arg-type]
+        )
+
+
+def test_dataset_config_rejects_chunk_relevance_for_benchmark(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(
+        ConfigurationError, match=r"dataset\.relevance_level must be 'document'"
+    ):
+        DatasetConfig(path=tmp_path / "dataset", format="beir", relevance_level="chunk")
+
+
+def test_retrieval_config_benchmark_corpus_rules(tmp_path: Path) -> None:
+    benchmark_dataset = DatasetConfig(path=tmp_path / "beir", format="beir")
+
+    config = _direct_config(tmp_path, corpus=CorpusConfig(), dataset=benchmark_dataset)
+    assert config.corpus.path is None
+    assert config.normalized_settings()["corpus"]["path"] is None  # type: ignore[index]
+    assert config.normalized_settings()["dataset"]["split"] is None  # type: ignore[index]
+
+    with pytest.raises(ConfigurationError, match=r"corpus\.path is required"):
+        _direct_config(tmp_path, corpus=CorpusConfig())
+    with pytest.raises(ConfigurationError, match=r"corpus\.path must not be set"):
+        _direct_config(
+            tmp_path,
+            corpus=CorpusConfig(path=tmp_path / "docs"),
+            dataset=benchmark_dataset,
+        )
+    with pytest.raises(ConfigurationError, match=r"corpus\.include must be empty"):
+        _direct_config(
+            tmp_path,
+            corpus=CorpusConfig(include=("**/*.txt",)),
+            dataset=benchmark_dataset,
+        )

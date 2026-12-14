@@ -9,6 +9,7 @@ import pytest
 import retrieval_lab.runner as runner_module
 from retrieval_lab import (
     BaseRetriever,
+    BenchmarkDataset,
     BM25Retriever,
     Chunk,
     ConfigurationError,
@@ -25,6 +26,10 @@ from retrieval_lab import (
     KeywordRetriever,
     RetrieverContractError,
     SearchResult,
+    SentenceBoundaryChunker,
+    load_beir_dataset,
+    load_msmarco_dataset,
+    load_natural_questions_dataset,
 )
 
 
@@ -1312,3 +1317,112 @@ def test_runner_propagates_chunk_cache_read_failures(
             retrievers=[KeywordRetriever()],
             cache_dir=tmp_path,
         ).run()
+
+
+_EXAMPLES_DIR = Path(__file__).parents[2] / "examples"
+
+_BENCHMARK_CASES = [
+    ("beir", "beir-mini", None),
+    ("beir", "beir-mini", "test"),
+    ("msmarco", "msmarco-mini", None),
+    ("msmarco", "msmarco-mini", "train"),
+    ("natural_questions", "nq-mini.jsonl", None),
+]
+
+
+def _benchmark_config_path(
+    tmp_path: Path,
+    *,
+    dataset_format: str,
+    dataset_path: Path,
+    split: str | None = None,
+    chunker_type: str = "recursive_characters",
+) -> Path:
+    lines = [
+        "schema_version: 1",
+        "corpus:",
+        "  chunker:",
+        f"    type: {chunker_type}",
+        "    size: 512",
+        "    overlap: 64",
+        "dataset:",
+        f"  path: {dataset_path}",
+        f"  format: {dataset_format}",
+    ]
+    if split is not None:
+        lines.append(f"  split: {split}")
+    lines.extend(
+        [
+            "retrievers:",
+            "  - name: keyword",
+            "    type: keyword",
+            "evaluation:",
+            "  top_k: [1, 3]",
+        ]
+    )
+    config = tmp_path / f"benchmark-{dataset_format}-{split}.yaml"
+    config.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return config
+
+
+def _load_benchmark(
+    dataset_format: str, dataset_path: Path, split: str | None
+) -> BenchmarkDataset:
+    if dataset_format == "beir":
+        return load_beir_dataset(dataset_path, split=split or "test")
+    if dataset_format == "msmarco":
+        return load_msmarco_dataset(dataset_path, split=split or "train")
+    return load_natural_questions_dataset(dataset_path)
+
+
+@pytest.mark.parametrize(("dataset_format", "relative_path", "split"), _BENCHMARK_CASES)
+def test_config_benchmark_formats_match_direct_loader_runs(
+    tmp_path: Path, dataset_format: str, relative_path: str, split: str | None
+) -> None:
+    dataset_path = _EXAMPLES_DIR / relative_path
+    config_path = _benchmark_config_path(
+        tmp_path,
+        dataset_format=dataset_format,
+        dataset_path=dataset_path,
+        split=split,
+    )
+    benchmark = _load_benchmark(dataset_format, dataset_path, split)
+
+    result = EvaluationRunner.from_config(config_path).run()
+    direct = EvaluationRunner.from_dataset(
+        documents=benchmark.documents,
+        dataset=benchmark.dataset,
+        retrievers=[KeywordRetriever()],
+        top_k=[1, 3],
+    ).run()
+
+    assert result.metrics == direct.metrics
+    assert result.run_id == direct.run_id
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+    assert "excluded_query_ids" not in direct.manifest
+    assert result.manifest["config"]["dataset"]["format"] == dataset_format  # type: ignore[index]
+    assert result.manifest["config"]["dataset"]["split"] == split  # type: ignore[index]
+
+
+def test_config_benchmark_run_applies_configured_chunker(tmp_path: Path) -> None:
+    dataset_path = _EXAMPLES_DIR / "beir-mini"
+    config_path = _benchmark_config_path(
+        tmp_path,
+        dataset_format="beir",
+        dataset_path=dataset_path,
+        chunker_type="sentence_boundary",
+    )
+    benchmark = _load_benchmark("beir", dataset_path, None)
+
+    result = EvaluationRunner.from_config(config_path).run()
+    direct = EvaluationRunner.from_dataset(
+        documents=benchmark.documents,
+        dataset=benchmark.dataset,
+        retrievers=[KeywordRetriever()],
+        top_k=[1, 3],
+        chunker=SentenceBoundaryChunker(size=512, overlap=64),
+    ).run()
+
+    assert result.metrics == direct.metrics
+    assert result.run_id == direct.run_id
+    assert result.manifest["chunking"]["type"] == "sentence_boundary"  # type: ignore[index]

@@ -310,7 +310,11 @@ choices do not change the deterministic run ID.
 
 The v0.1 YAML adapter supports the fixed character chunker exposed as
 `recursive_characters` and the sentence-boundary chunker exposed as
-`sentence_boundary`, native evaluation JSONL, canonical built-in retriever
+`sentence_boundary`, native evaluation JSONL, the benchmark dataset formats
+`beir`, `msmarco`, and `natural_questions` (with an optional `dataset.split`
+for the first two; the corpus block is then omitted or reduced to its
+chunker settings, and loader-excluded query IDs are recorded in the run
+manifest), canonical built-in retriever
 names, RRF Hybrid references, and all eleven implemented metrics. The YAML runner
 remains the synchronous built-in-index entry point; async
 external retrieval uses the explicit callable API above. Report and

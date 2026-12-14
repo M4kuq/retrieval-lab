@@ -731,3 +731,61 @@ def test_compare_text_output_reports_diagnostics(
     assert main(["compare", str(baseline_path), str(candidate_path)]) == 0
     text = capsys.readouterr().out
     assert "diagnostic: latency:" in text
+
+
+def _write_beir_config(tmp_path: Path, *, split: str | None = None) -> Path:
+    dataset_path = Path(__file__).parents[2] / "examples" / "beir-mini"
+    lines = [
+        "schema_version: 1",
+        "dataset:",
+        f"  path: {dataset_path}",
+        "  format: beir",
+    ]
+    if split is not None:
+        lines.append(f"  split: {split}")
+    lines.extend(
+        [
+            "retrievers:",
+            "  - name: keyword",
+            "    type: keyword",
+        ]
+    )
+    config = tmp_path / "beir.yaml"
+    config.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return config
+
+
+def test_validate_and_run_beir_benchmark_config(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from retrieval_lab import load_beir_dataset
+
+    config = _write_beir_config(tmp_path)
+    benchmark = load_beir_dataset(Path(__file__).parents[2] / "examples" / "beir-mini")
+
+    assert main(["validate", "--config", str(config), "--json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {
+        "command": "validate",
+        "document_count": len(benchmark.documents),
+        "query_count": len(benchmark.dataset.queries),
+        "retrievers": ["keyword"],
+    }
+    assert captured.err == ""
+
+    output_dir = tmp_path / "artifacts"
+    assert main(["run", "-c", str(config), "-o", str(output_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+    result = load_result(output_dir / "result.json")
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+
+
+def test_validate_benchmark_config_with_invalid_split_returns_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_beir_config(tmp_path, split="../escape")
+
+    assert main(["validate", "--config", str(config)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "configuration or input error" in captured.err

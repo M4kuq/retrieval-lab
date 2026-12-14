@@ -23,6 +23,12 @@ from retrieval_lab.artifacts.cache import (
     write_chunk_artifact,
     write_dense_index_artifact,
 )
+from retrieval_lab.benchmarks import (
+    BenchmarkDataset,
+    load_beir_dataset,
+    load_msmarco_dataset,
+    load_natural_questions_dataset,
+)
 from retrieval_lab.chunkers import FixedSizeChunker, SentenceBoundaryChunker
 from retrieval_lab.datasets import EvaluationDataset, RelevanceLevel
 from retrieval_lab.domain import (
@@ -73,6 +79,7 @@ from retrieval_lab.retrievers.callable import _utc_timestamp
 
 if TYPE_CHECKING:
     from retrieval_lab.config import RetrievalConfig
+    from retrieval_lab.config.models import DatasetConfig
 
 AnyChunker = FixedSizeChunker | SentenceBoundaryChunker
 
@@ -96,6 +103,7 @@ class EvaluationRunner:
         cache_max_bytes: int = DEFAULT_CACHE_MAX_BYTES,
         seed: int = 42,
         _config_settings: Mapping[str, JSONValue] | None = None,
+        _excluded_query_ids: Sequence[str] | None = None,
     ) -> None:
         """Validate an in-memory retrieval experiment."""
 
@@ -157,6 +165,9 @@ class EvaluationRunner:
         self._config_settings = (
             plain_json(_config_settings) if _config_settings is not None else None
         )
+        self._excluded_query_ids = (
+            tuple(_excluded_query_ids) if _excluded_query_ids is not None else None
+        )
 
     @classmethod
     def from_config(
@@ -181,14 +192,23 @@ class EvaluationRunner:
 
         if not isinstance(config, RetrievalConfig):
             raise ConfigurationError("config must be a RetrievalConfig")
-        documents = load_documents(
-            config.corpus.path,
-            include=config.corpus.include,
-        )
-        dataset = EvaluationDataset.from_jsonl(
-            config.dataset.path,
-            relevance_level=config.dataset.relevance_level,
-        )
+        excluded_query_ids: tuple[str, ...] | None = None
+        if config.dataset.format == "native_jsonl":
+            corpus_path = config.corpus.path
+            assert corpus_path is not None
+            documents = load_documents(
+                corpus_path,
+                include=config.corpus.include,
+            )
+            dataset = EvaluationDataset.from_jsonl(
+                config.dataset.path,
+                relevance_level=config.dataset.relevance_level,
+            )
+        else:
+            benchmark = _load_benchmark_dataset(config.dataset)
+            documents = benchmark.documents
+            dataset = benchmark.dataset
+            excluded_query_ids = benchmark.excluded_query_ids
         retriever_by_name: dict[str, BaseRetriever] = {}
         for item in config.retrievers:
             if item.type == "keyword":
@@ -233,6 +253,7 @@ class EvaluationRunner:
             cache_dir=config.cache_dir,
             seed=config.experiment.seed,
             _config_settings=config.normalized_settings(),
+            _excluded_query_ids=excluded_query_ids,
         )
 
     @classmethod
@@ -426,6 +447,7 @@ class EvaluationRunner:
                 cache_events=cache_events,
             ),
             config_settings=self._config_settings,
+            excluded_query_ids=self._excluded_query_ids,
         )
         return EvaluationResult(
             run_id=run_id,
@@ -858,6 +880,14 @@ def _resolve_retrievers(
     return tuple(resolved)
 
 
+def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
+    if dataset.format == "beir":
+        return load_beir_dataset(dataset.path, split=dataset.split or "test")
+    if dataset.format == "msmarco":
+        return load_msmarco_dataset(dataset.path, split=dataset.split or "train")
+    return load_natural_questions_dataset(dataset.path)
+
+
 def _build_manifest(
     *,
     documents: Sequence[Document],
@@ -874,6 +904,7 @@ def _build_manifest(
     cache_events: Sequence[Mapping[str, JSONValue]] = (),
     runtime: Mapping[str, JSONValue] | None = None,
     config_settings: Mapping[str, JSONValue] | None = None,
+    excluded_query_ids: Sequence[str] | None = None,
 ) -> tuple[dict[str, JSONValue], str]:
     corpus_payload: list[JSONValue] = []
     for document in documents:
@@ -969,6 +1000,8 @@ def _build_manifest(
         manifest["runtime"] = plain_json(runtime)
     if config_settings is not None:
         manifest["config"] = plain_json(config_settings)
+    if excluded_query_ids is not None:
+        manifest["excluded_query_ids"] = _json_values(tuple(excluded_query_ids))
     return manifest, run_id
 
 
