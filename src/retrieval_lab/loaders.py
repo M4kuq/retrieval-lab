@@ -95,14 +95,19 @@ def documents_to_jsonl(documents: Sequence[Document]) -> str:
 def save_documents_to_jsonl(documents: Sequence[Document], path: str | Path) -> Path:
     """Atomically save documents as canonical corpus JSONL at ``path``.
 
-    The saved file holds no ``source`` field; reloading it with
-    :func:`load_documents` derives each document's ``source`` from
-    ``path``.
+    ``path`` must use the ``.jsonl`` extension, the only one
+    :func:`load_documents` parses as corpus JSONL. The saved file holds
+    no ``source`` field; reloading it derives each document's ``source``
+    from ``path``.
     """
 
     text = documents_to_jsonl(documents)
     try:
         target = Path(path)
+        if target.suffix.lower() != ".jsonl":
+            raise CorpusValidationError(
+                f"corpus JSONL path must use the .jsonl extension: {target}"
+            )
         target.parent.mkdir(parents=True, exist_ok=True)
     except (OSError, TypeError, ValueError) as exc:
         raise CorpusValidationError(
@@ -148,7 +153,11 @@ def _dumps_corpus_record(record: Mapping[str, object], identifier: str) -> str:
         raise CorpusValidationError(
             f"document {identifier!r} cannot be serialized as strict JSON: {exc}"
         ) from exc
-    return text
+    return (
+        text.replace("\u0085", "\\u0085")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def _coerce_path(path: str | Path) -> Path:

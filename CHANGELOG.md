@@ -21,7 +21,9 @@ Versioning once the first public release is published.
   field, so reloading saved output derives each document's `source` from
   the destination file rather than preserving the in-memory value;
   `id`, `text`, and `metadata` round-trip in the canonical form the
-  loader produces (NFC identifiers and metadata keys, LF newlines).
+  loader produces (NFC-normalized identifiers and text, LF-normalized
+  text newlines, and unchanged metadata). The destination path must use
+  the `.jsonl` extension, the only one the loader parses as corpus JSONL.
 
 - DCG@k (discounted cumulative gain) as an eleventh retrieval metric:
   `discounted_cumulative_gain_at_k()` returns

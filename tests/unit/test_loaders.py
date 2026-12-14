@@ -440,10 +440,14 @@ def test_save_documents_rejects_unpreparable_path(tmp_path: Path) -> None:
 
 
 def test_save_documents_rejects_directory_target(tmp_path: Path) -> None:
-    with pytest.raises(CorpusValidationError, match="cannot write corpus"):
-        save_documents_to_jsonl((Document(id="a", text="x"),), tmp_path)
+    target = tmp_path / "corpus.jsonl"
+    target.mkdir()
 
-    assert list(tmp_path.iterdir()) == []
+    with pytest.raises(CorpusValidationError, match="cannot write corpus"):
+        save_documents_to_jsonl((Document(id="a", text="x"),), target)
+
+    assert list(tmp_path.iterdir()) == [target]
+    assert list(target.iterdir()) == []
 
 
 def test_documents_to_jsonl_rejects_ids_colliding_after_nfc_normalization() -> None:
@@ -477,3 +481,43 @@ def test_save_documents_failure_preserves_existing_file(
 
     assert target.read_bytes() == original
     assert list(tmp_path.iterdir()) == [target]
+
+
+@pytest.mark.parametrize("separator", ["\u0085", "\u2028", "\u2029"])
+def test_save_documents_round_trips_unicode_line_separators(
+    tmp_path: Path, separator: str
+) -> None:
+    documents = (
+        Document(
+            id="a",
+            text=f"first{separator}second",
+            metadata={"note": f"x{separator}y"},
+        ),
+    )
+    target = tmp_path / "corpus.jsonl"
+
+    save_documents_to_jsonl(documents, target)
+
+    loaded = load_documents(target)
+    assert loaded[0].text == f"first{separator}second"
+    assert loaded[0].metadata == {"note": f"x{separator}y"}
+
+
+def test_save_documents_round_trips_canonical_form(tmp_path: Path) -> None:
+    documents = (Document(id="a", text="cafe\u0301", metadata={"e\u0301": 1}),)
+    target = tmp_path / "corpus.jsonl"
+
+    save_documents_to_jsonl(documents, target)
+
+    loaded = load_documents(target)
+    assert loaded[0].text == "caf\u00e9"
+    assert loaded[0].metadata == {"e\u0301": 1}
+
+
+def test_save_documents_rejects_non_jsonl_extension(tmp_path: Path) -> None:
+    with pytest.raises(CorpusValidationError, match=r"\.jsonl extension"):
+        save_documents_to_jsonl(
+            (Document(id="a", text="x"),), tmp_path / "corpus.txt"
+        )
+
+    assert list(tmp_path.iterdir()) == []

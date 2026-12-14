@@ -330,7 +330,8 @@ UTF-8, creating parent directories. Corpus JSONL records carry no `source`
 field: reloading saved output derives each document's `source` from the
 destination file rather than preserving the in-memory value, while `id`,
 `text`, and `metadata` round-trip in the canonical form the loader produces
-(NFC identifiers and metadata keys, LF newlines).
+(NFC-normalized identifiers and text, LF-normalized text newlines, and
+unchanged metadata). The destination path must use the `.jsonl` extension.
 
 `EvaluationDataset.from_jsonl()` accepts the canonical `query_id`, `query`, and
 graded `relevant` array. `validate()` checks every gold document or chunk ID
