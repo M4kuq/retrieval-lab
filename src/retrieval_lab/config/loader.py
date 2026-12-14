@@ -471,8 +471,6 @@ def _validate_corpus_dataset(
                 "remove corpus.include; benchmark corpora are loaded in full",
             )
         return
-    if format_value != "native_jsonl":
-        return
     if path_supplied and raw_path is None:
         errors.add("corpus.path", "must be a non-empty string")
     if raw_corpus is not _CORPUS_ABSENT and corpus_map is None:
