@@ -1384,3 +1384,26 @@ def test_run_comparison_to_json_wraps_excessively_nested_values() -> None:
 
     with pytest.raises(EvaluationError, match="could not be serialized"):
         comparison.to_json()
+
+
+def test_run_comparison_to_json_rejects_non_finite_issue_values() -> None:
+    report = ComparabilityReport(
+        issues=(
+            ComparabilityIssue(
+                field="manifest.custom",
+                reason="values differ",
+                baseline_value=float("nan"),
+            ),
+        ),
+    )
+    comparison = RunComparison(
+        baseline_run_id="baseline",
+        candidate_run_id="candidate",
+        comparability=report,
+        metrics={},
+    )
+
+    with pytest.raises(EvaluationError, match="could not be serialized") as raised:
+        comparison.to_json()
+
+    assert isinstance(raised.value.__cause__, ValueError)
