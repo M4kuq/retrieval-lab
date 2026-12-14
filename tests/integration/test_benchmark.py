@@ -143,7 +143,10 @@ def test_benchmark_accepts_fully_legacy_metric_keys(tmp_path: Path) -> None:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
-    assert load_benchmark(output)["schema_version"] == 1
+    loaded = load_benchmark(output)
+    assert loaded["schema_version"] == 1
+    for phase in ("cold", "warm"):
+        assert loaded["runs"][phase]["metrics"] == payload["runs"][phase]["metrics"]
 
 
 def test_benchmark_rejects_mixed_current_and_pre_err_metric_keys(
@@ -188,7 +191,10 @@ def test_benchmark_accepts_fully_pre_rbp_metric_keys(tmp_path: Path) -> None:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
-    assert load_benchmark(output)["schema_version"] == 1
+    loaded = load_benchmark(output)
+    assert loaded["schema_version"] == 1
+    for phase in ("cold", "warm"):
+        assert loaded["runs"][phase]["metrics"] == payload["runs"][phase]["metrics"]
 
 
 def test_benchmark_accepts_fully_original_metric_keys(tmp_path: Path) -> None:
@@ -205,7 +211,10 @@ def test_benchmark_accepts_fully_original_metric_keys(tmp_path: Path) -> None:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
-    assert load_benchmark(output)["schema_version"] == 1
+    loaded = load_benchmark(output)
+    assert loaded["schema_version"] == 1
+    for phase in ("cold", "warm"):
+        assert loaded["runs"][phase]["metrics"] == payload["runs"][phase]["metrics"]
 
 
 def test_benchmark_cli_writes_report_and_rejects_invalid_repetitions(
