@@ -30,6 +30,7 @@ from retrieval_lab.benchmarks import (
     load_natural_questions_dataset,
 )
 from retrieval_lab.chunkers import FixedSizeChunker, SentenceBoundaryChunker
+from retrieval_lab.config.models import _dataset_format_choices
 from retrieval_lab.datasets import EvaluationDataset, RelevanceLevel
 from retrieval_lab.domain import (
     Chunk,
@@ -165,7 +166,10 @@ class EvaluationRunner:
         self._config_settings = (
             plain_json(_config_settings) if _config_settings is not None else None
         )
-        if isinstance(_excluded_query_ids, (str, bytes)):
+        if _excluded_query_ids is not None and (
+            isinstance(_excluded_query_ids, (str, bytes))
+            or not isinstance(_excluded_query_ids, Sequence)
+        ):
             raise ConfigurationError("excluded query IDs must be a sequence of strings")
         if _excluded_query_ids is not None and (
             any(
@@ -906,10 +910,7 @@ def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
         return load_msmarco_dataset(dataset.path, split=dataset.split)
     if dataset.format == "natural_questions":
         return load_natural_questions_dataset(dataset.path)
-    raise ConfigurationError(
-        "dataset.format must be 'native_jsonl', 'beir', 'msmarco', "
-        "or 'natural_questions'"
-    )
+    raise ConfigurationError(f"dataset.format must be {_dataset_format_choices()}")
 
 
 def _build_manifest(

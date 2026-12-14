@@ -344,7 +344,7 @@ report:
 
 `dataset.format` は `native_jsonl`（デフォルト）のほか、標準ベンチマークローダーの `beir` / `msmarco` / `natural_questions` を指定できる。ベンチマーク形式ではローダーがコーパス文書とデータセットを一体で返すため、`dataset.path` が入力源そのものを指す（`beir` / `msmarco` はデータセットディレクトリ、`natural_questions` は JSONL ファイル）。この場合 `corpus.path` と `corpus.include` は指定できず（指定すると検証エラー）、`corpus` ブロック自体は省略できる（省略時はデフォルトの chunker）。`corpus.chunker` はベンチマーク形式でも従来通り有効である。`native_jsonl` では `corpus.path` は必須のままである。
 
-ベンチマーク形式では `dataset.split` を指定できる（`beir` / `msmarco` のみ。省略時はローダーのデフォルトで `beir` は `test`、`msmarco` は `train`）。split は単なるファイル名でなければならず、パス区切り・`:`・前後の空白や `.` / `..` は検証エラーになる（この規則はローダー API の split 検証と共通である）。他の形式で `split` を指定した場合も検証エラーとする。ベンチマークローダーは常に文書レベルの relevance を返すため、ベンチマーク形式で `relevance_level: chunk` を指定することはできない。正例のないクエリは黙って落とさず、ローダーの `excluded_query_ids` をそのまま run の manifest の `excluded_query_ids` に記録する。
+ベンチマーク形式では `dataset.split` を指定できる（`beir` / `msmarco` のみ。省略時はローダーのデフォルトで `beir` は `test`、`msmarco` は `train`）。split は単なるファイル名でなければならず、パス区切り・`:`・前後の空白・末尾の `.`・印字不能文字や `.` / `..` は検証エラーになる（この規則はローダー API の split 検証と共通である）。他の形式で `split` を指定した場合も検証エラーとする。ベンチマークローダーは常に文書レベルの relevance を返すため、ベンチマーク形式で `relevance_level: chunk` を指定することはできない。正例のないクエリは黙って落とさず、ローダーの `excluded_query_ids` をそのまま run の manifest の `excluded_query_ids` に記録する。
 
 なお `corpus.include` の扱いは層で異なる。YAML ローダーはベンチマーク形式で `include` キーが存在すること自体を検証エラーにするが、typed API では空の `include` がデフォルトと区別できないため、非空の場合のみ検証エラーになる。
 

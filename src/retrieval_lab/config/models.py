@@ -27,6 +27,13 @@ DatasetFormat = Literal["native_jsonl", "beir", "msmarco", "natural_questions"]
 BENCHMARK_FORMATS = ("beir", "msmarco", "natural_questions")
 DATASET_FORMATS = ("native_jsonl", *BENCHMARK_FORMATS)
 SPLIT_FORMATS = ("beir", "msmarco")
+
+
+def _dataset_format_choices() -> str:
+    quoted = [f"'{name}'" for name in DATASET_FORMATS]
+    return ", ".join(quoted[:-1]) + f", or {quoted[-1]}"
+
+
 RelevanceLevel = Literal["document", "chunk"]
 RetrieverType = Literal["keyword", "bm25", "dense", "hybrid"]
 SUPPORTED_METRICS = (
@@ -220,8 +227,7 @@ class DatasetConfig:
         _path(self.path, "dataset.path")
         if self.format not in DATASET_FORMATS:
             raise ConfigurationError(
-                "dataset.format must be 'native_jsonl', 'beir', 'msmarco', "
-                "or 'natural_questions'"
+                f"dataset.format must be {_dataset_format_choices()}"
             )
         if self.relevance_level not in ("document", "chunk"):
             raise ConfigurationError(

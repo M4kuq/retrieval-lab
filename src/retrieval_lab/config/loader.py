@@ -30,6 +30,7 @@ from retrieval_lab.config.models import (
     ReportConfig,
     RetrievalConfig,
     RetrieverConfig,
+    _dataset_format_choices,
 )
 from retrieval_lab.domain._validation import is_plain_file_name
 from retrieval_lab.exceptions import ConfigurationError
@@ -374,7 +375,7 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
         if format_text is not None:
             errors.add(
                 "dataset.format",
-                "must be 'native_jsonl', 'beir', 'msmarco', or 'natural_questions'",
+                f"must be {_dataset_format_choices()}",
                 "use native_jsonl for a native JSONL file, beir or msmarco for a "
                 "benchmark directory, or natural_questions for a JSONL file",
             )
@@ -399,6 +400,18 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
         )
         level = "document"
     split = _str(data.get("split"), "dataset.split", errors, optional=True)
+    if (
+        split is None
+        and data.get("split") is None
+        and "split" in data
+        and format_known
+        and format_value not in SPLIT_FORMATS
+    ):
+        errors.add(
+            "dataset.split",
+            "is only valid for the 'beir' and 'msmarco' formats",
+            "remove split or use a benchmark format with splits",
+        )
     if split is not None:
         if not format_known:
             split = None
@@ -432,11 +445,12 @@ def _validate_corpus_dataset(
     corpus: CorpusConfig,
     errors: _Errors,
 ) -> None:
-    path_supplied = isinstance(raw_corpus, Mapping) and "path" in raw_corpus
+    corpus_map = raw_corpus if isinstance(raw_corpus, Mapping) else None
+    path_supplied = corpus_map is not None and "path" in corpus_map
+    raw_path = corpus_map.get("path") if corpus_map is not None else None
     format_value = (
         raw_dataset.get("format") if isinstance(raw_dataset, Mapping) else None
     )
-    raw_path = raw_corpus.get("path") if isinstance(raw_corpus, Mapping) else None
     if format_value in BENCHMARK_FORMATS:
         if corpus.path is not None or (path_supplied and raw_path is None):
             errors.add(
@@ -445,7 +459,7 @@ def _validate_corpus_dataset(
                 "remove corpus.path; the benchmark loader provides the corpus "
                 "documents from dataset.path",
             )
-        if isinstance(raw_corpus, Mapping) and "include" in raw_corpus:
+        if corpus_map is not None and "include" in corpus_map:
             errors.add(
                 "corpus.include",
                 "must not be set for benchmark dataset formats",
@@ -454,13 +468,9 @@ def _validate_corpus_dataset(
         return
     if format_value is not None and format_value != "native_jsonl":
         return
-    if (
-        path_supplied
-        and isinstance(raw_corpus, Mapping)
-        and raw_corpus.get("path") is None
-    ):
+    if path_supplied and raw_path is None:
         errors.add("corpus.path", "must be a non-empty string")
-    if raw_corpus is not _CORPUS_ABSENT and not isinstance(raw_corpus, Mapping):
+    if raw_corpus is not _CORPUS_ABSENT and corpus_map is None:
         return
     if corpus.path is None and not path_supplied:
         errors.add(

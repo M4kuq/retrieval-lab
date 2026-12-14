@@ -1519,6 +1519,19 @@ def test_load_config_benchmark_wrong_typed_corpus_path_single_error(
     assert "must not be set" not in message
 
 
+def test_load_config_benchmark_format_accepts_null_split(tmp_path: Path) -> None:
+    config = load_config(
+        _write_benchmark_config(
+            tmp_path,
+            dataset_format="beir",
+            dataset_path=_EXAMPLES_DIR / "beir-mini",
+            split_yaml="null",
+        )
+    )
+
+    assert config.dataset.split is None
+
+
 def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> None:
     config = load_config(
         _write_benchmark_config(
@@ -1548,6 +1561,23 @@ def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> No
                 "dataset_path": Path("eval.jsonl"),
                 "split_yaml": "test",
                 "corpus_lines": ("  path: docs",),
+            },
+            r"dataset\.split",
+        ),
+        (
+            {
+                "dataset_format": "native_jsonl",
+                "dataset_path": Path("eval.jsonl"),
+                "split_yaml": "null",
+                "corpus_lines": ("  path: docs",),
+            },
+            r"dataset\.split",
+        ),
+        (
+            {
+                "dataset_format": "natural_questions",
+                "dataset_path": _EXAMPLES_DIR / "nq-mini.jsonl",
+                "split_yaml": "null",
             },
             r"dataset\.split",
         ),

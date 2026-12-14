@@ -28,7 +28,8 @@ Versioning once the first public release is published.
   and run IDs. The benchmark loaders' own split validation is
   slightly stricter as a side effect of sharing the plain-file-name
   rule with the config layer: split names with leading or trailing
-  whitespace, or containing a colon, are now rejected with
+  whitespace, containing a colon, ending in a dot, or containing
+  non-printable characters are now rejected with
   `DatasetValidationError` instead of failing later as a missing
   file (a colon could otherwise form a drive-relative path on
   Windows).

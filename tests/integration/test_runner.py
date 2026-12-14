@@ -1404,9 +1404,9 @@ def test_config_benchmark_formats_match_direct_loader_runs(
     assert result.manifest["config"]["dataset"].get("split") == split  # type: ignore[index, union-attr]
 
 
-@pytest.mark.parametrize("excluded", [(42,), ("",), ("q1", "q1"), "q1"])
+@pytest.mark.parametrize("excluded", [(42,), ("",), ("q1", "q1"), "q1", {"q1"}, 42])
 def test_runner_rejects_invalid_excluded_query_ids(
-    excluded: tuple[object] | str,
+    excluded: object,
 ) -> None:
     with pytest.raises(ConfigurationError, match="excluded query IDs"):
         EvaluationRunner(
