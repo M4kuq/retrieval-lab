@@ -1339,3 +1339,48 @@ def test_run_comparison_save_json_wraps_write_errors(tmp_path: Path) -> None:
 
     with pytest.raises(EvaluationError, match="could not be saved"):
         comparison.save_json(directory)
+
+
+def test_comparability_issue_to_dict_copies_nested_values() -> None:
+    issue = ComparabilityIssue(
+        field="manifest.top_k",
+        reason="values differ",
+        baseline_value=[1, 3],
+        candidate_value={"cutoffs": [1, 5]},
+    )
+
+    payload = issue.to_dict()
+    baseline_value = cast(list[object], payload["baseline_value"])
+    baseline_value.append(7)
+    candidate_value = cast(dict[str, list[object]], payload["candidate_value"])
+    candidate_value["cutoffs"].append(9)
+
+    assert issue.to_dict()["baseline_value"] == [1, 3]
+    assert issue.to_dict()["candidate_value"] == {"cutoffs": [1, 5]}
+
+
+def test_run_comparison_to_json_wraps_excessively_nested_values() -> None:
+    nested: list[object] = []
+    current = nested
+    for _ in range(2000):
+        child: list[object] = []
+        current.append(child)
+        current = child
+    report = ComparabilityReport(
+        issues=(
+            ComparabilityIssue(
+                field="manifest.custom",
+                reason="values differ",
+                baseline_value=nested,  # type: ignore[arg-type]
+            ),
+        ),
+    )
+    comparison = RunComparison(
+        baseline_run_id="baseline",
+        candidate_run_id="candidate",
+        comparability=report,
+        metrics={},
+    )
+
+    with pytest.raises(EvaluationError, match="could not be serialized"):
+        comparison.to_json()

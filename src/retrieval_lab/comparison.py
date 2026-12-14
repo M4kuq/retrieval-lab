@@ -103,9 +103,9 @@ class ComparabilityIssue:
         """Return the machine-readable issue representation."""
 
         return {
-            "baseline_value": self.baseline_value,
+            "baseline_value": _copy_json_value(self.baseline_value),
             "blocking": self.blocking,
-            "candidate_value": self.candidate_value,
+            "candidate_value": _copy_json_value(self.candidate_value),
             "field": self.field,
             "reason": self.reason,
         }
@@ -421,7 +421,7 @@ class RunComparison:
                 indent=2,
                 sort_keys=True,
             )
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, RecursionError) as exc:
             raise EvaluationError("Run comparison could not be serialized") from exc
         return f"{payload}\n"
 
@@ -454,6 +454,14 @@ class RunComparison:
 
 def _manifest_value(result: EvaluationResult, field: str) -> object:
     return result.manifest.get(field)
+
+
+def _copy_json_value(value: JSONValue | None) -> JSONValue | None:
+    if isinstance(value, list):
+        return [_copy_json_value(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _copy_json_value(item) for key, item in value.items()}
+    return value
 
 
 def _json_value(value: object) -> JSONValue | None:
