@@ -516,8 +516,6 @@ def test_save_documents_round_trips_canonical_form(tmp_path: Path) -> None:
 
 def test_save_documents_rejects_non_jsonl_extension(tmp_path: Path) -> None:
     with pytest.raises(CorpusValidationError, match=r"\.jsonl extension"):
-        save_documents_to_jsonl(
-            (Document(id="a", text="x"),), tmp_path / "corpus.txt"
-        )
+        save_documents_to_jsonl((Document(id="a", text="x"),), tmp_path / "corpus.txt")
 
     assert list(tmp_path.iterdir()) == []
