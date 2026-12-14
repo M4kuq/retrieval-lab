@@ -7,6 +7,7 @@ import pytest
 
 from retrieval_lab.metrics import (
     average_precision_at_k,
+    discounted_cumulative_gain_at_k,
     expected_reciprocal_rank_at_k,
     f1_at_k,
     hit_rate_at_k,
@@ -172,6 +173,57 @@ def test_expected_reciprocal_rank_rejects_invalid_inputs() -> None:
         expected_reciprocal_rank_at_k(("a",), {"a": 1}, 0)
     with pytest.raises(ValueError, match="too large"):
         expected_reciprocal_rank_at_k(("a",), {"a": 1024.0}, 1)
+
+
+def test_discounted_cumulative_gain_matches_hand_calculated_example() -> None:
+    # Gains are 2**3 - 1 = 7 for a and 2**1 - 1 = 1 for b, discounted by
+    # log2(rank + 1): [x, a, b] gives 0 + 7 / log2(3) + 1 / log2(4).
+    result = discounted_cumulative_gain_at_k(("x", "a", "b"), {"a": 3, "b": 1}, 3)
+    assert result == pytest.approx(7 / math.log2(3) + 0.5)
+    assert discounted_cumulative_gain_at_k(("a",), {"a": 3, "b": 1}, 1) == (
+        pytest.approx(7.0)
+    )
+
+
+def test_discounted_cumulative_gain_is_not_bounded_by_one() -> None:
+    # A single grade-3 hit at rank 1 already scores 7.0; DCG shares the
+    # nDCG numerator, so its scale depends on the grades and cutoff.
+    assert discounted_cumulative_gain_at_k(("a", "b"), {"a": 3, "b": 3}, 2) == (
+        pytest.approx(7.0 + 7.0 / math.log2(3))
+    )
+
+
+def test_discounted_cumulative_gain_matches_ndcg_times_ideal_dcg() -> None:
+    grades = {"a": 3, "b": 1, "c": 2}
+    retrieved = ("x", "a", "b")
+    ideal_dcg = 7.0 + 3.0 / math.log2(3) + 1.0 / math.log2(4)
+    assert discounted_cumulative_gain_at_k(retrieved, grades, 3) == pytest.approx(
+        ndcg_at_k(retrieved, grades, 3) * ideal_dcg
+    )
+
+
+def test_discounted_cumulative_gain_is_zero_without_a_graded_hit() -> None:
+    assert discounted_cumulative_gain_at_k(("x", "y"), {"a": 1}, 2) == 0.0
+    assert discounted_cumulative_gain_at_k((), {"a": 1}, 2) == 0.0
+
+
+def test_discounted_cumulative_gain_counts_missing_positions_as_grade_zero() -> None:
+    # k may exceed the ranking length; missing positions contribute nothing.
+    assert discounted_cumulative_gain_at_k(("a",), {"a": 1}, 5) == pytest.approx(1.0)
+    assert discounted_cumulative_gain_at_k(("a",), {"a": 1}, 1) == pytest.approx(1.0)
+
+
+def test_discounted_cumulative_gain_rejects_invalid_inputs() -> None:
+    with pytest.raises(ValueError, match="must not be empty"):
+        discounted_cumulative_gain_at_k(("a",), {}, 1)
+    with pytest.raises(ValueError, match="positive value"):
+        discounted_cumulative_gain_at_k(("a",), {"a": 0}, 1)
+    with pytest.raises(ValueError, match="must be unique"):
+        discounted_cumulative_gain_at_k(("a", "a"), {"a": 1}, 1)
+    with pytest.raises(ValueError, match="positive integer"):
+        discounted_cumulative_gain_at_k(("a",), {"a": 1}, 0)
+    with pytest.raises(ValueError, match="too large"):
+        discounted_cumulative_gain_at_k(("a",), {"a": 1024.0}, 1)
 
 
 def test_rank_biased_precision_counts_missing_positions_as_non_relevant() -> None:

@@ -9,6 +9,25 @@ Versioning once the first public release is published.
 
 ### Added
 
+- DCG@k (discounted cumulative gain) as an eleventh retrieval metric:
+  `discounted_cumulative_gain_at_k()` returns
+  `sum((2**g_i - 1) / log2(i + 1))` over the first `k` results — the
+  numerator of nDCG@k, using the same gain and discount, without
+  normalization by the ideal DCG — the shared evaluation engine
+  reports it as `dcg` at every cutoff, and it is accepted everywhere
+  the other metrics are — config `evaluation.metrics`, quality-gate
+  names such as `dcg@5`, benchmark reports, and demo explanations.
+  Unlike the other metrics, DCG@k values are not bounded by 1: the
+  scale depends on the grades and the cutoff, so quality gates must
+  not assume a unit interval. Like ERR it needs only the first `k`
+  results, so the retrieval depth contract is unchanged.
+  Configurations written with the previous ten-, nine-, eight-,
+  seven-, or six-metric sets remain readable: the legacy sets are
+  accepted and normalized to the current eleven metrics. Benchmark
+  reports written with any previous key set remain readable as-is
+  (no DCG values are invented for them), provided every retriever in
+  a run uses the same key set.
+
 - ERR@k (expected reciprocal rank) as a tenth retrieval metric:
   `expected_reciprocal_rank_at_k()` returns the cascade-model sum
   `sum((1 / i) * R_i * prod(1 - R_j for j < i))` over the first `k`

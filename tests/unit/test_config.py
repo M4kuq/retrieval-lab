@@ -30,6 +30,10 @@ from retrieval_lab import (
 )
 
 _CURRENT_METRICS_LINE = (
+    "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, "
+    "r_precision, rbp, err, dcg]"
+)
+_PRE_DCG_METRICS_LINE = (
     "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision, rbp, err]"
 )
 _PRE_ERR_METRICS_LINE = (
@@ -830,7 +834,7 @@ def test_config_rejects_quality_gate_for_unknown_retriever(tmp_path: Path) -> No
         (
             "[hit_rate, hit_rate, recall, precision, mrr, ndcg, ap, f1]",
             "must not contain duplicates",
-            "must contain all ten",
+            "must contain all eleven",
         ),
     ],
 )
@@ -871,7 +875,8 @@ def test_config_accepts_legacy_six_metric_list(tmp_path: Path) -> None:
     assert "r_precision" in config.evaluation.metrics
     assert "rbp" in config.evaluation.metrics
     assert "err" in config.evaluation.metrics
-    assert len(config.evaluation.metrics) == 10
+    assert "dcg" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 11
 
 
 def test_evaluation_config_accepts_legacy_six_metric_list() -> None:
@@ -883,7 +888,8 @@ def test_evaluation_config_accepts_legacy_six_metric_list() -> None:
     assert "r_precision" in config.metrics
     assert "rbp" in config.metrics
     assert "err" in config.metrics
-    assert len(config.metrics) == 10
+    assert "dcg" in config.metrics
+    assert len(config.metrics) == 11
 
 
 def test_config_accepts_legacy_seven_metric_list(tmp_path: Path) -> None:
@@ -901,7 +907,8 @@ def test_config_accepts_legacy_seven_metric_list(tmp_path: Path) -> None:
     assert "r_precision" in config.evaluation.metrics
     assert "rbp" in config.evaluation.metrics
     assert "err" in config.evaluation.metrics
-    assert len(config.evaluation.metrics) == 10
+    assert "dcg" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 11
 
 
 def test_evaluation_config_accepts_legacy_seven_metric_list() -> None:
@@ -912,7 +919,8 @@ def test_evaluation_config_accepts_legacy_seven_metric_list() -> None:
     assert "r_precision" in config.metrics
     assert "rbp" in config.metrics
     assert "err" in config.metrics
-    assert len(config.metrics) == 10
+    assert "dcg" in config.metrics
+    assert len(config.metrics) == 11
 
 
 def test_config_accepts_legacy_eight_metric_list(tmp_path: Path) -> None:
@@ -929,7 +937,8 @@ def test_config_accepts_legacy_eight_metric_list(tmp_path: Path) -> None:
 
     assert "rbp" in config.evaluation.metrics
     assert "err" in config.evaluation.metrics
-    assert len(config.evaluation.metrics) == 10
+    assert "dcg" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 11
 
 
 def test_evaluation_config_accepts_legacy_eight_metric_list() -> None:
@@ -948,7 +957,8 @@ def test_evaluation_config_accepts_legacy_eight_metric_list() -> None:
 
     assert "rbp" in config.metrics
     assert "err" in config.metrics
-    assert len(config.metrics) == 10
+    assert "dcg" in config.metrics
+    assert len(config.metrics) == 11
 
 
 def test_config_accepts_legacy_nine_metric_list(tmp_path: Path) -> None:
@@ -964,7 +974,8 @@ def test_config_accepts_legacy_nine_metric_list(tmp_path: Path) -> None:
     config = load_config(path)
 
     assert "err" in config.evaluation.metrics
-    assert len(config.evaluation.metrics) == 10
+    assert "dcg" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 11
 
 
 def test_evaluation_config_accepts_legacy_nine_metric_list() -> None:
@@ -983,7 +994,44 @@ def test_evaluation_config_accepts_legacy_nine_metric_list() -> None:
     )
 
     assert "err" in config.metrics
-    assert len(config.metrics) == 10
+    assert "dcg" in config.metrics
+    assert len(config.metrics) == 11
+
+
+def test_config_accepts_legacy_ten_metric_list(tmp_path: Path) -> None:
+    path = _write_fixture(tmp_path)
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            _CURRENT_METRICS_LINE,
+            _PRE_DCG_METRICS_LINE,
+        ),
+        encoding="utf-8",
+    )
+
+    config = load_config(path)
+
+    assert "dcg" in config.evaluation.metrics
+    assert len(config.evaluation.metrics) == 11
+
+
+def test_evaluation_config_accepts_legacy_ten_metric_list() -> None:
+    config = EvaluationConfig(
+        metrics=(
+            "hit_rate",
+            "recall",
+            "precision",
+            "mrr",
+            "ndcg",
+            "ap",
+            "f1",
+            "r_precision",
+            "rbp",
+            "err",
+        )
+    )
+
+    assert "dcg" in config.metrics
+    assert len(config.metrics) == 11
 
 
 def test_config_rejects_retriever_name_that_differs_from_type(

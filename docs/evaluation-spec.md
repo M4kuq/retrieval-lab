@@ -48,6 +48,12 @@ For a ranked identifier sequence `R`, positive relevant set `G`, and cutoff `k`:
   Missing
   positions have grade 0, so they contribute nothing and do not stop
   the cascade.
+- DCG@k (discounted cumulative gain) is the unnormalized numerator of
+  nDCG@k: `sum((2**g_i - 1) / log2(i + 1))` over the first `k` results,
+  using the same gain and discount as nDCG. Unlike every other metric
+  here, DCG@k is not bounded by 1 — its scale depends on the grades
+  and the cutoff — so quality gates and comparisons must not assume a
+  unit interval for it.
 
 The dataset contract requires at least one positive relevant item, so public metric
 functions reject an empty relevant set instead of inventing a denominator.
@@ -93,6 +99,6 @@ sentence-sized token. Callers may replace the tokenizer.
 ## Shared evaluation engine
 
 Runner-based and precomputed-result evaluation calculate HitRate, Recall,
-Precision, MRR, nDCG, AP, F1, R-precision, RBP, and ERR through the same implementation. Their dataset hash
+Precision, MRR, nDCG, AP, F1, R-precision, RBP, ERR, and DCG through the same implementation. Their dataset hash
 uses canonical query text, metadata, and graded relevance, allowing the same qrels
 to be identified across both entry points.

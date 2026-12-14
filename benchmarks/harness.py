@@ -671,7 +671,8 @@ def _validate_benchmark_run(
     expected_metric_keys = {
         f"{metric}@{cutoff}" for metric in METRIC_NAMES for cutoff in top_k
     }
-    pre_err_metric_keys = expected_metric_keys - {f"err@{cutoff}" for cutoff in top_k}
+    pre_dcg_metric_keys = expected_metric_keys - {f"dcg@{cutoff}" for cutoff in top_k}
+    pre_err_metric_keys = pre_dcg_metric_keys - {f"err@{cutoff}" for cutoff in top_k}
     pre_rbp_metric_keys = pre_err_metric_keys - {f"rbp@{cutoff}" for cutoff in top_k}
     legacy_metric_keys = pre_rbp_metric_keys - {
         f"r_precision@{cutoff}" for cutoff in top_k
@@ -682,6 +683,8 @@ def _validate_benchmark_run(
         metric_values = _report_number_mapping(values, f"{path}.metrics.{retriever}")
         if set(metric_values) == expected_metric_keys:
             metric_forms.add("current")
+        elif set(metric_values) == pre_dcg_metric_keys:
+            metric_forms.add("pre_dcg")
         elif set(metric_values) == pre_err_metric_keys:
             metric_forms.add("pre_err")
         elif set(metric_values) == pre_rbp_metric_keys:
@@ -694,7 +697,11 @@ def _validate_benchmark_run(
             raise EvaluationError(
                 f"{path}.metrics.{retriever} has non-canonical metric keys"
             )
-        if any(float(value) > 1.0 for value in metric_values.values()):
+        if any(
+            float(value) > 1.0
+            for key, value in metric_values.items()
+            if not key.startswith("dcg@")
+        ):
             raise EvaluationError(
                 f"{path}.metrics.{retriever} values must be between 0 and 1"
             )

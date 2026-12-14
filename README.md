@@ -283,7 +283,7 @@ retrievers:
     type: bm25
 evaluation:
   top_k: [1, 3, 5, 10]
-  metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision, rbp, err]
+  metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, r_precision, rbp, err, dcg]
   repetitions: 1
   concurrency: 1
 ```
