@@ -29,7 +29,7 @@ DATASET_FORMATS = ("native_jsonl", *BENCHMARK_FORMATS)
 SPLIT_FORMATS = ("beir", "msmarco")
 
 
-def _dataset_format_choices() -> str:
+def dataset_format_choices() -> str:
     quoted = [f"'{name}'" for name in DATASET_FORMATS]
     return ", ".join(quoted[:-1]) + f", or {quoted[-1]}"
 
@@ -227,7 +227,7 @@ class DatasetConfig:
         _path(self.path, "dataset.path")
         if self.format not in DATASET_FORMATS:
             raise ConfigurationError(
-                f"dataset.format must be {_dataset_format_choices()}"
+                f"dataset.format must be {dataset_format_choices()}"
             )
         if self.relevance_level not in ("document", "chunk"):
             raise ConfigurationError(

@@ -1417,6 +1417,27 @@ def test_runner_rejects_invalid_excluded_query_ids(
         )
 
 
+def test_runner_rejects_excluded_query_ids_overlapping_queries() -> None:
+    with pytest.raises(ConfigurationError, match="must not overlap"):
+        EvaluationRunner(
+            documents=_valid_documents(),
+            queries=_valid_queries(),
+            retrievers=[KeywordRetriever()],
+            _excluded_query_ids=("q-1",),
+        )
+
+
+def test_runner_records_empty_excluded_query_ids() -> None:
+    result = EvaluationRunner(
+        documents=_valid_documents(),
+        queries=_valid_queries(),
+        retrievers=[KeywordRetriever()],
+        _excluded_query_ids=(),
+    ).run()
+
+    assert result.manifest["excluded_query_ids"] == []
+
+
 def test_config_msmarco_non_default_split_matches_direct_loader(
     tmp_path: Path,
 ) -> None:

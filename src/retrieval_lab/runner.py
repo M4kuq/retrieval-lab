@@ -30,7 +30,7 @@ from retrieval_lab.benchmarks import (
     load_natural_questions_dataset,
 )
 from retrieval_lab.chunkers import FixedSizeChunker, SentenceBoundaryChunker
-from retrieval_lab.config.models import _dataset_format_choices
+from retrieval_lab.config.models import dataset_format_choices
 from retrieval_lab.datasets import EvaluationDataset, RelevanceLevel
 from retrieval_lab.domain import (
     Chunk,
@@ -184,6 +184,13 @@ class EvaluationRunner:
         self._excluded_query_ids = (
             tuple(_excluded_query_ids) if _excluded_query_ids is not None else None
         )
+        if self._excluded_query_ids and any(
+            query_id in {query.id for query in self._queries}
+            for query_id in self._excluded_query_ids
+        ):
+            raise ConfigurationError(
+                "excluded query IDs must not overlap evaluated queries"
+            )
 
     @classmethod
     def from_config(
@@ -910,7 +917,7 @@ def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
         return load_msmarco_dataset(dataset.path, split=dataset.split)
     if dataset.format == "natural_questions":
         return load_natural_questions_dataset(dataset.path)
-    raise ConfigurationError(f"dataset.format must be {_dataset_format_choices()}")
+    raise ConfigurationError(f"dataset.format must be {dataset_format_choices()}")
 
 
 def _build_manifest(

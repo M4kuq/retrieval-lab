@@ -1519,6 +1519,38 @@ def test_load_config_benchmark_wrong_typed_corpus_path_single_error(
     assert "must not be set" not in message
 
 
+def test_load_config_non_string_split_reports_one_error(tmp_path: Path) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="beir",
+        dataset_path=_EXAMPLES_DIR / "beir-mini",
+        split_yaml="5",
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    assert str(raised.value).count("dataset.split") == 1
+
+
+def test_load_config_benchmark_empty_corpus_path_single_error(
+    tmp_path: Path,
+) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="beir",
+        dataset_path=_EXAMPLES_DIR / "beir-mini",
+        corpus_lines=('  path: ""',),
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "corpus.path: must be a non-empty string" in message
+    assert "must not be set" not in message
+
+
 def test_load_config_benchmark_format_accepts_null_split(tmp_path: Path) -> None:
     config = load_config(
         _write_benchmark_config(

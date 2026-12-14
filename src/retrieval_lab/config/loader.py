@@ -30,7 +30,7 @@ from retrieval_lab.config.models import (
     ReportConfig,
     RetrievalConfig,
     RetrieverConfig,
-    _dataset_format_choices,
+    dataset_format_choices,
 )
 from retrieval_lab.domain._validation import is_plain_file_name
 from retrieval_lab.exceptions import ConfigurationError
@@ -157,9 +157,9 @@ def load_config(path: str | Path) -> RetrievalConfig:
             cache_dir=root_cache,
         )
     corpus = _parse_corpus(root.get("corpus", {}), base, errors)
-    dataset = _parse_dataset(root.get("dataset"), base, errors)
+    dataset, dataset_format = _parse_dataset(root.get("dataset"), base, errors)
     _validate_corpus_dataset(
-        root.get("corpus", _CORPUS_ABSENT), root.get("dataset"), corpus, errors
+        root.get("corpus", _CORPUS_ABSENT), dataset_format, corpus, errors
     )
     evaluation = _parse_evaluation(root.get("evaluation", {}), errors)
     retrievers = _parse_retrievers(root.get("retrievers"), errors)
@@ -360,7 +360,9 @@ def _parse_corpus(value: object, base: Path, errors: _Errors) -> CorpusConfig:
     return CorpusConfig(path=path, include=include, chunker=chunker)
 
 
-def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig | None:
+def _parse_dataset(
+    value: object, base: Path, errors: _Errors
+) -> tuple[DatasetConfig | None, str | None]:
     data = _mapping(
         value, "dataset", {"path", "format", "relevance_level", "split"}, errors
     )
@@ -371,11 +373,12 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
     format_known = format_value in DATASET_FORMATS and (
         format_text is not None or raw_format is None
     )
+    known_format = format_value if format_known else None
     if not format_known:
         if format_text is not None:
             errors.add(
                 "dataset.format",
-                f"must be {_dataset_format_choices()}",
+                f"must be {dataset_format_choices()}",
                 "use native_jsonl for a native JSONL file, beir or msmarco for a "
                 "benchmark directory, or natural_questions for a JSONL file",
             )
@@ -430,27 +433,29 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
             )
             split = None
     if path is None:
-        return None
-    return DatasetConfig(
-        path=path,
-        format=cast(DatasetFormat, format_value),
-        relevance_level=cast(Literal["document", "chunk"], level),
-        split=split,
+        return None, known_format
+    return (
+        DatasetConfig(
+            path=path,
+            format=cast(DatasetFormat, format_value),
+            relevance_level=cast(Literal["document", "chunk"], level),
+            split=split,
+        ),
+        known_format,
     )
 
 
 def _validate_corpus_dataset(
     raw_corpus: object,
-    raw_dataset: object,
+    format_value: str | None,
     corpus: CorpusConfig,
     errors: _Errors,
 ) -> None:
     corpus_map = raw_corpus if isinstance(raw_corpus, Mapping) else None
     path_supplied = corpus_map is not None and "path" in corpus_map
     raw_path = corpus_map.get("path") if corpus_map is not None else None
-    format_value = (
-        raw_dataset.get("format") if isinstance(raw_dataset, Mapping) else None
-    )
+    if format_value is None:
+        return
     if format_value in BENCHMARK_FORMATS:
         if corpus.path is not None or (path_supplied and raw_path is None):
             errors.add(
@@ -466,7 +471,7 @@ def _validate_corpus_dataset(
                 "remove corpus.include; benchmark corpora are loaded in full",
             )
         return
-    if format_value is not None and format_value != "native_jsonl":
+    if format_value != "native_jsonl":
         return
     if path_supplied and raw_path is None:
         errors.add("corpus.path", "must be a non-empty string")

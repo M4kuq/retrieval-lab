@@ -586,6 +586,7 @@ def _variable_issues(
         "seed",
         "runtime",
         "run_id",
+        "excluded_query_ids",
     ]
     if (
         _manifest_value(baseline, "relevance_level") != "chunk"
