@@ -364,18 +364,20 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
         value, "dataset", {"path", "format", "relevance_level", "split"}, errors
     )
     path = _path(data.get("path"), "dataset.path", base, errors)
-    format_value = (
-        _str(data.get("format"), "dataset.format", errors, optional=True)
-        or "native_jsonl"
+    raw_format = data.get("format")
+    format_text = _str(raw_format, "dataset.format", errors, optional=True)
+    format_value = format_text or "native_jsonl"
+    format_known = format_value in DATASET_FORMATS and (
+        format_text is not None or raw_format is None
     )
-    format_known = format_value in DATASET_FORMATS
     if not format_known:
-        errors.add(
-            "dataset.format",
-            "must be 'native_jsonl', 'beir', 'msmarco', or 'natural_questions'",
-            "use native_jsonl for a native JSONL file, beir or msmarco for a "
-            "benchmark directory, or natural_questions for a JSONL file",
-        )
+        if format_text is not None:
+            errors.add(
+                "dataset.format",
+                "must be 'native_jsonl', 'beir', 'msmarco', or 'natural_questions'",
+                "use native_jsonl for a native JSONL file, beir or msmarco for a "
+                "benchmark directory, or natural_questions for a JSONL file",
+            )
         format_value = "native_jsonl"
     level = (
         _str(
@@ -431,17 +433,11 @@ def _validate_corpus_dataset(
     errors: _Errors,
 ) -> None:
     path_supplied = isinstance(raw_corpus, Mapping) and "path" in raw_corpus
-    if (
-        path_supplied
-        and isinstance(raw_corpus, Mapping)
-        and raw_corpus.get("path") is None
-    ):
-        errors.add("corpus.path", "must be a non-empty string")
     format_value = (
         raw_dataset.get("format") if isinstance(raw_dataset, Mapping) else None
     )
     if format_value in BENCHMARK_FORMATS:
-        if corpus.path is not None:
+        if corpus.path is not None or path_supplied:
             errors.add(
                 "corpus.path",
                 "must not be set for benchmark dataset formats",
@@ -457,6 +453,12 @@ def _validate_corpus_dataset(
         return
     if format_value is not None and format_value != "native_jsonl":
         return
+    if (
+        path_supplied
+        and isinstance(raw_corpus, Mapping)
+        and raw_corpus.get("path") is None
+    ):
+        errors.add("corpus.path", "must be a non-empty string")
     if raw_corpus is not _CORPUS_ABSENT and not isinstance(raw_corpus, Mapping):
         return
     if corpus.path is None and not path_supplied:

@@ -1404,6 +1404,17 @@ def test_config_benchmark_formats_match_direct_loader_runs(
     assert result.manifest["config"]["dataset"]["split"] == split  # type: ignore[index]
 
 
+@pytest.mark.parametrize("excluded", [(42,), ("",)])
+def test_runner_rejects_invalid_excluded_query_ids(excluded: tuple[object]) -> None:
+    with pytest.raises(ConfigurationError, match="excluded query IDs"):
+        EvaluationRunner(
+            documents=_valid_documents(),
+            queries=_valid_queries(),
+            retrievers=[KeywordRetriever()],
+            _excluded_query_ids=excluded,  # type: ignore[arg-type]
+        )
+
+
 def test_config_msmarco_non_default_split_matches_direct_loader(
     tmp_path: Path,
 ) -> None:

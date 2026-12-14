@@ -1600,9 +1600,13 @@ def test_load_config_rejects_invalid_benchmark_combinations(
 
 
 def test_load_config_rejects_explicit_null_corpus_path(tmp_path: Path) -> None:
-    for dataset_format, dataset_path in (
-        ("beir", _EXAMPLES_DIR / "beir-mini"),
-        ("native_jsonl", Path("eval.jsonl")),
+    for dataset_format, dataset_path, expected in (
+        ("beir", _EXAMPLES_DIR / "beir-mini", "corpus.path: must not be set"),
+        (
+            "native_jsonl",
+            Path("eval.jsonl"),
+            "corpus.path: must be a non-empty string",
+        ),
     ):
         path = _write_benchmark_config(
             tmp_path,
@@ -1614,7 +1618,7 @@ def test_load_config_rejects_explicit_null_corpus_path(tmp_path: Path) -> None:
         with pytest.raises(ConfigurationError) as raised:
             load_config(path)
 
-        assert "corpus.path: must be a non-empty string" in str(raised.value)
+        assert expected in str(raised.value)
 
 
 def test_load_config_rejects_null_corpus_block(tmp_path: Path) -> None:
@@ -1695,6 +1699,25 @@ def test_load_config_non_string_format_does_not_add_corpus_error(
 
     message = str(raised.value)
     assert "dataset.format" in message
+    assert "corpus.path" not in message
+
+
+def test_load_config_non_string_format_with_split_adds_no_split_error(
+    tmp_path: Path,
+) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="1",
+        dataset_path=Path("eval.jsonl"),
+        split_yaml="test",
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "dataset.format" in message
+    assert "dataset.split is only valid" not in message
     assert "corpus.path" not in message
 
 
@@ -1803,8 +1826,14 @@ def test_dataset_config_rejects_chunk_relevance_for_benchmark(
         DatasetConfig(path=tmp_path / "dataset", format="beir", relevance_level="chunk")
 
 
-def test_retrieval_config_benchmark_corpus_rules(tmp_path: Path) -> None:
-    benchmark_dataset = DatasetConfig(path=tmp_path / "beir", format="beir")
+@pytest.mark.parametrize("dataset_format", ["beir", "msmarco", "natural_questions"])
+def test_retrieval_config_benchmark_corpus_rules(
+    tmp_path: Path, dataset_format: str
+) -> None:
+    benchmark_dataset = DatasetConfig(
+        path=tmp_path / "benchmark",
+        format=dataset_format,  # type: ignore[arg-type]
+    )
 
     config = _direct_config(tmp_path, corpus=CorpusConfig(), dataset=benchmark_dataset)
     assert config.corpus.path is None
