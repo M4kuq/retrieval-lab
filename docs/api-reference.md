@@ -267,7 +267,7 @@ Pure per-query metric primitives. Import them from `retrieval_lab.metrics`;
 they are not exported from the package root.
 
 - `average_precision_at_k` — Return AP@k with denominator min(number of relevant items, k).
-- `expected_reciprocal_rank_at_k` — Return graded ERR@k under the cascade model.
+- `expected_reciprocal_rank_at_k` — Return graded ERR@k under the cascade model (Chapelle et al.).
 - `f1_at_k` — Return the harmonic mean of precision@k and recall@k; 0.0 when both are 0.
 - `hit_rate_at_k` — Return 1.0 when a relevant identifier occurs in the first k results.
 - `ndcg_at_k` — Return graded nDCG@k using gain 2**relevance - 1.
