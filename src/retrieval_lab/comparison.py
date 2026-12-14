@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import random
@@ -98,6 +99,17 @@ class ComparabilityIssue:
         if not isinstance(self.blocking, bool):
             raise EvaluationError("ComparabilityIssue.blocking must be boolean")
 
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return the machine-readable issue representation."""
+
+        return {
+            "baseline_value": self.baseline_value,
+            "blocking": self.blocking,
+            "candidate_value": self.candidate_value,
+            "field": self.field,
+            "reason": self.reason,
+        }
+
 
 @dataclass(frozen=True)
 class ComparabilityReport:
@@ -162,6 +174,23 @@ class ComparabilityReport:
         """Alias for the complete blocking issue tuple."""
         return self.issues
 
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return the machine-readable comparability representation."""
+
+        return {
+            "added_retrievers": list(self.added_retrievers),
+            "common_retrievers": list(self.common_retrievers),
+            "comparable": self.comparable,
+            "diagnostics": cast(
+                JSONValue, [issue.to_dict() for issue in self.diagnostics]
+            ),
+            "issues": cast(JSONValue, [issue.to_dict() for issue in self.issues]),
+            "removed_retrievers": list(self.removed_retrievers),
+            "variable_differences": cast(
+                JSONValue, [issue.to_dict() for issue in self.variable_differences]
+            ),
+        }
+
 
 @dataclass(frozen=True)
 class QueryDeltaExtreme:
@@ -180,6 +209,15 @@ class QueryDeltaExtreme:
             "directional_delta",
             _finite(self.directional_delta, "query directional delta"),
         )
+
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return the machine-readable query extreme representation."""
+
+        return {
+            "delta": self.delta,
+            "directional_delta": self.directional_delta,
+            "query_id": self.query_id,
+        }
 
 
 @dataclass(frozen=True)
@@ -236,6 +274,23 @@ class MetricDelta:
         ):
             raise EvaluationError("MetricDelta.query_id must be non-empty or None")
 
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return the machine-readable metric delta representation."""
+
+        return {
+            "absolute_delta": self.absolute_delta,
+            "baseline": self.baseline,
+            "candidate": self.candidate,
+            "classification": self.classification,
+            "cutoff": self.cutoff,
+            "direction": self.direction,
+            "metric": self.metric,
+            "query_id": self.query_id,
+            "relative_delta": self.relative_delta,
+            "relative_status": self.relative_status,
+            "retriever": self.retriever,
+        }
+
 
 @dataclass(frozen=True)
 class MetricComparison:
@@ -285,6 +340,21 @@ class MetricComparison:
         """Return the aggregate delta."""
         return self.aggregate
 
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return the machine-readable metric comparison representation."""
+
+        return {
+            "aggregate": self.aggregate.to_dict(),
+            "best": self.best.to_dict() if self.best is not None else None,
+            "cutoff": self.cutoff,
+            "metric": self.metric,
+            "query_deltas": cast(
+                JSONValue, [delta.to_dict() for delta in self.query_deltas]
+            ),
+            "retriever": self.retriever,
+            "worst": self.worst.to_dict() if self.worst is not None else None,
+        }
+
 
 @dataclass(frozen=True)
 class RunComparison:
@@ -326,6 +396,46 @@ class RunComparison:
     def comparisons(self) -> Mapping[str, tuple[MetricComparison, ...]]:
         """Return per-retriever metric comparisons."""
         return self.metrics
+
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return a fresh dictionary with the complete comparison data."""
+
+        return {
+            "baseline_run_id": self.baseline_run_id,
+            "candidate_run_id": self.candidate_run_id,
+            "comparability": self.comparability.to_dict(),
+            "metrics": {
+                name: cast(JSONValue, [item.to_dict() for item in self.metrics[name]])
+                for name in sorted(self.metrics)
+            },
+        }
+
+    def to_json(self) -> str:
+        """Serialize this comparison as deterministic, UTF-8-friendly JSON."""
+
+        try:
+            payload = json.dumps(
+                self.to_dict(),
+                allow_nan=False,
+                ensure_ascii=False,
+                indent=2,
+                sort_keys=True,
+            )
+        except (TypeError, ValueError) as exc:
+            raise EvaluationError("Run comparison could not be serialized") from exc
+        return f"{payload}\n"
+
+    def save_json(self, path: str | os.PathLike[str]) -> None:
+        """Save canonical JSON as UTF-8, creating parent directories."""
+
+        from retrieval_lab.artifacts.results import _atomic_write_text
+
+        try:
+            _atomic_write_text(path, self.to_json())
+        except EvaluationError as exc:
+            raise EvaluationError(
+                f"Run comparison could not be saved to {path!s}"
+            ) from exc
 
     def to_html(self) -> str:
         """Return a standalone escaped HTML diff report with no external resources."""
