@@ -25,7 +25,11 @@ Versioning once the first public release is published.
   example ships as `examples/beir-config.yaml`. Existing native
   configurations gain a `dataset.split: null` entry in the normalized
   settings recorded under the manifest's `config` section; run IDs
-  are unchanged.
+  are unchanged. The benchmark loaders' own split validation is
+  slightly stricter as a side effect of sharing the plain-file-name
+  rule with the config layer: split names with leading or trailing
+  whitespace are now rejected with `DatasetValidationError` instead
+  of failing later as a missing file.
 
 - Machine-readable run comparison serialization: `RunComparison.to_dict()`,
   `to_json()`, and `save_json(path)` serialize the complete comparison —

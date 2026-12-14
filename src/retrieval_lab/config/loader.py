@@ -392,7 +392,9 @@ def _parse_dataset(value: object, base: Path, errors: _Errors) -> DatasetConfig 
         level = "document"
     split = _str(data.get("split"), "dataset.split", errors, optional=True)
     if split is not None:
-        if format_known and format_value not in SPLIT_FORMATS:
+        if not format_known:
+            split = None
+        elif format_value not in SPLIT_FORMATS:
             errors.add(
                 "dataset.split",
                 "is only valid for the 'beir' and 'msmarco' formats",

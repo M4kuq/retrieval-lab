@@ -158,6 +158,14 @@ def test_load_beir_dataset_rejects_missing_paths(tmp_path: Path) -> None:
         load_beir_dataset(tmp_path / "x", split="../escape")
 
 
+@pytest.mark.parametrize("split", [" test", "test ", " dev"])
+def test_load_beir_dataset_rejects_whitespace_split(tmp_path: Path, split: str) -> None:
+    with pytest.raises(DatasetValidationError, match="plain file name"):
+        load_beir_dataset(tmp_path / "x", split=split)
+    with pytest.raises(DatasetValidationError, match="plain file name"):
+        load_msmarco_dataset(tmp_path / "x", split=split)
+
+
 def test_load_beir_dataset_rejects_duplicate_ids(tmp_path: Path) -> None:
     root = _write_beir(
         tmp_path / "dup",

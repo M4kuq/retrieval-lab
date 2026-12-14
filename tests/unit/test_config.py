@@ -1632,6 +1632,37 @@ def test_load_config_unknown_format_does_not_add_corpus_error(
     assert "corpus.path" not in message
 
 
+def test_load_config_unknown_format_with_split_keeps_aggregated_errors(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "unknown-format.yaml"
+    path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "dataset:",
+                "  path: eval.jsonl",
+                "  format: csv",
+                "  split: test",
+                "  bogus: 1",
+                "retrievers:",
+                "  - name: keyword",
+                "    type: keyword",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "dataset.format" in message
+    assert "dataset.bogus" in message
+    assert "dataset.split is only valid" not in message
+
+
 @pytest.mark.parametrize("dataset_format", ["beir", "msmarco", "natural_questions"])
 def test_dataset_config_accepts_benchmark_formats(
     tmp_path: Path, dataset_format: str
