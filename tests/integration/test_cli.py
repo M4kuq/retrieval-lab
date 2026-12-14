@@ -734,12 +734,26 @@ def test_compare_text_output_reports_diagnostics(
 
 
 def _write_beir_config(tmp_path: Path, *, split: str | None = None) -> Path:
-    dataset_path = Path(__file__).parents[2] / "examples" / "beir-mini"
+    return _write_benchmark_config(
+        tmp_path, dataset_format="beir", relative_path="beir-mini", split=split
+    )
+
+
+def _write_benchmark_config(
+    tmp_path: Path,
+    *,
+    dataset_format: str,
+    relative_path: str,
+    split: str | None = None,
+    extra_lines: tuple[str, ...] = (),
+) -> Path:
+    dataset_path = Path(__file__).parents[2] / "examples" / relative_path
     lines = [
         "schema_version: 1",
+        *extra_lines,
         "dataset:",
         f"  path: {dataset_path}",
-        "  format: beir",
+        f"  format: {dataset_format}",
     ]
     if split is not None:
         lines.append(f"  split: {split}")
@@ -750,7 +764,7 @@ def _write_beir_config(tmp_path: Path, *, split: str | None = None) -> Path:
             "    type: keyword",
         ]
     )
-    config = tmp_path / "beir.yaml"
+    config = tmp_path / f"{dataset_format}.yaml"
     config.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return config
 
@@ -800,3 +814,55 @@ def test_validate_benchmark_config_with_missing_split_returns_two(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "configuration or input error" in captured.err
+
+
+@pytest.mark.parametrize(
+    ("dataset_format", "relative_path"),
+    [
+        ("msmarco", "msmarco-mini"),
+        ("natural_questions", "nq-mini.jsonl"),
+    ],
+)
+def test_validate_other_benchmark_config_formats(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    dataset_format: str,
+    relative_path: str,
+) -> None:
+    config = _write_benchmark_config(
+        tmp_path, dataset_format=dataset_format, relative_path=relative_path
+    )
+
+    assert main(["validate", "--config", str(config), "--json"]) == 0
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+    assert payload["command"] == "validate"
+    assert payload["document_count"] > 0
+    assert payload["query_count"] > 0
+    assert payload["retrievers"] == ["keyword"]
+    assert captured.err == ""
+
+
+def test_validate_benchmark_config_with_unknown_format_returns_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_benchmark_config(
+        tmp_path, dataset_format="csv", relative_path="beir-mini"
+    )
+
+    assert main(["validate", "--config", str(config)]) == 2
+    assert capsys.readouterr().out == ""
+
+
+def test_validate_benchmark_config_with_corpus_path_returns_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_benchmark_config(
+        tmp_path,
+        dataset_format="beir",
+        relative_path="beir-mini",
+        extra_lines=("corpus:", "  path: docs"),
+    )
+
+    assert main(["validate", "--config", str(config)]) == 2
+    assert capsys.readouterr().out == ""

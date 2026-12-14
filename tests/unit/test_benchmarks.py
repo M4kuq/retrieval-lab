@@ -158,7 +158,7 @@ def test_load_beir_dataset_rejects_missing_paths(tmp_path: Path) -> None:
         load_beir_dataset(tmp_path / "x", split="../escape")
 
 
-@pytest.mark.parametrize("split", [" test", "test ", " dev", "C:x"])
+@pytest.mark.parametrize("split", [" test", "test ", " dev", "C:x", "te\0st", "test."])
 def test_load_beir_dataset_rejects_non_plain_split_names(
     tmp_path: Path, split: str
 ) -> None:

@@ -436,8 +436,9 @@ def _validate_corpus_dataset(
     format_value = (
         raw_dataset.get("format") if isinstance(raw_dataset, Mapping) else None
     )
+    raw_path = raw_corpus.get("path") if isinstance(raw_corpus, Mapping) else None
     if format_value in BENCHMARK_FORMATS:
-        if corpus.path is not None or path_supplied:
+        if corpus.path is not None or (path_supplied and raw_path is None):
             errors.add(
                 "corpus.path",
                 "must not be set for benchmark dataset formats",

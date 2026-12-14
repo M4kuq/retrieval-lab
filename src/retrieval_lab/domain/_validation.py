@@ -44,6 +44,8 @@ def is_plain_file_name(value: str) -> bool:
 
     return (
         value == value.strip()
+        and value.isprintable()
+        and not value.endswith(".")
         and value not in {".", ".."}
         and "/" not in value
         and "\\" not in value

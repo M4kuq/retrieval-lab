@@ -646,7 +646,7 @@ class RetrievalConfig:
                 "format": self.dataset.format,
                 "path": _display_path(self.dataset.path, base),
                 "relevance_level": self.dataset.relevance_level,
-                "split": self.dataset.split,
+                **({"split": self.dataset.split} if self.dataset.split else {}),
             },
             "evaluation": {
                 "concurrency": self.evaluation.concurrency,

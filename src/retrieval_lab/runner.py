@@ -165,11 +165,18 @@ class EvaluationRunner:
         self._config_settings = (
             plain_json(_config_settings) if _config_settings is not None else None
         )
-        if _excluded_query_ids is not None and any(
-            not isinstance(query_id, str) or not query_id
-            for query_id in _excluded_query_ids
+        if isinstance(_excluded_query_ids, (str, bytes)):
+            raise ConfigurationError("excluded query IDs must be a sequence of strings")
+        if _excluded_query_ids is not None and (
+            any(
+                not isinstance(query_id, str) or not query_id
+                for query_id in _excluded_query_ids
+            )
+            or len(set(_excluded_query_ids)) != len(_excluded_query_ids)
         ):
-            raise ConfigurationError("excluded query IDs must be non-empty strings")
+            raise ConfigurationError(
+                "excluded query IDs must be unique non-empty strings"
+            )
         self._excluded_query_ids = (
             tuple(_excluded_query_ids) if _excluded_query_ids is not None else None
         )

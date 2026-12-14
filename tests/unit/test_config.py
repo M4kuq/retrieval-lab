@@ -1457,8 +1457,66 @@ def test_load_config_accepts_benchmark_formats(
     assert config.corpus.chunker == ChunkerConfig()
     settings = config.normalized_settings()
     assert settings["corpus"]["path"] is None  # type: ignore[index]
-    assert settings["dataset"]["split"] == expected_split  # type: ignore[index]
+    if expected_split is None:
+        assert "split" not in settings["dataset"]  # type: ignore[operator]
+    else:
+        assert settings["dataset"]["split"] == expected_split  # type: ignore[index]
     assert settings["dataset"]["format"] == dataset_format  # type: ignore[index]
+
+
+def test_native_normalized_settings_have_no_split_key(tmp_path: Path) -> None:
+    config = _direct_config(tmp_path)
+
+    assert config.normalized_settings()["dataset"] == {
+        "format": "native_jsonl",
+        "path": "<absolute>/eval.jsonl",
+        "relevance_level": "document",
+    }
+
+
+def test_load_config_benchmark_format_accepts_empty_corpus_block(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "empty-corpus.yaml"
+    path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "corpus: {}",
+                "dataset:",
+                f"  path: {_EXAMPLES_DIR / 'beir-mini'}",
+                "  format: beir",
+                "retrievers:",
+                "  - name: keyword",
+                "    type: keyword",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    config = load_config(path)
+
+    assert config.corpus.path is None
+    assert config.dataset.format == "beir"
+
+
+def test_load_config_benchmark_wrong_typed_corpus_path_single_error(
+    tmp_path: Path,
+) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="beir",
+        dataset_path=_EXAMPLES_DIR / "beir-mini",
+        corpus_lines=("  path: 42",),
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "corpus.path: must be a non-empty string" in message
+    assert "must not be set" not in message
 
 
 def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> None:
@@ -1554,6 +1612,18 @@ def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> No
                 "dataset_format": "beir",
                 "dataset_path": _EXAMPLES_DIR / "beir-mini",
                 "corpus_lines": ("  include: []",),
+            },
+            r"corpus\.include",
+        ),
+        (
+            {
+                "dataset_format": "beir",
+                "dataset_path": _EXAMPLES_DIR / "beir-mini",
+                "corpus_lines": (
+                    "  include: []",
+                    "  chunker:",
+                    "    type: sentence_boundary",
+                ),
             },
             r"corpus\.include",
         ),
@@ -1796,7 +1866,21 @@ def test_dataset_config_rejects_split_without_splits(
 
 @pytest.mark.parametrize(
     "split",
-    ["../escape", "a/b", "a\\b", ".", "..", "", "  ", " test", "test ", "C:x", 42],
+    [
+        "../escape",
+        "a/b",
+        "a\\b",
+        ".",
+        "..",
+        "",
+        "  ",
+        " test",
+        "test ",
+        "C:x",
+        "te\0st",
+        "test.",
+        42,
+    ],
 )
 def test_dataset_config_rejects_invalid_split_values(
     tmp_path: Path, split: object
@@ -1838,7 +1922,7 @@ def test_retrieval_config_benchmark_corpus_rules(
     config = _direct_config(tmp_path, corpus=CorpusConfig(), dataset=benchmark_dataset)
     assert config.corpus.path is None
     assert config.normalized_settings()["corpus"]["path"] is None  # type: ignore[index]
-    assert config.normalized_settings()["dataset"]["split"] is None  # type: ignore[index]
+    assert "split" not in config.normalized_settings()["dataset"]  # type: ignore[operator]
 
     with pytest.raises(ConfigurationError, match=r"corpus\.path is required"):
         _direct_config(tmp_path, corpus=CorpusConfig())

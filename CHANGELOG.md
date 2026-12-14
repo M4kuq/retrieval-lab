@@ -22,10 +22,10 @@ Versioning once the first public release is published.
   `native_jsonl`; `corpus.chunker` settings still apply. The loaders'
   `excluded_query_ids` are recorded in the run manifest instead of
   being dropped. `schema_version` remains 1, and a ready-to-run
-  example ships as `examples/beir-config.yaml`. Existing native
-  configurations gain a `dataset.split: null` entry in the normalized
-  settings recorded under the manifest's `config` section; run IDs
-  are unchanged. The benchmark loaders' own split validation is
+  example ships as `examples/beir-config.yaml`. A split is recorded
+  in the normalized settings only when one is set, so existing
+  native configurations keep identical manifest `config` sections
+  and run IDs. The benchmark loaders' own split validation is
   slightly stricter as a side effect of sharing the plain-file-name
   rule with the config layer: split names with leading or trailing
   whitespace, or containing a colon, are now rejected with
@@ -218,6 +218,13 @@ The package version remains 0.1.0rc1 until the next release candidate is
 cut.
 
 ### Changed
+
+- `CorpusConfig.path` is typed `Path | None` instead of `Path`
+  (defaulting to `None`). This is a breaking change for static type
+  checkers: downstream code that reads `config.corpus.path` as a
+  `Path` must now handle `None`, which occurs for benchmark dataset
+  formats. Runtime behaviour for `native_jsonl` configurations is
+  unchanged, because `RetrievalConfig` still requires the path there.
 
 - `DatasetDraft.to_jsonl()` now escapes U+0085, U+2028, and U+2029 as
   `\uXXXX` sequences (shared with the new `EvaluationDataset.to_jsonl()`),
