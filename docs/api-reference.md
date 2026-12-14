@@ -58,6 +58,8 @@ corpus or an index.
 - `RetrievedQueryResult` — An immutable ranking produced by an existing search system.
 - `evaluate_results` — Evaluate existing document or chunk rankings with the core metrics.
 - `load_documents` — Load supported local documents in deterministic source-path order.
+- `documents_to_jsonl` — Serialize documents in deterministic canonical corpus JSONL.
+- `save_documents_to_jsonl` — Atomically save documents as canonical corpus JSONL at path.
 
 ## Hybrid fusion of precomputed rankings
 

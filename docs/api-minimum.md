@@ -41,6 +41,7 @@ Datasets:
 - `EvaluationDataset`, `RelevanceLevel`, `validate_dataset`
 - `RetrievedQueryResult`, `evaluate_results`
 - `load_documents`
+- `documents_to_jsonl`, `save_documents_to_jsonl`
 
 Benchmark loaders (offline; the benchmark must already be on disk):
 
@@ -321,6 +322,13 @@ execution APIs.
 `load_documents()` accepts a single supported file or a directory. TXT and
 Markdown use normalized relative POSIX paths as stable document IDs. Corpus JSONL
 uses explicit `id`, `text`, and optional `metadata` fields.
+`documents_to_jsonl()` serializes documents back to that same canonical corpus
+JSONL deterministically (documents in the given order, keys sorted, UTF-8 text
+with a final newline), and `save_documents_to_jsonl(path)` writes that text
+atomically as UTF-8, creating parent directories. Corpus JSONL records carry no
+`source` field: reloading saved output derives each document's `source` from
+the destination file rather than preserving the in-memory value, while `id`,
+`text`, and `metadata` round-trip unchanged.
 
 `EvaluationDataset.from_jsonl()` accepts the canonical `query_id`, `query`, and
 graded `relevant` array. `validate()` checks every gold document or chunk ID
