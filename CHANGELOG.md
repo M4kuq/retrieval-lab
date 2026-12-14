@@ -216,10 +216,12 @@ cut.
 - The benchmark loaders' split validation is slightly stricter as a
   side effect of sharing the plain-file-name rule with the config
   layer: split names with leading or trailing whitespace, containing
-  a colon, ending in a dot, or containing non-printable characters
-  are now rejected with `DatasetValidationError` instead of failing
-  later as a missing file (a colon could otherwise form a
-  drive-relative path on Windows).
+  a colon or other Windows-invalid characters (`<>"|?*`), ending in
+  a dot, containing non-printable characters, or matching a Windows
+  reserved device name (`CON`, `NUL`, `COM1`, …) are now rejected
+  with `DatasetValidationError` instead of failing later as a
+  missing file (a colon could otherwise form a drive-relative path
+  on Windows).
 
 - `CorpusConfig.path` is typed `Path | None` instead of `Path`
   (defaulting to `None`). This is a breaking change for static type

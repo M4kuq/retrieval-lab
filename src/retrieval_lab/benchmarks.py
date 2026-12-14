@@ -23,6 +23,7 @@ from retrieval_lab.domain._strict_json import unique_object_pairs as _object_pai
 from retrieval_lab.domain._validation import (
     is_plain_file_name,
     require_non_empty_string,
+    require_unique_excluded_query_ids,
 )
 from retrieval_lab.exceptions import DatasetValidationError
 
@@ -52,15 +53,13 @@ class BenchmarkDataset:
                 )
         if not isinstance(self.dataset, EvaluationDataset):
             raise DatasetValidationError("dataset must be an EvaluationDataset")
-        seen: set[str] = set()
-        for query_id in self.excluded_query_ids:
-            if not isinstance(query_id, str) or not query_id:
-                raise DatasetValidationError(
-                    "excluded query IDs must be non-empty strings"
-                )
-            if query_id in seen:
-                raise DatasetValidationError("excluded query IDs must be unique")
-            seen.add(query_id)
+        object.__setattr__(
+            self,
+            "excluded_query_ids",
+            require_unique_excluded_query_ids(
+                self.excluded_query_ids, error_type=DatasetValidationError
+            ),
+        )
 
 
 def load_beir_dataset(path: str | Path, *, split: str = "test") -> BenchmarkDataset:

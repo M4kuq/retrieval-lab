@@ -1438,6 +1438,48 @@ def test_runner_records_empty_excluded_query_ids() -> None:
     assert result.manifest["excluded_query_ids"] == []
 
 
+def test_excluded_query_ids_do_not_change_run_id() -> None:
+    without = EvaluationRunner(
+        documents=_valid_documents(),
+        queries=_valid_queries(),
+        retrievers=[KeywordRetriever()],
+    ).run()
+    with_excluded = EvaluationRunner(
+        documents=_valid_documents(),
+        queries=_valid_queries(),
+        retrievers=[KeywordRetriever()],
+        _excluded_query_ids=("q-9",),
+    ).run()
+
+    assert with_excluded.run_id == without.run_id
+    assert with_excluded.manifest["excluded_query_ids"] == ["q-9"]
+    assert "excluded_query_ids" not in without.manifest
+
+
+def test_runner_overlap_check_scales_to_large_query_sets() -> None:
+    documents = [
+        Document(id=f"doc-{index}", text=f"alpha {index}") for index in range(2000)
+    ]
+    queries = [
+        EvaluationQuery(
+            id=f"q-{index}",
+            query="alpha",
+            relevant_document_ids={f"doc-{index}"},
+        )
+        for index in range(2000)
+    ]
+    excluded = tuple(f"x-{index}" for index in range(2000))
+
+    runner = EvaluationRunner(
+        documents=documents,
+        queries=queries,
+        retrievers=[KeywordRetriever()],
+        _excluded_query_ids=excluded,
+    )
+
+    assert runner._excluded_query_ids == excluded
+
+
 def test_config_msmarco_non_default_split_matches_direct_loader(
     tmp_path: Path,
 ) -> None:

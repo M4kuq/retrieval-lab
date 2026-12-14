@@ -46,6 +46,7 @@ from retrieval_lab.domain._validation import (
     require_finite_float,
     require_non_negative_int,
     require_positive_int,
+    require_unique_excluded_query_ids,
 )
 from retrieval_lab.evaluation.engine import (
     aggregate_metrics,
@@ -171,26 +172,19 @@ class EvaluationRunner:
             or not isinstance(_excluded_query_ids, Sequence)
         ):
             raise ConfigurationError("excluded query IDs must be a sequence of strings")
-        if _excluded_query_ids is not None and (
-            any(
-                not isinstance(query_id, str) or not query_id
-                for query_id in _excluded_query_ids
-            )
-            or len(set(_excluded_query_ids)) != len(_excluded_query_ids)
-        ):
-            raise ConfigurationError(
-                "excluded query IDs must be unique non-empty strings"
-            )
         self._excluded_query_ids = (
-            tuple(_excluded_query_ids) if _excluded_query_ids is not None else None
-        )
-        if self._excluded_query_ids and any(
-            query_id in {query.id for query in self._queries}
-            for query_id in self._excluded_query_ids
-        ):
-            raise ConfigurationError(
-                "excluded query IDs must not overlap evaluated queries"
+            require_unique_excluded_query_ids(
+                _excluded_query_ids, error_type=ConfigurationError
             )
+            if _excluded_query_ids is not None
+            else None
+        )
+        if self._excluded_query_ids:
+            evaluated_ids = {query.id for query in self._queries}
+            if not evaluated_ids.isdisjoint(self._excluded_query_ids):
+                raise ConfigurationError(
+                    "excluded query IDs must not overlap evaluated queries"
+                )
 
     @classmethod
     def from_config(

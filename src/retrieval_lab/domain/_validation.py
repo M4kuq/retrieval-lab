@@ -39,18 +39,38 @@ def require_non_empty_string(
     return value
 
 
+_RESERVED_FILE_NAMES = {"CON", "PRN", "AUX", "NUL"} | {
+    f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in range(1, 10)
+}
+
+
 def is_plain_file_name(value: str) -> bool:
     """Return whether a value is usable as a single path component."""
 
     return (
-        value == value.strip()
+        bool(value)
+        and value == value.strip()
         and value.isprintable()
         and not value.endswith(".")
-        and value not in {".", ".."}
-        and "/" not in value
-        and "\\" not in value
-        and ":" not in value
+        and value.upper() not in _RESERVED_FILE_NAMES
+        and not any(character in value for character in '/\\:<>"|?*')
     )
+
+
+def require_unique_excluded_query_ids(
+    values: Collection[str],
+    *,
+    error_type: type[_ErrorT],
+) -> tuple[str, ...]:
+    """Return excluded query IDs after checking they are unique and non-empty."""
+
+    result = tuple(values)
+    for query_id in result:
+        if not isinstance(query_id, str) or not query_id:
+            fail(error_type, "excluded query IDs must be non-empty strings")
+    if len(set(result)) != len(result):
+        fail(error_type, "excluded query IDs must be unique")
+    return result
 
 
 def require_positive_int(

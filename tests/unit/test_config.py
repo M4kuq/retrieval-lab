@@ -1817,6 +1817,20 @@ def test_runner_rejects_config_with_bypassed_dataset_format(
         EvaluationRunner.from_config(config)
 
 
+def test_load_config_treats_null_format_as_native_jsonl(tmp_path: Path) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="null",
+        dataset_path=Path("eval.jsonl"),
+        corpus_lines=("  path: docs",),
+    )
+
+    config = load_config(path)
+
+    assert config.dataset.format == "native_jsonl"
+    assert config.corpus.path is not None
+
+
 def test_load_config_non_string_format_does_not_add_corpus_error(
     tmp_path: Path,
 ) -> None:
@@ -1941,6 +1955,9 @@ def test_dataset_config_rejects_split_without_splits(
         "C:x",
         "te\0st",
         "test.",
+        "a|b",
+        "CON",
+        "nul",
         42,
     ],
 )
