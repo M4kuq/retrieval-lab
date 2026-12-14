@@ -7,6 +7,7 @@ import pytest
 
 from retrieval_lab.metrics import (
     average_precision_at_k,
+    expected_reciprocal_rank_at_k,
     f1_at_k,
     hit_rate_at_k,
     ndcg_at_k,
@@ -108,6 +109,69 @@ def test_rank_biased_precision_never_exceeds_one() -> None:
     identifiers = tuple(f"d{index}" for index in range(20))
     result = rank_biased_precision(identifiers, frozenset(identifiers), 20, p=0.09)
     assert result == 1.0
+
+
+def test_expected_reciprocal_rank_matches_hand_calculated_example() -> None:
+    # Grades {a: 3, b: 1}: g_max = 3, so R(a) = 7/8 and R(b) = 1/8.
+    # ERR@3 for [x, a, b] = 0 + (7/8)/2 + (1/8)(1 - 7/8)/3.
+    result = expected_reciprocal_rank_at_k(("x", "a", "b"), {"a": 3, "b": 1}, 3)
+    assert result == pytest.approx(7 / 16 + 1 / 192)
+    assert expected_reciprocal_rank_at_k(("a",), {"a": 3, "b": 1}, 1) == (
+        pytest.approx(7 / 8)
+    )
+
+
+def test_expected_reciprocal_rank_cascade_discounts_later_ranks() -> None:
+    # A top-grade hit at rank 1 leaves only 1 - 7/8 of users for rank 2.
+    result = expected_reciprocal_rank_at_k(("a", "b"), {"a": 3, "b": 3}, 2)
+    assert result == pytest.approx(7 / 8 + (1 / 8) * (7 / 8) / 2)
+
+
+def test_expected_reciprocal_rank_accumulates_continuation_over_three_hits() -> None:
+    # R = 1/2 at every rank: 1/2 + (1/2)(1/2)/2 + (1/2)(1/2)(1/2)/3.
+    result = expected_reciprocal_rank_at_k(("a", "b", "c"), {"a": 1, "b": 1, "c": 1}, 3)
+    assert result == pytest.approx(1 / 2 + 1 / 8 + 1 / 24)
+
+
+def test_expected_reciprocal_rank_preserves_tiny_positive_grades() -> None:
+    result = expected_reciprocal_rank_at_k(("a",), {"a": 1e-16, "b": 1}, 1)
+    assert result == pytest.approx(3.4657359027997265e-17, abs=0.0)
+    assert result > 0.0
+
+
+def test_expected_reciprocal_rank_stays_monotonic_for_large_grades() -> None:
+    # expm1/pow rounding makes R(54) evaluate to 1.000000000000001
+    # unclamped; the clamped probability keeps ERR non-decreasing.
+    grades = {"a": 54, "b": 54}
+    at_2 = expected_reciprocal_rank_at_k(("x", "a"), grades, 2)
+    at_3 = expected_reciprocal_rank_at_k(("x", "a", "b"), grades, 3)
+    assert at_2 == pytest.approx(0.5)
+    assert at_3 == pytest.approx(0.5)
+    assert at_3 >= at_2
+
+
+def test_expected_reciprocal_rank_is_zero_without_a_graded_hit() -> None:
+    assert expected_reciprocal_rank_at_k(("x", "y"), {"a": 1}, 2) == 0.0
+    assert expected_reciprocal_rank_at_k((), {"a": 1}, 2) == 0.0
+
+
+def test_expected_reciprocal_rank_counts_missing_positions_as_grade_zero() -> None:
+    # k may exceed the ranking length; missing positions contribute nothing.
+    assert expected_reciprocal_rank_at_k(("a",), {"a": 1}, 5) == pytest.approx(0.5)
+    assert expected_reciprocal_rank_at_k(("a",), {"a": 1}, 1) == pytest.approx(0.5)
+
+
+def test_expected_reciprocal_rank_rejects_invalid_inputs() -> None:
+    with pytest.raises(ValueError, match="must not be empty"):
+        expected_reciprocal_rank_at_k(("a",), {}, 1)
+    with pytest.raises(ValueError, match="positive value"):
+        expected_reciprocal_rank_at_k(("a",), {"a": 0}, 1)
+    with pytest.raises(ValueError, match="must be unique"):
+        expected_reciprocal_rank_at_k(("a", "a"), {"a": 1}, 1)
+    with pytest.raises(ValueError, match="positive integer"):
+        expected_reciprocal_rank_at_k(("a",), {"a": 1}, 0)
+    with pytest.raises(ValueError, match="too large"):
+        expected_reciprocal_rank_at_k(("a",), {"a": 1024.0}, 1)
 
 
 def test_rank_biased_precision_counts_missing_positions_as_non_relevant() -> None:
@@ -343,6 +407,7 @@ def test_generated_metrics_stay_within_unit_interval() -> None:
             r_precision(retrieved, relevant),
             rank_biased_precision(retrieved, relevant, k),
             ndcg_at_k(retrieved, grades, k),
+            expected_reciprocal_rank_at_k(retrieved, grades, k),
         )
         assert all(0.0 <= value <= 1.0 for value in values)
 

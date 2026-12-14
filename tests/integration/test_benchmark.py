@@ -103,7 +103,9 @@ def test_benchmark_rejects_mixed_current_and_legacy_metric_keys(
     payload = json.loads(output.read_text(encoding="utf-8"))
     for phase in ("cold", "warm"):
         metrics = payload["runs"][phase]["metrics"]["bm25"]
-        for key in [key for key in metrics if key.startswith(("r_precision@", "rbp@"))]:
+        for key in [
+            key for key in metrics if key.startswith(("r_precision@", "rbp@", "err@"))
+        ]:
             del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -119,7 +121,7 @@ def test_benchmark_rejects_mixed_current_and_pre_rbp_metric_keys(
     payload = json.loads(output.read_text(encoding="utf-8"))
     for phase in ("cold", "warm"):
         metrics = payload["runs"][phase]["metrics"]["bm25"]
-        for key in [key for key in metrics if key.startswith("rbp@")]:
+        for key in [key for key in metrics if key.startswith(("rbp@", "err@"))]:
             del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -134,12 +136,49 @@ def test_benchmark_accepts_fully_legacy_metric_keys(tmp_path: Path) -> None:
     for phase in ("cold", "warm"):
         for metrics in payload["runs"][phase]["metrics"].values():
             for key in [
-                key for key in metrics if key.startswith(("r_precision@", "rbp@"))
+                key
+                for key in metrics
+                if key.startswith(("r_precision@", "rbp@", "err@"))
             ]:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
-    assert load_benchmark(output)["schema_version"] == 1
+    loaded = load_benchmark(output)
+    assert loaded["schema_version"] == 1
+    for phase in ("cold", "warm"):
+        assert loaded["runs"][phase]["metrics"] == payload["runs"][phase]["metrics"]
+
+
+def test_benchmark_rejects_mixed_current_and_pre_err_metric_keys(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "benchmark.json"
+    save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    for phase in ("cold", "warm"):
+        metrics = payload["runs"][phase]["metrics"]["bm25"]
+        for key in [key for key in metrics if key.startswith("err@")]:
+            del metrics[key]
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(EvaluationError, match="mixes current and legacy"):
+        load_benchmark(output)
+
+
+def test_benchmark_accepts_fully_pre_err_metric_keys(tmp_path: Path) -> None:
+    output = tmp_path / "benchmark.json"
+    save_benchmark(run_benchmark(BenchmarkSpec(size="small", seed=42)), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    for phase in ("cold", "warm"):
+        for metrics in payload["runs"][phase]["metrics"].values():
+            for key in [key for key in metrics if key.startswith("err@")]:
+                del metrics[key]
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded = load_benchmark(output)
+    assert loaded["schema_version"] == 1
+    for phase in ("cold", "warm"):
+        assert loaded["runs"][phase]["metrics"] == payload["runs"][phase]["metrics"]
 
 
 def test_benchmark_accepts_fully_pre_rbp_metric_keys(tmp_path: Path) -> None:
@@ -148,11 +187,14 @@ def test_benchmark_accepts_fully_pre_rbp_metric_keys(tmp_path: Path) -> None:
     payload = json.loads(output.read_text(encoding="utf-8"))
     for phase in ("cold", "warm"):
         for metrics in payload["runs"][phase]["metrics"].values():
-            for key in [key for key in metrics if key.startswith("rbp@")]:
+            for key in [key for key in metrics if key.startswith(("rbp@", "err@"))]:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
-    assert load_benchmark(output)["schema_version"] == 1
+    loaded = load_benchmark(output)
+    assert loaded["schema_version"] == 1
+    for phase in ("cold", "warm"):
+        assert loaded["runs"][phase]["metrics"] == payload["runs"][phase]["metrics"]
 
 
 def test_benchmark_accepts_fully_original_metric_keys(tmp_path: Path) -> None:
@@ -164,12 +206,15 @@ def test_benchmark_accepts_fully_original_metric_keys(tmp_path: Path) -> None:
             for key in [
                 key
                 for key in metrics
-                if key.startswith(("f1@", "r_precision@", "rbp@"))
+                if key.startswith(("f1@", "r_precision@", "rbp@", "err@"))
             ]:
                 del metrics[key]
     output.write_text(json.dumps(payload), encoding="utf-8")
 
-    assert load_benchmark(output)["schema_version"] == 1
+    loaded = load_benchmark(output)
+    assert loaded["schema_version"] == 1
+    for phase in ("cold", "warm"):
+        assert loaded["runs"][phase]["metrics"] == payload["runs"][phase]["metrics"]
 
 
 def test_benchmark_cli_writes_report_and_rejects_invalid_repetitions(

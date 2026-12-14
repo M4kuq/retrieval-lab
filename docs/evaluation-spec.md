@@ -39,6 +39,15 @@ For a ranked identifier sequence `R`, positive relevant set `G`, and cutoff `k`:
   the unseen tail, matching the truncation of the other @k metrics. The pure
   function `rank_biased_precision` accepts a custom `p` in `(0, 1)`; the
   shared engine always uses the default 0.95.
+- ERR@k (expected reciprocal rank) is the cascade-model sum
+  `sum((1 / i) * R_i * prod(1 - R_j for j < i))` over the first `k`
+  results, where the satisfaction probability of a result with grade
+  `g` is `R(g) = (2**g - 1) / 2**g_max` and `g_max` is the largest
+  grade for that query (the cascade form used by ir_measures; note
+  gdeval instead normalizes by a fixed judgment-scale maximum).
+  Missing
+  positions have grade 0, so they contribute nothing and do not stop
+  the cascade.
 
 The dataset contract requires at least one positive relevant item, so public metric
 functions reject an empty relevant set instead of inventing a denominator.
@@ -84,6 +93,6 @@ sentence-sized token. Callers may replace the tokenizer.
 ## Shared evaluation engine
 
 Runner-based and precomputed-result evaluation calculate HitRate, Recall,
-Precision, MRR, nDCG, AP, F1, R-precision, and RBP through the same implementation. Their dataset hash
+Precision, MRR, nDCG, AP, F1, R-precision, RBP, and ERR through the same implementation. Their dataset hash
 uses canonical query text, metadata, and graded relevance, allowing the same qrels
 to be identified across both entry points.

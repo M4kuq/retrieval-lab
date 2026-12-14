@@ -63,6 +63,35 @@ def test_evaluate_cutoff_rankings_reports_rbp_from_each_cutoff_ranking() -> None
     assert evaluation.metrics_by_cutoff[2]["rbp"] == pytest.approx(0.05)
 
 
+def test_evaluate_ranking_reports_err_per_cutoff() -> None:
+    evaluation = evaluate_ranking(
+        query_id="q1",
+        retrieved_ids=["b", "a"],
+        relevance_grades={"a": 2, "b": 1},
+        top_k=(1, 2),
+    )
+
+    # g_max = 2: R(b) = 1/4 at rank 1; R(a) = 3/4 at rank 2, discounted
+    # by the 3/4 of users not satisfied at rank 1.
+    assert evaluation.metrics_by_cutoff[1]["err"] == pytest.approx(0.25)
+    assert evaluation.metrics_by_cutoff[2]["err"] == pytest.approx(0.25 + 0.28125)
+
+
+def test_evaluate_cutoff_rankings_reports_err_from_each_cutoff_ranking() -> None:
+    evaluation = evaluate_cutoff_rankings(
+        query_id="q1",
+        retrieved_ids=["b", "a"],
+        retrieved_ids_by_cutoff={1: ["b"], 2: ["b"]},
+        relevance_grades={"a": 2, "b": 1},
+        top_k=(1, 2),
+    )
+
+    # The cutoff rankings hold only b, so an ERR computed from the
+    # evidence ranking (0.25 + 0.75 * 0.75 / 2 at cutoff 2) would differ.
+    assert evaluation.metrics_by_cutoff[1]["err"] == pytest.approx(0.25)
+    assert evaluation.metrics_by_cutoff[2]["err"] == pytest.approx(0.25)
+
+
 def test_evaluate_cutoff_rankings_rejects_invalid_evidence_ranking() -> None:
     with pytest.raises(EvaluationError, match="could not be computed"):
         evaluate_cutoff_rankings(

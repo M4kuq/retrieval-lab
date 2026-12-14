@@ -9,6 +9,24 @@ Versioning once the first public release is published.
 
 ### Added
 
+- ERR@k (expected reciprocal rank) as a tenth retrieval metric:
+  `expected_reciprocal_rank_at_k()` returns the cascade-model sum
+  `sum((1 / i) * R_i * prod(1 - R_j for j < i))` over the first `k`
+  results, where `R(g) = (2**g - 1) / 2**g_max` is the satisfaction
+  probability of grade `g` and `g_max` is the largest grade for the
+  query (per-query normalization; gdeval instead uses a fixed
+  judgment-scale maximum), the shared evaluation
+  engine reports it as `err` at every cutoff, and it is accepted
+  everywhere the other metrics are — config `evaluation.metrics`,
+  quality-gate names such as `err@5`, benchmark reports, and demo
+  explanations. Like RBP it needs only the first `k` results, so the
+  retrieval depth contract is unchanged. Configurations written with
+  the previous nine-, eight-, seven-, or six-metric sets remain
+  readable: the legacy sets are accepted and normalized to the
+  current ten metrics. Benchmark reports written with any previous
+  key set remain readable as-is (no ERR values are invented for
+  them), provided every retriever in a run uses the same key set.
+
 - RBP (rank-biased precision) as a ninth retrieval metric:
   `rank_biased_precision()` returns the truncated value
   `(1 - p) * sum(rel_i * p**(i - 1))` over the first `k` results with

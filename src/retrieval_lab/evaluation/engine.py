@@ -14,6 +14,7 @@ from retrieval_lab.domain import (
 )
 from retrieval_lab.evaluation.metrics import (
     average_precision_at_k,
+    expected_reciprocal_rank_at_k,
     f1_at_k,
     hit_rate_at_k,
     ndcg_at_k,
@@ -35,6 +36,7 @@ METRIC_NAMES = (
     "f1",
     "r_precision",
     "rbp",
+    "err",
 )
 
 
@@ -82,6 +84,9 @@ def evaluate_ranking(
                 "f1": f1_at_k(retrieved_ids, relevant_ids, cutoff),
                 "r_precision": r_prec,
                 "rbp": rank_biased_precision(retrieved_ids, relevant_ids, cutoff),
+                "err": expected_reciprocal_rank_at_k(
+                    retrieved_ids, relevance_grades, cutoff
+                ),
             }
     except (OverflowError, ValueError) as exc:
         raise EvaluationError(
