@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import os
+import tempfile
 import unicodedata
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from fnmatch import fnmatchcase
 from pathlib import Path
 
@@ -51,6 +55,119 @@ def load_documents(
             documents.append(document)
 
     return tuple(documents)
+
+
+def documents_to_jsonl(documents: Sequence[Document]) -> str:
+    """Serialize documents in deterministic canonical corpus JSONL.
+
+    Each record carries ``id`` and ``text``, plus ``metadata`` when the
+    document has any, with keys sorted and a final newline. The corpus
+    JSONL format has no ``source`` field: a document's source is derived
+    from the file it is loaded from, so reloading saved output sets
+    ``source`` from the destination file rather than preserving the
+    in-memory value.
+    """
+
+    if isinstance(documents, (str, bytes)) or not isinstance(documents, Sequence):
+        raise CorpusValidationError("documents must be a sequence of Document")
+    items = tuple(documents)
+    if not items:
+        raise CorpusValidationError("documents must not be empty")
+    records: list[str] = []
+    seen_ids: set[str] = set()
+    for document in items:
+        if not isinstance(document, Document):
+            raise CorpusValidationError("documents must contain only Document values")
+        identifier = unicodedata.normalize("NFC", document.id)
+        if identifier in seen_ids:
+            raise CorpusValidationError(f"duplicate document ID {identifier!r}")
+        seen_ids.add(identifier)
+        record: dict[str, object] = {
+            "id": identifier,
+            "text": _normalize_text(document.text),
+        }
+        if document.metadata:
+            try:
+                normalized_metadata = normalize_json_mapping(
+                    document.metadata,
+                    field_name=f"Document[{identifier!r}].metadata",
+                    error_type=CorpusValidationError,
+                )
+            except RecursionError as exc:
+                raise CorpusValidationError(
+                    f"document {identifier!r} metadata is cyclic or nested too deeply"
+                ) from exc
+            record["metadata"] = dict(normalized_metadata)
+        records.append(_dumps_corpus_record(record, identifier))
+    return "\n".join(records) + "\n"
+
+
+def save_documents_to_jsonl(documents: Sequence[Document], path: str | Path) -> Path:
+    """Atomically save documents as canonical corpus JSONL at ``path``.
+
+    ``path`` must use the ``.jsonl`` extension, the only one
+    :func:`load_documents` parses as corpus JSONL. The saved file holds
+    no ``source`` field; reloading it derives each document's ``source``
+    from ``path``.
+    """
+
+    text = documents_to_jsonl(documents)
+    try:
+        target = Path(path)
+        if target.suffix.lower() != ".jsonl":
+            raise CorpusValidationError(
+                f"corpus JSONL path must use the .jsonl extension: {target}"
+            )
+        target.parent.mkdir(parents=True, exist_ok=True)
+    except (OSError, TypeError, ValueError) as exc:
+        raise CorpusValidationError(
+            f"cannot prepare corpus path {path!s}: {exc}"
+        ) from exc
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=target.parent,
+            prefix=".retrieval-lab-",
+            suffix=".tmp",
+            delete=False,
+        ) as stream:
+            temporary = Path(stream.name)
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+        temporary = None
+    except (OSError, TypeError, ValueError) as exc:
+        raise CorpusValidationError(f"cannot write corpus {target}: {exc}") from exc
+    finally:
+        if temporary is not None:
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
+    return target
+
+
+def _dumps_corpus_record(record: Mapping[str, object], identifier: str) -> str:
+    try:
+        text = json.dumps(
+            record,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        text.encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise CorpusValidationError(
+            f"document {identifier!r} cannot be serialized as strict JSON: {exc}"
+        ) from exc
+    return (
+        text.replace("\u0085", "\\u0085")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def _coerce_path(path: str | Path) -> Path:
@@ -282,4 +399,4 @@ def _record_string(
     return unicodedata.normalize("NFC", value)
 
 
-__all__ = ["load_documents"]
+__all__ = ["documents_to_jsonl", "load_documents", "save_documents_to_jsonl"]

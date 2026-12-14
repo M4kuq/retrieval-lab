@@ -143,7 +143,11 @@ from retrieval_lab.judging import (
     judge_answer,
     judge_answer_with_panel,
 )
-from retrieval_lab.loaders import load_documents
+from retrieval_lab.loaders import (
+    documents_to_jsonl,
+    load_documents,
+    save_documents_to_jsonl,
+)
 from retrieval_lab.quality import evaluate_quality_gates
 from retrieval_lab.rag_metrics import (
     ClaimAssessment,
@@ -296,6 +300,7 @@ __all__ = [
     "context_precision",
     "context_recall",
     "dataset_draft_status",
+    "documents_to_jsonl",
     "evaluate_answer",
     "evaluate_answers",
     "evaluate_async_retrievers",
@@ -330,6 +335,7 @@ __all__ = [
     "review_dataset_query",
     "run_configured_experiment",
     "run_with_checkpoint",
+    "save_documents_to_jsonl",
     "token_f1",
     "validate_config_inputs",
     "validate_dataset",

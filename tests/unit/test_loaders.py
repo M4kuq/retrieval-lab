@@ -5,8 +5,13 @@ from pathlib import Path
 import pytest
 
 from retrieval_lab import loaders
+from retrieval_lab.domain import Document
 from retrieval_lab.exceptions import CorpusValidationError
-from retrieval_lab.loaders import load_documents
+from retrieval_lab.loaders import (
+    documents_to_jsonl,
+    load_documents,
+    save_documents_to_jsonl,
+)
 
 
 def test_load_single_text_uses_stable_relative_path_id_and_source(
@@ -345,3 +350,198 @@ def test_jsonl_preserves_finite_float_metadata(tmp_path: Path) -> None:
     documents = load_documents(source)
 
     assert documents[0].metadata == {"score": 1.5}
+
+
+def test_documents_to_jsonl_is_deterministic_and_omits_empty_metadata() -> None:
+    documents = (
+        Document(id="b", text="second", metadata={"z": 1, "a": "x"}),
+        Document(id="a", text="first"),
+    )
+
+    text = documents_to_jsonl(documents)
+
+    assert text == (
+        '{"id":"b","metadata":{"a":"x","z":1},"text":"second"}\n'
+        '{"id":"a","text":"first"}\n'
+    )
+    assert documents_to_jsonl(documents) == text
+
+
+def test_documents_to_jsonl_normalizes_text_newlines() -> None:
+    text = documents_to_jsonl((Document(id="a", text="one\r\ntwo"),))
+
+    assert text == '{"id":"a","text":"one\\ntwo"}\n'
+
+
+def test_save_documents_round_trips_through_load_documents(tmp_path: Path) -> None:
+    documents = (
+        Document(
+            id="doc-1",
+            text="本文です",
+            metadata={"tags": ["x", "y"], "score": 1.5},
+            source="originals/doc-1.md",
+        ),
+        Document(id="doc-2", text="second", source="originals/doc-2.md"),
+    )
+    target = tmp_path / "nested" / "corpus.jsonl"
+
+    returned = save_documents_to_jsonl(documents, target)
+
+    assert returned == target
+    loaded = load_documents(target)
+    assert [document.id for document in loaded] == ["doc-1", "doc-2"]
+    assert [document.text for document in loaded] == ["本文です", "second"]
+    assert loaded[0].metadata == {"tags": ["x", "y"], "score": 1.5}
+    assert loaded[1].metadata == {}
+    assert [document.source for document in loaded] == [
+        "corpus.jsonl",
+        "corpus.jsonl",
+    ]
+
+
+def test_documents_to_jsonl_rejects_non_sequence() -> None:
+    with pytest.raises(CorpusValidationError, match="sequence of Document"):
+        documents_to_jsonl("not documents")  # type: ignore[arg-type]
+
+
+def test_documents_to_jsonl_rejects_empty_sequence() -> None:
+    with pytest.raises(CorpusValidationError, match="must not be empty"):
+        documents_to_jsonl(())
+
+
+def test_documents_to_jsonl_rejects_non_document_values() -> None:
+    with pytest.raises(CorpusValidationError, match="only Document values"):
+        documents_to_jsonl((Document(id="a", text="x"), "nope"))  # type: ignore[list-item]
+
+
+def test_documents_to_jsonl_rejects_duplicate_ids() -> None:
+    documents = (Document(id="a", text="x"), Document(id="a", text="y"))
+
+    with pytest.raises(CorpusValidationError, match="duplicate document ID 'a'"):
+        documents_to_jsonl(documents)
+
+
+def test_documents_to_jsonl_rejects_unserializable_metadata() -> None:
+    document = Document(id="a", text="x")
+    object.__setattr__(document, "metadata", {"score": float("nan")})
+
+    with pytest.raises(CorpusValidationError, match="NaN or infinity"):
+        documents_to_jsonl((document,))
+
+
+def test_documents_to_jsonl_rejects_surrogate_metadata() -> None:
+    document = Document(id="a", text="x")
+    object.__setattr__(document, "metadata", {"note": "\ud800"})
+
+    with pytest.raises(CorpusValidationError, match="strict JSON"):
+        documents_to_jsonl((document,))
+
+
+def test_save_documents_rejects_unpreparable_path(tmp_path: Path) -> None:
+    blocker = tmp_path / "blocker"
+    blocker.write_text("file", encoding="utf-8")
+
+    with pytest.raises(CorpusValidationError, match="cannot prepare corpus path"):
+        save_documents_to_jsonl(
+            (Document(id="a", text="x"),), blocker / "nested" / "corpus.jsonl"
+        )
+
+
+def test_save_documents_rejects_directory_target(tmp_path: Path) -> None:
+    target = tmp_path / "corpus.jsonl"
+    target.mkdir()
+
+    with pytest.raises(CorpusValidationError, match="cannot write corpus"):
+        save_documents_to_jsonl((Document(id="a", text="x"),), target)
+
+    assert list(tmp_path.iterdir()) == [target]
+    assert list(target.iterdir()) == []
+
+
+def test_documents_to_jsonl_rejects_ids_colliding_after_nfc_normalization() -> None:
+    documents = (Document(id="é", text="x"), Document(id="é", text="y"))
+
+    with pytest.raises(CorpusValidationError, match="duplicate document ID"):
+        documents_to_jsonl(documents)
+
+
+def test_documents_to_jsonl_rejects_lone_surrogates() -> None:
+    document = Document(id="a", text="x\ud800y")
+
+    with pytest.raises(CorpusValidationError, match="strict JSON"):
+        documents_to_jsonl((document,))
+
+
+def test_save_documents_failure_preserves_existing_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "corpus.jsonl"
+    original = b'{"id":"old","text":"keep"}\n'
+    target.write_bytes(original)
+
+    def fail_replace(source: object, destination: object) -> None:
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(loaders.os, "replace", fail_replace)
+
+    with pytest.raises(CorpusValidationError, match="cannot write corpus"):
+        save_documents_to_jsonl((Document(id="a", text="x"),), target)
+
+    assert target.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [target]
+
+
+@pytest.mark.parametrize("separator", ["\u0085", "\u2028", "\u2029"])
+def test_save_documents_round_trips_unicode_line_separators(
+    tmp_path: Path, separator: str
+) -> None:
+    documents = (
+        Document(
+            id="a",
+            text=f"first{separator}second",
+            metadata={"note": f"x{separator}y"},
+        ),
+    )
+    target = tmp_path / "corpus.jsonl"
+
+    save_documents_to_jsonl(documents, target)
+
+    loaded = load_documents(target)
+    assert loaded[0].text == f"first{separator}second"
+    assert loaded[0].metadata == {"note": f"x{separator}y"}
+
+
+def test_save_documents_round_trips_canonical_form(tmp_path: Path) -> None:
+    documents = (Document(id="a", text="cafe\u0301", metadata={"e\u0301": 1}),)
+    target = tmp_path / "corpus.jsonl"
+
+    save_documents_to_jsonl(documents, target)
+
+    loaded = load_documents(target)
+    assert loaded[0].text == "caf\u00e9"
+    assert loaded[0].metadata == {"e\u0301": 1}
+
+
+def test_save_documents_rejects_non_jsonl_extension(tmp_path: Path) -> None:
+    with pytest.raises(CorpusValidationError, match=r"\.jsonl extension"):
+        save_documents_to_jsonl((Document(id="a", text="x"),), tmp_path / "corpus.txt")
+
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_documents_to_jsonl_revalidates_metadata_mutated_after_construction() -> None:
+    document = Document(id="a", text="x", metadata={"tags": []})
+    document.metadata["tags"].append({1: "x"})  # type: ignore[attr-defined]
+
+    with pytest.raises(CorpusValidationError, match="metadata"):
+        documents_to_jsonl((document,))
+
+
+def test_documents_to_jsonl_rejects_cyclic_metadata() -> None:
+    document = Document(id="a", text="x", metadata={"tags": []})
+    cyclic: list[object] = []
+    cyclic.append(cyclic)
+    document.metadata["tags"].append(cyclic)  # type: ignore[attr-defined]
+
+    with pytest.raises(CorpusValidationError, match="cyclic or nested too deeply"):
+        documents_to_jsonl((document,))

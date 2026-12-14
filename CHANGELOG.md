@@ -9,6 +9,22 @@ Versioning once the first public release is published.
 
 ### Added
 
+- Corpus document export: `documents_to_jsonl(documents)` serializes
+  documents to the canonical native corpus JSONL format (`id`, `text`,
+  and optional `metadata`) deterministically — documents in the given
+  order, keys sorted, UTF-8 text with a final newline — and
+  `save_documents_to_jsonl(documents, path)` writes that text atomically
+  as UTF-8, creating parent directories. This is the corpus counterpart
+  of `EvaluationDataset.to_jsonl()` / `save_jsonl()`: documents built
+  programmatically or returned by a benchmark loader can now be saved
+  and fed to the config pipeline. Corpus JSONL records carry no `source`
+  field, so reloading saved output derives each document's `source` from
+  the destination file rather than preserving the in-memory value;
+  `id`, `text`, and `metadata` round-trip in the canonical form the
+  loader produces (NFC-normalized identifiers and text, LF-normalized
+  text newlines, and unchanged metadata). The destination path must use
+  the `.jsonl` extension, the only one the loader parses as corpus JSONL.
+
 - DCG@k (discounted cumulative gain) as an eleventh retrieval metric:
   `discounted_cumulative_gain_at_k()` returns
   `sum((2**g_i - 1) / log2(i + 1))` over the first `k` results — the
