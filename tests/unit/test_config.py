@@ -1553,7 +1553,7 @@ def test_load_config_benchmark_wrong_typed_path_with_include_errors(
     message = str(raised.value)
     assert "corpus.path: must be a non-empty string" in message
     assert "corpus.include" in message
-    assert "must not be set for benchmark dataset formats" not in message
+    assert "corpus.path: must not be set" not in message
 
 
 def test_load_config_non_string_split_reports_one_error(tmp_path: Path) -> None:
