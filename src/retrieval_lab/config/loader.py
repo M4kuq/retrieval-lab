@@ -409,42 +409,7 @@ def _parse_dataset(
             "benchmark loaders produce document-level relevance",
         )
         level = "document"
-    split = _str(data.get("split"), "dataset.split", errors, optional=True)
-    if (
-        split is None
-        and data.get("split") is None
-        and "split" in data
-        and format_known
-        and format_value not in SPLIT_FORMATS
-    ):
-        errors.add(
-            "dataset.split",
-            f"is only valid for the {split_format_choices()} formats",
-            "remove split or use a benchmark format with splits",
-        )
-    if split is not None:
-        if not format_known:
-            if not is_plain_file_name(split):
-                errors.add(
-                    "dataset.split",
-                    "must be a plain file name",
-                    "use a split name such as test, dev, or train",
-                )
-            split = None
-        elif format_value not in SPLIT_FORMATS:
-            errors.add(
-                "dataset.split",
-                f"is only valid for the {split_format_choices()} formats",
-                "remove split or use a benchmark format with splits",
-            )
-            split = None
-        elif not is_plain_file_name(split):
-            errors.add(
-                "dataset.split",
-                "must be a plain file name",
-                "use a split name such as test, dev, or train",
-            )
-            split = None
+    split = _validated_split(data, format_known, format_value, errors)
     if path is None:
         return None, known_format
     return (
@@ -456,6 +421,43 @@ def _parse_dataset(
         ),
         known_format,
     )
+
+
+def _validated_split(
+    data: dict[str, object],
+    format_known: bool,
+    format_value: str,
+    errors: _Errors,
+) -> str | None:
+    split = _str(data.get("split"), "dataset.split", errors, optional=True)
+    if split is None:
+        if (
+            data.get("split") is None
+            and "split" in data
+            and format_known
+            and format_value not in SPLIT_FORMATS
+        ):
+            errors.add(
+                "dataset.split",
+                f"is only valid for the {split_format_choices()} formats",
+                "remove split or use a benchmark format with splits",
+            )
+        return None
+    if format_known and format_value not in SPLIT_FORMATS:
+        errors.add(
+            "dataset.split",
+            f"is only valid for the {split_format_choices()} formats",
+            "remove split or use a benchmark format with splits",
+        )
+        return None
+    if not is_plain_file_name(split):
+        errors.add(
+            "dataset.split",
+            "must be a plain file name",
+            "use a split name such as test, dev, or train",
+        )
+        return None
+    return split
 
 
 def _validate_corpus_dataset(

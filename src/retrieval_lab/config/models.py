@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 from typing import Literal, TypeAlias, TypeVar
 
+from retrieval_lab._dataset_defaults import DEFAULT_SPLIT_BY_FORMAT
 from retrieval_lab.domain import JSONValue
 from retrieval_lab.domain._validation import (
     is_plain_file_name,
@@ -30,11 +31,7 @@ SPLIT_FORMATS = ("beir", "msmarco")
 
 
 def default_split_for(dataset_format: DatasetFormat) -> str | None:
-    from retrieval_lab.benchmarks import BEIR_DEFAULT_SPLIT, MSMARCO_DEFAULT_SPLIT
-
-    return {"beir": BEIR_DEFAULT_SPLIT, "msmarco": MSMARCO_DEFAULT_SPLIT}.get(
-        dataset_format
-    )
+    return DEFAULT_SPLIT_BY_FORMAT.get(dataset_format)
 
 
 def dataset_format_choices() -> str:

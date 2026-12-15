@@ -15,6 +15,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from retrieval_lab._dataset_defaults import BEIR_DEFAULT_SPLIT, MSMARCO_DEFAULT_SPLIT
 from retrieval_lab.datasets import EvaluationDataset
 from retrieval_lab.domain import Document, EvaluationQuery
 from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
@@ -60,10 +61,6 @@ class BenchmarkDataset:
                 self.excluded_query_ids, error_type=DatasetValidationError
             ),
         )
-
-
-BEIR_DEFAULT_SPLIT = "test"
-MSMARCO_DEFAULT_SPLIT = "train"
 
 
 def load_beir_dataset(

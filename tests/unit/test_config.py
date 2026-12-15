@@ -1638,12 +1638,18 @@ def test_load_config_non_mapping_dataset_still_reports_missing_corpus_path(
     assert "corpus.path: field is required" in message
 
 
-def test_load_config_benchmark_format_accepts_null_split(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("dataset_format", "relative_path"),
+    [("beir", "beir-mini"), ("msmarco", "msmarco-mini")],
+)
+def test_load_config_benchmark_format_accepts_null_split(
+    tmp_path: Path, dataset_format: str, relative_path: str
+) -> None:
     config = load_config(
         _write_benchmark_config(
             tmp_path,
-            dataset_format="beir",
-            dataset_path=_EXAMPLES_DIR / "beir-mini",
+            dataset_format=dataset_format,
+            dataset_path=_EXAMPLES_DIR / relative_path,
             split_yaml="null",
         )
     )

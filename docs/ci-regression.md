@@ -42,7 +42,10 @@ gate; result loading rejects malformed, duplicate-key, and non-finite JSON.
 
 Retriever, corpus, chunk, configuration, seed, runtime, run identity, and
 excluded query IDs are
-reported as experimental variables. They do not make otherwise matching runs
+reported as experimental variables. A run that records no
+`excluded_query_ids` counts as different from one that records an empty
+list, so a Python-API run that did not pass the parameter differs from a
+config run of the same benchmark in that field. They do not make otherwise matching runs
 incomparable, but changes should be recorded in the pull request that updates
 the baseline. The strict comparison fields are dataset hash, relevance level,
 metric version, top-k, query IDs, and per-query metric/cutoff shapes.
