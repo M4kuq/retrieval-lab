@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
@@ -1166,7 +1167,7 @@ def test_bootstrap_delta_rejects_unencodable_names(field_name: str) -> None:
     message = (
         f"BootstrapDelta.{field_name} contains text that cannot be encoded as UTF-8"
     )
-    with pytest.raises(EvaluationError, match=f"^{message}$"):
+    with pytest.raises(EvaluationError, match=f"^{re.escape(message)}$"):
         BootstrapDelta(**bad)  # type: ignore[arg-type]
 
 
