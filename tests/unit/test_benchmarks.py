@@ -610,16 +610,17 @@ def test_load_beir_dataset_reports_unreadable_file(
 def test_loaders_report_unusable_paths_as_dataset_errors(
     beir_dir: Path, msmarco_dir: Path
 ) -> None:
+    # Python 3.14 pathlib suppresses the OSError instead, so the loaders
+    # report the path as not found there; either message is acceptable.
+    unusable = "cannot access benchmark|not found"
     overlong_split = "a" * 256
-    with pytest.raises(
-        DatasetValidationError, match="cannot access benchmark directory"
-    ):
+    with pytest.raises(DatasetValidationError, match=unusable):
         load_beir_dataset("x" * 300)
-    with pytest.raises(DatasetValidationError, match="cannot access benchmark file"):
+    with pytest.raises(DatasetValidationError, match=unusable):
         load_beir_dataset(beir_dir, split=overlong_split)
-    with pytest.raises(DatasetValidationError, match="cannot access benchmark file"):
+    with pytest.raises(DatasetValidationError, match=unusable):
         load_msmarco_dataset(msmarco_dir, split=overlong_split)
-    with pytest.raises(DatasetValidationError, match="cannot access benchmark file"):
+    with pytest.raises(DatasetValidationError, match=unusable):
         load_natural_questions_dataset("x" * 300 + ".jsonl")
 
 
