@@ -80,13 +80,13 @@ def load_beir_dataset(
 
     _validate_split(split)
     root = Path(path)
-    if not root.is_dir():
+    if not _is_dir(root):
         raise DatasetValidationError(f"benchmark directory not found: {root}")
     corpus_path = root / "corpus.jsonl"
     queries_path = root / "queries.jsonl"
     qrels_path = root / "qrels" / f"{split}.tsv"
     for required in (corpus_path, queries_path, qrels_path):
-        if not required.is_file():
+        if not _is_file(required):
             raise DatasetValidationError(f"benchmark file not found: {required}")
 
     documents = _load_beir_corpus(corpus_path)
@@ -122,13 +122,13 @@ def load_msmarco_dataset(
 
     _validate_split(split)
     root = Path(path)
-    if not root.is_dir():
+    if not _is_dir(root):
         raise DatasetValidationError(f"benchmark directory not found: {root}")
     collection_path = root / "collection.tsv"
     queries_path = root / f"queries.{split}.tsv"
     qrels_path = root / f"qrels.{split}.tsv"
     for required in (collection_path, queries_path, qrels_path):
-        if not required.is_file():
+        if not _is_file(required):
             raise DatasetValidationError(f"benchmark file not found: {required}")
 
     documents = tuple(
@@ -167,7 +167,7 @@ def load_natural_questions_dataset(path: str | Path) -> BenchmarkDataset:
     """
 
     source = Path(path)
-    if not source.is_file():
+    if not _is_file(source):
         raise DatasetValidationError(f"benchmark file not found: {source}")
     documents: list[Document] = []
     queries: dict[str, str] = {}
@@ -207,6 +207,24 @@ def load_natural_questions_dataset(path: str | Path) -> BenchmarkDataset:
         grades_by_query,
         no_positive_message=f"no examples in {source} have a long answer",
     )
+
+
+def _is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError as exc:
+        raise DatasetValidationError(
+            f"cannot access benchmark directory {path}: {exc}"
+        ) from exc
+
+
+def _is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError as exc:
+        raise DatasetValidationError(
+            f"cannot access benchmark file {path}: {exc}"
+        ) from exc
 
 
 def _validate_split(split: str) -> None:
