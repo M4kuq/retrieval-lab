@@ -837,7 +837,7 @@ def test_compare_reports_excluded_query_id_difference(
     assert any(item["field"] == "excluded_query_ids" for item in differences)
 
 
-def test_compare_native_result_against_benchmark_result(
+def test_compare_benchmark_result_against_run_without_excluded_ids(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     config = _write_beir_config(tmp_path)

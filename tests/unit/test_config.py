@@ -2140,6 +2140,19 @@ def test_dataset_config_accepts_benchmark_formats(
     assert config.split is None
 
 
+@pytest.mark.parametrize("dataset_format", ["beir", "msmarco"])
+def test_dataset_config_accepts_non_default_split(
+    tmp_path: Path, dataset_format: str
+) -> None:
+    config = DatasetConfig(
+        path=tmp_path / "dataset",
+        format=dataset_format,  # type: ignore[arg-type]
+        split="dev",
+    )
+
+    assert config.split == "dev"
+
+
 @pytest.mark.parametrize("dataset_format", ["native_jsonl", "natural_questions"])
 def test_dataset_config_rejects_split_without_splits(
     tmp_path: Path, dataset_format: str

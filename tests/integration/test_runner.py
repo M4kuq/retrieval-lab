@@ -1495,6 +1495,23 @@ def test_runner_normalizes_excluded_query_id_list_to_manifest() -> None:
     assert result.manifest["excluded_query_ids"] == ["q-8", "q-9"]
 
 
+def test_from_config_without_split_default_raises_configuration_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "retrieval_lab.config.models.default_split_for", lambda _format: None
+    )
+    config_path = _benchmark_config_path(
+        tmp_path,
+        dataset_format="beir",
+        dataset_path=_EXAMPLES_DIR / "beir-mini",
+        split=None,
+    )
+
+    with pytest.raises(ConfigurationError, match=r"dataset\.split has no default"):
+        EvaluationRunner.from_config(config_path)
+
+
 def test_from_dataset_rejects_excluded_ids_overlapping_queries() -> None:
     benchmark = load_beir_dataset(_EXAMPLES_DIR / "beir-mini")
 
@@ -1533,7 +1550,7 @@ def test_from_config_missing_benchmark_path_raises_dataset_error(
     )
 
     with pytest.raises(DatasetValidationError):
-        EvaluationRunner.from_config(load_config(config_path)).run()
+        EvaluationRunner.from_config(load_config(config_path))
 
 
 def test_config_benchmark_with_quality_gate_and_cache_dir(tmp_path: Path) -> None:

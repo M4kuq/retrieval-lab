@@ -10,7 +10,7 @@ from dataclasses import replace
 from importlib import metadata as importlib_metadata
 from pathlib import Path
 from time import perf_counter_ns
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from retrieval_lab.artifacts.cache import (
     CACHE_MAX_BYTES,
@@ -901,9 +901,13 @@ def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
 
     if dataset.format in ("beir", "msmarco"):
         split = effective_split_for(dataset)
+        if split is None:
+            raise ConfigurationError(
+                f"dataset.split has no default for the '{dataset.format}' format"
+            )
         if dataset.format == "beir":
-            return load_beir_dataset(dataset.path, split=cast(str, split))
-        return load_msmarco_dataset(dataset.path, split=cast(str, split))
+            return load_beir_dataset(dataset.path, split=split)
+        return load_msmarco_dataset(dataset.path, split=split)
     if dataset.format == "natural_questions":
         return load_natural_questions_dataset(dataset.path)
     raise ConfigurationError(f"dataset.format must be {dataset_format_choices()}")
