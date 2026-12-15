@@ -23,11 +23,13 @@ Versioning once the first public release is published.
   `excluded_query_ids` are recorded in the run manifest instead of
   being dropped, and the Python API records them the same way through
   the new `excluded_query_ids` parameter of `EvaluationRunner` and
-  `EvaluationRunner.from_dataset`. `schema_version` remains 1, and a ready-to-run
-  example ships as `examples/beir-config.yaml`. A split is recorded
-  in the normalized settings only when one is set, so existing
-  native configurations keep identical manifest `config` sections
-  and run IDs.
+  `EvaluationRunner.from_dataset` (precomputed-result evaluation does
+  not take the parameter). `schema_version` remains 1, and a ready-to-run
+  example ships as `examples/beir-config.yaml`. For `beir` and
+  `msmarco` the effective split is resolved into the dataset record
+  (`test` / `train` when omitted), so equivalent configurations share
+  one manifest `config` section; existing native configurations keep
+  identical manifest `config` sections and run IDs.
 
 - Machine-readable run comparison serialization: `RunComparison.to_dict()`,
   `to_json()`, and `save_json(path)` serialize the complete comparison —

@@ -1402,7 +1402,10 @@ def test_config_benchmark_formats_match_direct_loader_runs(
     assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
     assert direct.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
     assert result.manifest["config"]["dataset"]["format"] == dataset_format  # type: ignore[index]
-    assert result.manifest["config"]["dataset"].get("split") == split  # type: ignore[index, union-attr]
+    expected_split = split
+    if expected_split is None:
+        expected_split = {"beir": "test", "msmarco": "train"}.get(dataset_format)
+    assert result.manifest["config"]["dataset"].get("split") == expected_split  # type: ignore[index, union-attr]
 
 
 @pytest.mark.parametrize("excluded", [(42,), ("",), ("q1", "q1"), "q1", {"q1"}, 42])
@@ -1490,6 +1493,35 @@ def test_runner_normalizes_excluded_query_id_list_to_manifest() -> None:
     ).run()
 
     assert result.manifest["excluded_query_ids"] == ["q-8", "q-9"]
+
+
+@pytest.mark.parametrize(
+    ("dataset_format", "relative_path", "expected_queries"),
+    [("beir", "beir-mini", 2), ("msmarco", "msmarco-mini", 2)],
+)
+def test_from_config_bypassed_none_split_uses_loader_default(
+    dataset_format: str, relative_path: str, expected_queries: int
+) -> None:
+    from retrieval_lab.config import (
+        CorpusConfig,
+        DatasetConfig,
+        RetrievalConfig,
+        RetrieverConfig,
+    )
+
+    config = RetrievalConfig(
+        dataset=DatasetConfig(
+            path=_EXAMPLES_DIR / relative_path,
+            format=dataset_format,  # type: ignore[arg-type]
+        ),
+        corpus=CorpusConfig(),
+        retrievers=(RetrieverConfig(name="keyword"),),
+    )
+    object.__setattr__(config.dataset, "split", None)
+
+    result = EvaluationRunner.from_config(config).run()
+
+    assert len(result.query_results["keyword"]) == expected_queries
 
 
 def test_config_msmarco_non_default_split_matches_direct_loader(

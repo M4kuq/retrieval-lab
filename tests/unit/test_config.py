@@ -1616,7 +1616,7 @@ def test_load_config_benchmark_format_accepts_null_split(tmp_path: Path) -> None
         )
     )
 
-    assert config.dataset.split is None
+    assert config.dataset.split == "test"
 
 
 def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> None:
@@ -2015,9 +2015,12 @@ def test_load_config_unknown_format_with_split_keeps_aggregated_errors(
     assert "dataset.split is only valid" not in message
 
 
-@pytest.mark.parametrize("dataset_format", ["beir", "msmarco", "natural_questions"])
+@pytest.mark.parametrize(
+    ("dataset_format", "expected_split"),
+    [("beir", "test"), ("msmarco", "train"), ("natural_questions", None)],
+)
 def test_dataset_config_accepts_benchmark_formats(
-    tmp_path: Path, dataset_format: str
+    tmp_path: Path, dataset_format: str, expected_split: str | None
 ) -> None:
     config = DatasetConfig(
         path=tmp_path / "dataset",
@@ -2025,7 +2028,7 @@ def test_dataset_config_accepts_benchmark_formats(
     )
 
     assert config.format == dataset_format
-    assert config.split is None
+    assert config.split == expected_split
 
 
 @pytest.mark.parametrize("dataset_format", ["native_jsonl", "natural_questions"])
@@ -2105,7 +2108,16 @@ def test_retrieval_config_benchmark_corpus_rules(
     config = _direct_config(tmp_path, corpus=CorpusConfig(), dataset=benchmark_dataset)
     assert config.corpus.path is None
     assert config.normalized_settings()["corpus"]["path"] is None  # type: ignore[index]
-    assert "split" not in config.normalized_settings()["dataset"]  # type: ignore[operator]
+    expected_split = {"beir": "test", "msmarco": "train"}.get(dataset_format)
+    if expected_split is None:
+        assert "split" not in config.normalized_settings()["dataset"]  # type: ignore[operator]
+    else:
+        assert config.normalized_settings()["dataset"]["split"] == expected_split  # type: ignore[index]
+
+    empty_include = _direct_config(
+        tmp_path, corpus=CorpusConfig(include=()), dataset=benchmark_dataset
+    )
+    assert empty_include.corpus.include == ()
 
     with pytest.raises(ConfigurationError, match=r"corpus\.path is required"):
         _direct_config(tmp_path, corpus=CorpusConfig())

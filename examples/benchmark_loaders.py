@@ -22,7 +22,10 @@ result = EvaluationRunner.from_dataset(
     strategies=("keyword", "bm25"),
     top_k=(1, 3),
     seed=42,
+    excluded_query_ids=benchmark.excluded_query_ids,
 ).run()
+
+assert result.manifest["excluded_query_ids"] == ["q3"]
 
 assert set(result.metrics) == {"keyword", "bm25"}
 

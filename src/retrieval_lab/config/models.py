@@ -251,6 +251,10 @@ class DatasetConfig:
             _non_empty(self.split, "dataset.split")
             if not is_plain_file_name(self.split):
                 raise ConfigurationError("dataset.split must be a plain file name")
+        elif self.format == "beir":
+            object.__setattr__(self, "split", "test")
+        elif self.format == "msmarco":
+            object.__setattr__(self, "split", "train")
 
 
 @dataclass(frozen=True)
