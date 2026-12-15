@@ -122,6 +122,30 @@ def test_retrieved_query_result_rejects_unhashable_identifiers() -> None:
         RetrievedQueryResult("q-1", ["doc-a", "doc-a", _UnhashableString("doc-b")])
 
 
+@pytest.mark.parametrize(
+    ("identifiers", "index"),
+    [
+        (["\ud800bad"], 0),
+        (["doc-a", "\ud800bad"], 1),
+    ],
+)
+def test_retrieved_query_result_rejects_unencodable_identifiers(
+    identifiers: list[str], index: int
+) -> None:
+    message = (
+        f"RetrievedQueryResult.retrieved_document_ids[{index}] contains text "
+        "that cannot be encoded as UTF-8"
+    )
+    with pytest.raises(RetrieverContractError, match=f"^{re.escape(message)}$"):
+        RetrievedQueryResult("q-1", identifiers)
+
+
+def test_retrieved_query_result_accepts_non_ascii_identifiers() -> None:
+    result = RetrievedQueryResult("q-1", ["文書-a", "doc-b"])
+
+    assert result.retrieved_document_ids == ("文書-a", "doc-b")
+
+
 def test_evaluate_results_rejects_unhashable_query_ids() -> None:
     message = "RetrievedQueryResult.query_id must be a non-empty string"
     with pytest.raises(

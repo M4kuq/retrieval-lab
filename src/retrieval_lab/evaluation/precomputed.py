@@ -61,13 +61,15 @@ class RetrievedQueryResult:
             )
 
         normalized = tuple(retrieved_document_ids)
-        if any(
-            not isinstance(identifier, str) or not identifier.strip()
-            for identifier in normalized
-        ):
-            raise RetrieverContractError(
-                "RetrievedQueryResult.retrieved_document_ids must contain only "
-                "non-empty strings"
+        for index, identifier in enumerate(normalized):
+            require_non_empty_string(
+                identifier,
+                field_name=(f"RetrievedQueryResult.retrieved_document_ids[{index}]"),
+                error_type=RetrieverContractError,
+                message=(
+                    "RetrievedQueryResult.retrieved_document_ids must contain "
+                    "only non-empty strings"
+                ),
             )
         unique = has_unique_items(
             normalized,
