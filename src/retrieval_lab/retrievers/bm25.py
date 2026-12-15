@@ -379,6 +379,10 @@ def _callable_identity(value: Tokenizer, *, explicit: str | None) -> str:
             separators=(",", ":"),
         ).encode("utf-8")
     except UnicodeEncodeError as exc:
+        if explicit is not None:
+            raise RetrieverContractError(
+                "tokenizer_identity contains text that cannot be encoded as UTF-8"
+            ) from exc
         raise RetrieverContractError(
             "custom tokenizer identity cannot be derived safely; pass a stable "
             "tokenizer_identity"

@@ -309,11 +309,23 @@ def test_custom_callable_object_requires_explicit_identity() -> None:
 
 
 def test_custom_tokenizer_identity_rejects_unencodable_identity() -> None:
-    with pytest.raises(RetrieverContractError, match="tokenizer_identity"):
+    with pytest.raises(RetrieverContractError, match="cannot be encoded as UTF-8"):
         BM25Retriever(
             tokenizer=lambda value: value.split(),
             tokenizer_identity="bad\ud800identity",
         )
+
+
+def test_custom_tokenizer_identity_rejects_unencodable_referenced_global() -> None:
+    source = "def tokenizer(value):\n    return value.split(MARKER)\n"
+    namespace: dict[str, object] = {
+        "__name__": "surrogate_tokenizer_module",
+        "MARKER": "\ud800",
+    }
+    exec(source, namespace)
+
+    with pytest.raises(RetrieverContractError, match="tokenizer_identity"):
+        BM25Retriever(tokenizer=namespace["tokenizer"])  # type: ignore[arg-type]
 
 
 def test_tokenizer_identity_is_validated_and_only_applies_to_custom_tokenizer() -> None:
