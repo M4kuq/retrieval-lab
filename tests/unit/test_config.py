@@ -1877,7 +1877,7 @@ def test_load_config_null_format_with_split_is_rejected(tmp_path: Path) -> None:
         corpus_lines=("  path: docs",),
     )
 
-    with pytest.raises(ConfigurationError, match=r"dataset\.split is only valid"):
+    with pytest.raises(ConfigurationError, match=r"dataset\.split: is only valid"):
         load_config(path)
 
 
