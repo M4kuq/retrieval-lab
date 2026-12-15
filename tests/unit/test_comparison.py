@@ -1180,6 +1180,61 @@ def test_bootstrap_delta_accepts_non_ascii_names() -> None:
     assert delta.metric == "再現率"
 
 
+def test_bootstrap_delta_to_dict_matches_values() -> None:
+    delta = BootstrapDelta(**_bootstrap_delta_kwargs())  # type: ignore[arg-type]
+
+    payload = delta.to_dict()
+
+    assert payload == {
+        "ci_lower": 0.4,
+        "ci_upper": 0.6,
+        "confidence_level": 0.95,
+        "cutoff": 1,
+        "direction": "higher_is_better",
+        "metric": "recall",
+        "observed_delta": 0.5,
+        "p_value": 0.01,
+        "query_count": 3,
+        "resamples": 1000,
+        "retriever": "bm25",
+        "seed": 42,
+        "significant": True,
+    }
+    assert list(payload) == sorted(payload)
+
+
+def test_bootstrap_delta_to_dict_with_cutoff_none() -> None:
+    values = _bootstrap_delta_kwargs()
+    values["cutoff"] = None
+    delta = BootstrapDelta(**values)  # type: ignore[arg-type]
+
+    assert delta.to_dict()["cutoff"] is None
+
+
+def test_bootstrap_delta_to_dict_is_json_serializable_utf8() -> None:
+    values = _bootstrap_delta_kwargs()
+    values.update({"retriever": "検索-bm25", "metric": "再現率"})
+    delta = BootstrapDelta(**values)  # type: ignore[arg-type]
+
+    payload = delta.to_dict()
+    encoded = json.dumps(payload, allow_nan=False, ensure_ascii=False).encode("utf-8")
+
+    assert json.loads(encoded.decode("utf-8")) == payload
+    assert payload["retriever"] == "検索-bm25"
+    assert payload["metric"] == "再現率"
+
+
+def test_bootstrap_metric_delta_result_to_dict() -> None:
+    result = bootstrap_metric_delta(_bootstrap_comparison([0.5, 0.5, 0.5]))
+
+    payload = result.to_dict()
+
+    assert payload["retriever"] == result.retriever
+    assert payload["observed_delta"] == result.observed_delta
+    assert payload["ci_lower"] == result.ci_lower
+    assert payload["significant"] == result.significant
+
+
 def test_bootstrap_exact_percentile_positions_use_order_statistics() -> None:
     # 41 resamples at confidence 0.75 put both quantile positions on
     # exact sorted indices (0.125 * 40 == 5.0 and 0.875 * 40 == 35.0 in

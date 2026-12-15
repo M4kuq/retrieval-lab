@@ -1279,6 +1279,25 @@ class BootstrapDelta:
         if self.significant != (self.ci_lower > 0.0 or self.ci_upper < 0.0):
             raise EvaluationError("BootstrapDelta.significant is inconsistent")
 
+    def to_dict(self) -> dict[str, JSONValue]:
+        """Return the machine-readable bootstrap delta representation."""
+
+        return {
+            "ci_lower": self.ci_lower,
+            "ci_upper": self.ci_upper,
+            "confidence_level": self.confidence_level,
+            "cutoff": self.cutoff,
+            "direction": self.direction,
+            "metric": self.metric,
+            "observed_delta": self.observed_delta,
+            "p_value": self.p_value,
+            "query_count": self.query_count,
+            "resamples": self.resamples,
+            "retriever": self.retriever,
+            "seed": self.seed,
+            "significant": self.significant,
+        }
+
 
 def bootstrap_metric_delta(
     comparison: MetricComparison,

@@ -9,6 +9,12 @@ Versioning once the first public release is published.
 
 ### Added
 
+- `BootstrapDelta.to_dict()`: the bootstrap result returned by
+  `bootstrap_metric_delta()` now exposes the same machine-readable
+  representation as the other comparison records, with every field
+  (including a `None` cutoff) in sorted-key form ready for JSON
+  serialization.
+
 - Ready-to-run MS MARCO and Natural Questions configuration examples:
   `examples/msmarco-config.yaml` runs the bundled
   `examples/msmarco-mini` dataset (split `train`), and
