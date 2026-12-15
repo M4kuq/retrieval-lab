@@ -1505,17 +1505,20 @@ def test_from_config_bypassed_none_split_uses_loader_default(
     from retrieval_lab.config import (
         CorpusConfig,
         DatasetConfig,
+        EvaluationConfig,
         KeywordRetrieverConfig,
         RetrievalConfig,
     )
 
     config = RetrievalConfig(
+        schema_version=1,
         dataset=DatasetConfig(
             path=_EXAMPLES_DIR / relative_path,
             format=dataset_format,  # type: ignore[arg-type]
         ),
         corpus=CorpusConfig(),
         retrievers=(KeywordRetrieverConfig(name="keyword"),),
+        evaluation=EvaluationConfig(top_k=(1, 3)),
     )
     object.__setattr__(config.dataset, "split", None)
 
