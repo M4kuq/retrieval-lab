@@ -1159,6 +1159,26 @@ def test_bootstrap_delta_rejects_invalid_fields(
         BootstrapDelta(**bad)  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("field_name", ["retriever", "metric"])
+def test_bootstrap_delta_rejects_unencodable_names(field_name: str) -> None:
+    bad = _bootstrap_delta_kwargs()
+    bad[field_name] = "\ud800bad"
+    message = (
+        f"BootstrapDelta.{field_name} contains text that cannot be encoded as UTF-8"
+    )
+    with pytest.raises(EvaluationError, match=f"^{message}$"):
+        BootstrapDelta(**bad)  # type: ignore[arg-type]
+
+
+def test_bootstrap_delta_accepts_non_ascii_names() -> None:
+    values = _bootstrap_delta_kwargs()
+    values.update({"retriever": "検索-bm25", "metric": "再現率"})
+    delta = BootstrapDelta(**values)  # type: ignore[arg-type]
+
+    assert delta.retriever == "検索-bm25"
+    assert delta.metric == "再現率"
+
+
 def test_bootstrap_exact_percentile_positions_use_order_statistics() -> None:
     # 41 resamples at confidence 0.75 put both quantile positions on
     # exact sorted indices (0.125 * 40 == 5.0 and 0.875 * 40 == 35.0 in
