@@ -13,7 +13,10 @@ from typing import Literal, cast
 
 from retrieval_lab.domain import EvaluationResult, JSONValue, QueryEvaluation
 from retrieval_lab.domain._validation import finite_float as _finite
-from retrieval_lab.domain._validation import require_ranged_float
+from retrieval_lab.domain._validation import (
+    require_non_empty_string,
+    require_ranged_float,
+)
 from retrieval_lab.exceptions import EvaluationError, IncomparableRunError
 
 MetricDirection = Literal["higher_is_better", "lower_is_better"]
@@ -1223,9 +1226,12 @@ class BootstrapDelta:
 
     def __post_init__(self) -> None:
         for field_name in ("retriever", "metric"):
-            value = getattr(self, field_name)
-            if not isinstance(value, str) or not value.strip():
-                raise EvaluationError(f"BootstrapDelta.{field_name} must be non-empty")
+            require_non_empty_string(
+                getattr(self, field_name),
+                field_name=f"BootstrapDelta.{field_name}",
+                error_type=EvaluationError,
+                message=f"BootstrapDelta.{field_name} must be non-empty",
+            )
         if self.cutoff is not None and (
             isinstance(self.cutoff, bool)
             or not isinstance(self.cutoff, int)
