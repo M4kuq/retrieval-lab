@@ -218,17 +218,19 @@ def test_load_config_rejects_unusable_corpus_path(tmp_path: Path) -> None:
         load_config(path)
 
 
-def test_load_config_rejects_unresolvable_corpus_path(tmp_path: Path) -> None:
-    try:
-        (tmp_path / "loop-a").symlink_to("loop-b")
-        (tmp_path / "loop-b").symlink_to("loop-a")
-    except OSError:
-        pytest.skip("symlinks are unavailable")
+def test_load_config_rejects_unresolvable_corpus_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     path = _write_fixture(tmp_path)
-    path.write_text(
-        path.read_text(encoding="utf-8").replace("path: docs", "path: loop-a"),
-        encoding="utf-8",
-    )
+    corpus_dir = tmp_path / "docs"
+    original_resolve = Path.resolve
+
+    def failing_resolve(self: Path, strict: bool = False) -> Path:
+        if self == corpus_dir:
+            raise OSError("cannot resolve corpus path")
+        return original_resolve(self, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", failing_resolve)
     with pytest.raises(
         ConfigurationError, match=r"corpus\.path: must be a usable path"
     ):
