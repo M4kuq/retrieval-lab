@@ -349,6 +349,11 @@ def test_load_beir_dataset_rejects_all_unjudged(tmp_path: Path) -> None:
             id="empty-excluded-id",
         ),
         pytest.param(
+            ((Document("d1", "body"),), _dataset(), ("   ",)),
+            "non-empty strings",
+            id="whitespace-excluded-id",
+        ),
+        pytest.param(
             ((Document("d1", "body"),), _dataset(), (7,)),
             "non-empty strings",
             id="non-string-excluded-id",
@@ -584,6 +589,22 @@ def test_load_beir_dataset_rejects_records_without_usable_ids(
         DatasetValidationError, match="record _id must be a non-empty string"
     ):
         load_beir_dataset(root)
+
+
+def test_load_beir_dataset_reports_unreadable_file(
+    beir_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corpus_path = beir_dir / "corpus.jsonl"
+    original_read_bytes = Path.read_bytes
+
+    def failing_read_bytes(self: Path) -> bytes:
+        if self == corpus_path:
+            raise PermissionError(13, "Permission denied", str(self))
+        return original_read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", failing_read_bytes)
+    with pytest.raises(DatasetValidationError, match="cannot read benchmark file"):
+        load_beir_dataset(beir_dir)
 
 
 def _write_msmarco(

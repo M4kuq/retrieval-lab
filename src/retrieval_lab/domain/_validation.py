@@ -70,7 +70,7 @@ def require_unique_excluded_query_ids(
         fail(error_type, "excluded query IDs must be a sequence of strings")
     result: list[str] = []
     for query_id in values:
-        if not isinstance(query_id, str) or not query_id:
+        if not isinstance(query_id, str) or not query_id.strip():
             fail(error_type, "excluded query IDs must be non-empty strings")
         result.append(query_id)
     if len(set(result)) != len(result):

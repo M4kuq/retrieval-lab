@@ -504,7 +504,12 @@ def _jsonl_records(path: Path) -> list[tuple[int, dict[str, object]]]:
 
 
 def _iter_lines(path: Path) -> list[tuple[int, str]]:
-    pieces = path.read_bytes().split(b"\n")
+    try:
+        pieces = path.read_bytes().split(b"\n")
+    except OSError as exc:
+        raise DatasetValidationError(
+            f"cannot read benchmark file {path}: {exc}"
+        ) from exc
     lines: list[tuple[int, str]] = []
     for line_number, piece in enumerate(pieces, start=1):
         if line_number == len(pieces) and not piece:
