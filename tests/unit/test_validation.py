@@ -177,7 +177,17 @@ def test_require_unique_excluded_query_ids_rejects_unencodable_id() -> None:
         require_unique_excluded_query_ids(["\ud800bad"], error_type=EvaluationError)
 
 
+def test_require_unique_excluded_query_ids_reports_unencodable_index() -> None:
+    with pytest.raises(
+        EvaluationError,
+        match=r"excluded_query_ids\[1\] contains text that cannot be encoded as UTF-8",
+    ):
+        require_unique_excluded_query_ids(
+            ["q-1", "\ud800bad"], error_type=EvaluationError
+        )
+
+
 def test_require_unique_excluded_query_ids_accepts_encodable_ids() -> None:
     assert require_unique_excluded_query_ids(
-        ["q-1", "q-2"], error_type=EvaluationError
-    ) == ("q-1", "q-2")
+        ["q-1", "q-2", "q-日本語"], error_type=EvaluationError
+    ) == ("q-1", "q-2", "q-日本語")
