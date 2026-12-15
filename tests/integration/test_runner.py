@@ -1486,7 +1486,7 @@ def test_runner_normalizes_excluded_query_id_list_to_manifest() -> None:
         documents=_valid_documents(),
         queries=_valid_queries(),
         retrievers=[KeywordRetriever()],
-        excluded_query_ids=["q-8", "q-9"],  # type: ignore[arg-type]
+        excluded_query_ids=["q-8", "q-9"],
     ).run()
 
     assert result.manifest["excluded_query_ids"] == ["q-8", "q-9"]

@@ -227,7 +227,7 @@ cut.
   layer: split names with leading or trailing whitespace, containing
   a colon or other Windows-invalid characters (`<>"|?*`), ending in
   a dot, containing non-printable characters, or matching a Windows
-  reserved device name (`CON`, `NUL`, `COM1`, …) are now rejected
+  reserved device name (`CON`, `NUL`, `COM0`, …) are now rejected
   with `DatasetValidationError` instead of failing later as a
   missing file (a colon could otherwise form a drive-relative path
   on Windows).

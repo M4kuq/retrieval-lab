@@ -462,6 +462,8 @@ def _validate_corpus_dataset(
     path_supplied = corpus_map is not None and "path" in corpus_map
     raw_path = corpus_map.get("path") if corpus_map is not None else None
     if format_value is None:
+        if path_supplied and raw_path is None:
+            errors.add("corpus.path", "must be a non-empty string")
         return
     if format_value in BENCHMARK_FORMATS:
         if corpus.path is not None or (path_supplied and raw_path is None):

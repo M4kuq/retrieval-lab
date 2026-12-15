@@ -40,7 +40,7 @@ def require_non_empty_string(
 
 
 _RESERVED_FILE_NAMES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
-    f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in range(1, 10)
+    f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in range(10)
 }
 _SUPERSCRIPT_DIGITS = str.maketrans("¹²³", "123")
 

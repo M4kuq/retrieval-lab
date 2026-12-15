@@ -601,6 +601,13 @@ def _variable_issues(
         candidate_value: object = (
             candidate.run_id if field == "run_id" else _manifest_value(candidate, field)
         )
+        if (
+            field == "excluded_query_ids"
+            and isinstance(baseline_value, list)
+            and isinstance(candidate_value, list)
+        ):
+            baseline_value = sorted(baseline_value)
+            candidate_value = sorted(candidate_value)
         if baseline_value != candidate_value:
             differences.append(
                 ComparabilityIssue(

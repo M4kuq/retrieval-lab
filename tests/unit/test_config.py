@@ -1913,6 +1913,24 @@ def test_load_config_native_format_requires_path_with_empty_corpus_block(
         load_config(path)
 
 
+def test_load_config_unknown_format_still_reports_null_corpus_path(
+    tmp_path: Path,
+) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="csv",
+        dataset_path=Path("eval.jsonl"),
+        corpus_lines=("  path: null",),
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "dataset.format" in message
+    assert "corpus.path: must be a non-empty string" in message
+
+
 def test_load_config_non_string_format_does_not_add_corpus_error(
     tmp_path: Path,
 ) -> None:
@@ -2042,6 +2060,7 @@ def test_dataset_config_rejects_split_without_splits(
         "nul",
         "CONIN$",
         "COM¹",
+        "COM0",
         "CON .x",
         42,
     ],

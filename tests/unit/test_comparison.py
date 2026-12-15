@@ -265,6 +265,21 @@ def test_excluded_query_ids_are_an_experimental_variable() -> None:
     assert not check_comparability(baseline, same).variable_differences
 
 
+def test_excluded_query_id_order_is_not_an_experimental_variable() -> None:
+    baseline = _result(
+        {"bm25": (0.2, 0.4, 0.6)}, manifest={"excluded_query_ids": ["q9", "q8"]}
+    )
+    candidate = _result(
+        {"bm25": (0.2, 0.4, 0.6)}, manifest={"excluded_query_ids": ["q8", "q9"]}
+    )
+
+    report = check_comparability(baseline, candidate)
+
+    assert not any(
+        item.field == "excluded_query_ids" for item in report.variable_differences
+    )
+
+
 def test_missing_excluded_query_ids_differ_from_empty_list() -> None:
     baseline = _result({"bm25": (0.2, 0.4, 0.6)}, manifest={})
     candidate = _result({"bm25": (0.2, 0.4, 0.6)}, manifest={"excluded_query_ids": []})
