@@ -1428,9 +1428,9 @@ def _write_benchmark_config(
 @pytest.mark.parametrize(
     ("dataset_format", "relative_path", "split_yaml", "expected_split"),
     [
-        ("beir", "beir-mini", None, None),
+        ("beir", "beir-mini", None, "test"),
         ("beir", "beir-mini", "test", "test"),
-        ("msmarco", "msmarco-mini", None, None),
+        ("msmarco", "msmarco-mini", None, "train"),
         ("msmarco", "msmarco-mini", "train", "train"),
         ("natural_questions", "nq-mini.jsonl", None, None),
     ],
