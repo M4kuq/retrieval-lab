@@ -219,6 +219,14 @@ class EvaluationRunner:
                 relevance_level=config.dataset.relevance_level,
             )
         else:
+            if config.corpus.path is not None:
+                raise ConfigurationError(
+                    "corpus.path must not be set for benchmark dataset formats"
+                )
+            if config.corpus.include:
+                raise ConfigurationError(
+                    "corpus.include must be empty for benchmark dataset formats"
+                )
             benchmark = _load_benchmark_dataset(config.dataset)
             documents = benchmark.documents
             dataset = benchmark.dataset

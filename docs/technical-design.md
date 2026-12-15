@@ -348,6 +348,8 @@ report:
 
 なお `corpus.include` の扱いは層で異なる。YAML ローダーはベンチマーク形式で `include` キーが存在すること自体を検証エラーにするが、typed API では空の `include` がデフォルトと区別できないため、非空の場合のみ検証エラーになる。同様に `dataset.split` でも、YAML で `split: null` を明示すると「キー自体は指定された」ものとして split を取らない形式では検証エラーになるが、typed API の `DatasetConfig(split=None)` は全形式でデフォルトとして受け付ける。なお `dataset.format: null` は従来通り省略として扱い、`native_jsonl` に倒れる。
 
+YAML ローダーのエラー集約では、形式に依存する検証は形式が確定した場合にだけ行う。未知または文字列でない `dataset.format` では `corpus` / `split` の形式依存エラーを追加しない（形式自体のエラーで読み込みは止まる）。ただし明示された `corpus.path: null` は形式に依存しないため常時報告する。`dataset` ブロック自体が欠けている、またはマッピングでない場合は、コーパス側の扱いは `native_jsonl` と同じにする（欠けた `corpus.path` を報告する）。
+
 E5系のようにquery/document prefixを要求するモデルがあるため、Dense設定は両方のpromptを明示的に持つ。モデル名だけから暗黙推論してよいのは既知モデル用presetを選んだ場合だけとし、実際に使ったpromptをmanifestへ残す。
 
 Hybridは、各sourceから最終表示件数より広い `candidate_k` を取得してからRRFする。`candidate_k` は全sourceで共通にし、`max(top_k)` 未満を設定した場合は検証エラーとする。さらにRunnerは、評価深度（`max(max(top_k), クエリごとの正解数の最大値)`）未満の `candidate_k` を構築時に検証エラーとする。

@@ -1960,6 +1960,27 @@ def test_load_config_rejects_null_corpus_block(tmp_path: Path) -> None:
     assert "field is required" not in message
 
 
+def test_runner_rejects_benchmark_config_with_bypassed_corpus_settings(
+    tmp_path: Path,
+) -> None:
+    config = _direct_config(
+        tmp_path,
+        corpus=CorpusConfig(),
+        dataset=DatasetConfig(
+            path=_EXAMPLES_DIR / "beir-mini",
+            format="beir",
+        ),
+    )
+    object.__setattr__(config.corpus, "path", tmp_path / "docs")
+    with pytest.raises(ConfigurationError, match=r"corpus\.path must not be set"):
+        EvaluationRunner.from_config(config)
+
+    object.__setattr__(config.corpus, "path", None)
+    object.__setattr__(config.corpus, "include", ("**/*.txt",))
+    with pytest.raises(ConfigurationError, match=r"corpus\.include must be empty"):
+        EvaluationRunner.from_config(config)
+
+
 def test_runner_rejects_native_config_with_bypassed_corpus_path(
     tmp_path: Path,
 ) -> None:
