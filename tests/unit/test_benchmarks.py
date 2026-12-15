@@ -611,6 +611,10 @@ def test_loaders_report_unusable_paths_as_dataset_errors(
     beir_dir: Path, msmarco_dir: Path
 ) -> None:
     overlong_split = "a" * 256
+    with pytest.raises(
+        DatasetValidationError, match="cannot access benchmark directory"
+    ):
+        load_beir_dataset("x" * 300)
     with pytest.raises(DatasetValidationError, match="cannot access benchmark file"):
         load_beir_dataset(beir_dir, split=overlong_split)
     with pytest.raises(DatasetValidationError, match="cannot access benchmark file"):
