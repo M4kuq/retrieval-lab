@@ -520,7 +520,9 @@ and best/worst query extremes — in the same canonical JSON form as
 newline, and an atomic write that creates parent directories. The nested
 records (`ComparabilityReport`, `ComparabilityIssue`, `MetricComparison`,
 `MetricDelta`, and `QueryDeltaExtreme`) each expose the `to_dict()` used to
-build that form. Serialization is one-way: there is no `from_dict()` for
+build that form. `BootstrapDelta`, the standalone result of
+`bootstrap_metric_delta()`, likewise exposes `to_dict()` with all of its
+fields. Serialization is one-way: there is no `from_dict()` for
 comparison results.
 
 `summary()` returns deterministic plain text and never prints. `to_summary_csv()`
