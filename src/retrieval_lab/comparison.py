@@ -95,10 +95,13 @@ class ComparabilityIssue:
     blocking: bool = True
 
     def __post_init__(self) -> None:
-        if not isinstance(self.field, str) or not self.field.strip():
-            raise EvaluationError("ComparabilityIssue.field must be non-empty")
-        if not isinstance(self.reason, str) or not self.reason.strip():
-            raise EvaluationError("ComparabilityIssue.reason must be non-empty")
+        for field_name in ("field", "reason"):
+            require_non_empty_string(
+                getattr(self, field_name),
+                field_name=f"ComparabilityIssue.{field_name}",
+                error_type=EvaluationError,
+                message=f"ComparabilityIssue.{field_name} must be non-empty",
+            )
         if not isinstance(self.blocking, bool):
             raise EvaluationError("ComparabilityIssue.blocking must be boolean")
 
@@ -151,9 +154,12 @@ class ComparabilityReport:
             "removed_retrievers",
         ):
             values = tuple(getattr(self, field_name))
-            if any(not isinstance(value, str) or not value.strip() for value in values):
-                raise EvaluationError(
-                    f"ComparabilityReport.{field_name} must contain names"
+            for value in values:
+                require_non_empty_string(
+                    value,
+                    field_name=f"ComparabilityReport.{field_name}",
+                    error_type=EvaluationError,
+                    message=f"ComparabilityReport.{field_name} must contain names",
                 )
             object.__setattr__(self, field_name, tuple(sorted(set(values))))
 
@@ -204,8 +210,12 @@ class QueryDeltaExtreme:
     directional_delta: float
 
     def __post_init__(self) -> None:
-        if not isinstance(self.query_id, str) or not self.query_id.strip():
-            raise EvaluationError("QueryDeltaExtreme.query_id must be non-empty")
+        require_non_empty_string(
+            self.query_id,
+            field_name="QueryDeltaExtreme.query_id",
+            error_type=EvaluationError,
+            message="QueryDeltaExtreme.query_id must be non-empty",
+        )
         object.__setattr__(self, "delta", _finite(self.delta, "query delta"))
         object.__setattr__(
             self,
@@ -241,9 +251,12 @@ class MetricDelta:
 
     def __post_init__(self) -> None:
         for field_name in ("retriever", "metric"):
-            value = getattr(self, field_name)
-            if not isinstance(value, str) or not value.strip():
-                raise EvaluationError(f"MetricDelta.{field_name} must be non-empty")
+            require_non_empty_string(
+                getattr(self, field_name),
+                field_name=f"MetricDelta.{field_name}",
+                error_type=EvaluationError,
+                message=f"MetricDelta.{field_name} must be non-empty",
+            )
         if self.cutoff is not None and (
             isinstance(self.cutoff, bool)
             or not isinstance(self.cutoff, int)
@@ -272,10 +285,13 @@ class MetricDelta:
             raise EvaluationError("MetricDelta.classification is invalid")
         if self.direction not in ("higher_is_better", "lower_is_better"):
             raise EvaluationError("MetricDelta.direction is invalid")
-        if self.query_id is not None and (
-            not isinstance(self.query_id, str) or not self.query_id.strip()
-        ):
-            raise EvaluationError("MetricDelta.query_id must be non-empty or None")
+        if self.query_id is not None:
+            require_non_empty_string(
+                self.query_id,
+                field_name="MetricDelta.query_id",
+                error_type=EvaluationError,
+                message="MetricDelta.query_id must be non-empty or None",
+            )
 
     def to_dict(self) -> dict[str, JSONValue]:
         """Return the machine-readable metric delta representation."""
@@ -370,17 +386,24 @@ class RunComparison:
 
     def __post_init__(self) -> None:
         for field_name in ("baseline_run_id", "candidate_run_id"):
-            value = getattr(self, field_name)
-            if not isinstance(value, str) or not value.strip():
-                raise EvaluationError(f"RunComparison.{field_name} must be non-empty")
+            require_non_empty_string(
+                getattr(self, field_name),
+                field_name=f"RunComparison.{field_name}",
+                error_type=EvaluationError,
+                message=f"RunComparison.{field_name} must be non-empty",
+            )
         if not isinstance(self.comparability, ComparabilityReport):
             raise EvaluationError("RunComparison.comparability must be a report")
         if not isinstance(self.metrics, Mapping):
             raise EvaluationError("RunComparison.metrics must be a mapping")
         normalized: dict[str, tuple[MetricComparison, ...]] = {}
         for name, values in self.metrics.items():
-            if not isinstance(name, str) or not name.strip():
-                raise EvaluationError("RunComparison.metrics names must be non-empty")
+            require_non_empty_string(
+                name,
+                field_name="RunComparison.metrics",
+                error_type=EvaluationError,
+                message="RunComparison.metrics names must be non-empty",
+            )
             normalized[name] = tuple(values)
             if not all(isinstance(value, MetricComparison) for value in values):
                 raise EvaluationError(

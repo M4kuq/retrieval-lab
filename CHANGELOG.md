@@ -420,6 +420,18 @@ cut.
 
 ### Fixed
 
+- The comparison records now reject text that cannot be encoded as
+  UTF-8 (such as lone surrogates) at construction instead of letting
+  it fail later during serialization: `ComparabilityIssue.field` and
+  `reason`, the `ComparabilityReport` retriever name tuples,
+  `MetricDelta` retriever/metric/query ID, `QueryDeltaExtreme.query_id`,
+  and the `RunComparison` run IDs and metric names now share the
+  `require_non_empty_string` validation already used by
+  `BootstrapDelta`, keeping their existing non-empty error messages.
+  The recorded `baseline_value` / `candidate_value` payloads of
+  `ComparabilityIssue` are unchanged and still validated at
+  serialization time by design.
+
 - The aggregation paths for query IDs now reject a query ID that
   passes the string check but is unhashable (such as a `str`
   subclass whose `__hash__` is disabled) with the documented errors,
