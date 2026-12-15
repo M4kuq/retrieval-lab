@@ -547,6 +547,14 @@ def result_from_dict(payload: Mapping[str, object]) -> EvaluationResult:
         metrics[retriever_name] = aggregate
         query_results[retriever_name] = queries
 
+    if "excluded_query_ids" in manifest and expected_query_ids is not None:
+        overlap = sorted(set(manifest["excluded_query_ids"]) & set(expected_query_ids))
+        if overlap:
+            raise EvaluationError(
+                "result.run.manifest.excluded_query_ids must not overlap "
+                f"evaluated query IDs: {', '.join(overlap)}"
+            )
+
     return EvaluationResult(
         run_id=run_id,
         metrics=metrics,

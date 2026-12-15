@@ -727,6 +727,14 @@ def test_result_from_dict_rejects_invalid_excluded_query_ids(
         results_module.result_from_dict(payload)
 
 
+def test_result_from_dict_rejects_excluded_ids_overlapping_queries() -> None:
+    payload = _parsed_payload()
+    payload["run"]["manifest"]["excluded_query_ids"] = ["q1"]  # type: ignore[index]
+
+    with pytest.raises(EvaluationError, match="must not overlap"):
+        results_module.result_from_dict(payload)
+
+
 def test_result_from_dict_accepts_valid_excluded_query_ids() -> None:
     payload = _parsed_payload()
     payload["run"]["manifest"]["excluded_query_ids"] = ["q8", "q9"]  # type: ignore[index]

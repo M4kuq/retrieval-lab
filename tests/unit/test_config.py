@@ -28,6 +28,7 @@ from retrieval_lab import (
     load_config,
     load_documents,
 )
+from retrieval_lab._dataset_defaults import DEFAULT_SPLIT_BY_FORMAT
 
 _CURRENT_METRICS_LINE = (
     "metrics: [hit_rate, recall, precision, mrr, ndcg, ap, f1, "
@@ -1457,9 +1458,7 @@ def test_load_config_accepts_benchmark_formats(
     assert config.corpus.chunker == ChunkerConfig()
     settings = config.normalized_settings()
     assert settings["corpus"]["path"] is None  # type: ignore[index]
-    effective_split = expected_split or {"beir": "test", "msmarco": "train"}.get(
-        dataset_format
-    )
+    effective_split = expected_split or DEFAULT_SPLIT_BY_FORMAT.get(dataset_format)
     if effective_split is None:
         assert "split" not in settings["dataset"]  # type: ignore[operator]
     else:
@@ -2230,7 +2229,7 @@ def test_retrieval_config_benchmark_corpus_rules(
     config = _direct_config(tmp_path, corpus=CorpusConfig(), dataset=benchmark_dataset)
     assert config.corpus.path is None
     assert config.normalized_settings()["corpus"]["path"] is None  # type: ignore[index]
-    expected_split = {"beir": "test", "msmarco": "train"}.get(dataset_format)
+    expected_split = DEFAULT_SPLIT_BY_FORMAT.get(dataset_format)
     if expected_split is None:
         assert "split" not in config.normalized_settings()["dataset"]  # type: ignore[operator]
     else:

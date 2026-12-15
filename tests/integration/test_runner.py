@@ -31,6 +31,11 @@ from retrieval_lab import (
     load_msmarco_dataset,
     load_natural_questions_dataset,
 )
+from retrieval_lab._dataset_defaults import (
+    BEIR_DEFAULT_SPLIT,
+    DEFAULT_SPLIT_BY_FORMAT,
+    MSMARCO_DEFAULT_SPLIT,
+)
 
 
 def test_quick_evaluate_runs_readme_vertical_slice(tmp_path: Path) -> None:
@@ -1369,9 +1374,9 @@ def _load_benchmark(
     dataset_format: str, dataset_path: Path, split: str | None
 ) -> BenchmarkDataset:
     if dataset_format == "beir":
-        return load_beir_dataset(dataset_path, split=split or "test")
+        return load_beir_dataset(dataset_path, split=split or BEIR_DEFAULT_SPLIT)
     if dataset_format == "msmarco":
-        return load_msmarco_dataset(dataset_path, split=split or "train")
+        return load_msmarco_dataset(dataset_path, split=split or MSMARCO_DEFAULT_SPLIT)
     return load_natural_questions_dataset(dataset_path)
 
 
@@ -1404,7 +1409,7 @@ def test_config_benchmark_formats_match_direct_loader_runs(
     assert result.manifest["config"]["dataset"]["format"] == dataset_format  # type: ignore[index]
     expected_split = split
     if expected_split is None:
-        expected_split = {"beir": "test", "msmarco": "train"}.get(dataset_format)
+        expected_split = DEFAULT_SPLIT_BY_FORMAT.get(dataset_format)
     assert result.manifest["config"]["dataset"].get("split") == expected_split  # type: ignore[index, union-attr]
 
 

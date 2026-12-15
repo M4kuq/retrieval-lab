@@ -437,18 +437,10 @@ def _validated_split(
             and format_known
             and format_value not in SPLIT_FORMATS
         ):
-            errors.add(
-                "dataset.split",
-                f"is only valid for the {split_format_choices()} formats",
-                "remove split or use a benchmark format with splits",
-            )
+            _add_split_format_error(errors)
         return None
     if format_known and format_value not in SPLIT_FORMATS:
-        errors.add(
-            "dataset.split",
-            f"is only valid for the {split_format_choices()} formats",
-            "remove split or use a benchmark format with splits",
-        )
+        _add_split_format_error(errors)
         return None
     if not is_plain_file_name(split):
         errors.add(
@@ -458,6 +450,22 @@ def _validated_split(
         )
         return None
     return split if format_known else None
+
+
+def _add_split_format_error(errors: _Errors) -> None:
+    errors.add(
+        "dataset.split",
+        f"is only valid for the {split_format_choices()} formats",
+        "remove split or use a benchmark format with splits",
+    )
+
+
+def _add_native_path_required_error(errors: _Errors) -> None:
+    errors.add(
+        "corpus.path",
+        "field is required for the 'native_jsonl' dataset format",
+        "set corpus.path to the corpus directory or file",
+    )
 
 
 def _validate_corpus_dataset(
@@ -476,40 +484,66 @@ def _validate_corpus_dataset(
     ):
         errors.add("corpus", "must be a mapping", "provide an object with named fields")
     if format_value is None:
-        if path_supplied and raw_path is None:
-            errors.add("corpus.path", "must be a non-empty string")
-        elif assume_native and not path_supplied and raw_corpus is not _CORPUS_ABSENT:
-            errors.add(
-                "corpus.path",
-                "field is required for the 'native_jsonl' dataset format",
-                "set corpus.path to the corpus directory or file",
-            )
-        return
-    if format_value in BENCHMARK_FORMATS:
-        if corpus.path is not None or (path_supplied and raw_path is None):
-            errors.add(
-                "corpus.path",
-                "must not be set for benchmark dataset formats",
-                "remove corpus.path; the benchmark loader provides the corpus "
-                "documents from dataset.path",
-            )
-        if corpus_map is not None and "include" in corpus_map:
-            errors.add(
-                "corpus.include",
-                "must not be set for benchmark dataset formats",
-                "remove corpus.include; benchmark corpora are loaded in full",
-            )
-        return
+        _validate_unknown_format_corpus(
+            raw_corpus, path_supplied, raw_path, assume_native, errors
+        )
+    elif format_value in BENCHMARK_FORMATS:
+        _validate_benchmark_corpus(corpus, corpus_map, path_supplied, raw_path, errors)
+    else:
+        _validate_native_corpus(
+            raw_corpus, corpus, corpus_map, path_supplied, raw_path, errors
+        )
+
+
+def _validate_unknown_format_corpus(
+    raw_corpus: object,
+    path_supplied: bool,
+    raw_path: object,
+    assume_native: bool,
+    errors: _Errors,
+) -> None:
+    if path_supplied and raw_path is None:
+        errors.add("corpus.path", "must be a non-empty string")
+    elif assume_native and not path_supplied and raw_corpus is not _CORPUS_ABSENT:
+        _add_native_path_required_error(errors)
+
+
+def _validate_benchmark_corpus(
+    corpus: CorpusConfig,
+    corpus_map: Mapping[str, object] | None,
+    path_supplied: bool,
+    raw_path: object,
+    errors: _Errors,
+) -> None:
+    if corpus.path is not None or (path_supplied and raw_path is None):
+        errors.add(
+            "corpus.path",
+            "must not be set for benchmark dataset formats",
+            "remove corpus.path; the benchmark loader provides the corpus "
+            "documents from dataset.path",
+        )
+    if corpus_map is not None and "include" in corpus_map:
+        errors.add(
+            "corpus.include",
+            "must not be set for benchmark dataset formats",
+            "remove corpus.include; benchmark corpora are loaded in full",
+        )
+
+
+def _validate_native_corpus(
+    raw_corpus: object,
+    corpus: CorpusConfig,
+    corpus_map: Mapping[str, object] | None,
+    path_supplied: bool,
+    raw_path: object,
+    errors: _Errors,
+) -> None:
     if path_supplied and raw_path is None:
         errors.add("corpus.path", "must be a non-empty string")
     if corpus_map is None and raw_corpus is not _CORPUS_ABSENT:
         return
     if corpus.path is None and not path_supplied:
-        errors.add(
-            "corpus.path",
-            "field is required for the 'native_jsonl' dataset format",
-            "set corpus.path to the corpus directory or file",
-        )
+        _add_native_path_required_error(errors)
 
 
 def _parse_evaluation(value: object, errors: _Errors) -> EvaluationConfig:
