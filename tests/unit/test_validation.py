@@ -6,6 +6,7 @@ from retrieval_lab.domain._validation import (
     require_finite_float,
     require_non_empty_string,
     require_positive_int,
+    require_unique_excluded_query_ids,
 )
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
 from retrieval_lab.retrievers.base import validate_search_arguments
@@ -166,3 +167,17 @@ def test_require_non_empty_string_uses_default_message() -> None:
         require_non_empty_string("", field_name="name", error_type=EvaluationError)
 
     assert str(excinfo.value) == "name must be a non-empty string"
+
+
+def test_require_unique_excluded_query_ids_rejects_unencodable_id() -> None:
+    with pytest.raises(
+        EvaluationError,
+        match=r"excluded_query_ids\[0\] contains text that cannot be encoded as UTF-8",
+    ):
+        require_unique_excluded_query_ids(["\ud800bad"], error_type=EvaluationError)
+
+
+def test_require_unique_excluded_query_ids_accepts_encodable_ids() -> None:
+    assert require_unique_excluded_query_ids(
+        ["q-1", "q-2"], error_type=EvaluationError
+    ) == ("q-1", "q-2")

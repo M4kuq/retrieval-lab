@@ -1426,6 +1426,19 @@ def test_runner_rejects_invalid_excluded_query_ids(
         )
 
 
+def test_runner_rejects_unencodable_excluded_query_ids_at_construction() -> None:
+    with pytest.raises(
+        ConfigurationError,
+        match=r"excluded_query_ids\[0\] contains text that cannot be encoded as UTF-8",
+    ):
+        EvaluationRunner(
+            documents=_valid_documents(),
+            queries=_valid_queries(),
+            retrievers=[KeywordRetriever()],
+            excluded_query_ids=("\ud800bad",),
+        )
+
+
 def test_runner_rejects_excluded_query_ids_overlapping_queries() -> None:
     with pytest.raises(ConfigurationError, match="must not overlap"):
         EvaluationRunner(
