@@ -1132,6 +1132,40 @@ def test_query_evaluation_rejects_invalid_optional_fields(
         )
 
 
+@pytest.mark.parametrize(
+    ("warnings", "index"),
+    [
+        (("\ud800bad",), 0),
+        (("ok", "\ud800bad"), 1),
+    ],
+)
+def test_query_evaluation_rejects_unencodable_warnings(
+    warnings: tuple[str, ...], index: int
+) -> None:
+    message = (
+        f"QueryEvaluation['q-1'].warnings[{index}] contains text "
+        "that cannot be encoded as UTF-8"
+    )
+    with pytest.raises(EvaluationError, match=f"^{re.escape(message)}$"):
+        QueryEvaluation(
+            query_id="q-1",
+            retrieved_ids=("doc-a",),
+            metrics_by_cutoff={1: {"recall": 1.0}},
+            warnings=warnings,
+        )
+
+
+def test_query_evaluation_accepts_non_ascii_warnings() -> None:
+    query = QueryEvaluation(
+        query_id="q-1",
+        retrieved_ids=("doc-a",),
+        metrics_by_cutoff={1: {"recall": 1.0}},
+        warnings=("注意",),
+    )
+
+    assert query.warnings == ("注意",)
+
+
 def test_query_evaluation_serializes_warnings_without_latency() -> None:
     query = QueryEvaluation(
         query_id="q-1",

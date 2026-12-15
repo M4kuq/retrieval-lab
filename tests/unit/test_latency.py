@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 import pytest
 
@@ -95,6 +96,43 @@ def test_from_samples_rejects_invalid_failure_count(
 def test_from_samples_rejects_non_numeric_samples(sample: object) -> None:
     with pytest.raises(EvaluationError, match="finite non-negative number"):
         LatencyStats.from_samples([sample])  # type: ignore[list-item]
+
+
+@pytest.mark.parametrize(
+    ("warnings", "index"),
+    [
+        (("\ud800bad",), 0),
+        (("ok", "\ud800bad"), 1),
+    ],
+)
+def test_latency_stats_rejects_unencodable_warnings(
+    warnings: tuple[str, ...], index: int
+) -> None:
+    message = (
+        f"LatencyStats.warnings[{index}] contains text that cannot be encoded as UTF-8"
+    )
+    with pytest.raises(EvaluationError, match=f"^{re.escape(message)}$"):
+        LatencyStats(
+            mean_ms=1.0,
+            p50_ms=1.0,
+            p95_ms=1.0,
+            max_ms=1.0,
+            sample_count=1,
+            warnings=warnings,
+        )
+
+
+def test_latency_stats_accepts_non_ascii_warnings() -> None:
+    stats = LatencyStats(
+        mean_ms=1.0,
+        p50_ms=1.0,
+        p95_ms=1.0,
+        max_ms=1.0,
+        sample_count=1,
+        warnings=("注意",),
+    )
+
+    assert stats.warnings == ("注意",)
 
 
 @pytest.mark.parametrize(
