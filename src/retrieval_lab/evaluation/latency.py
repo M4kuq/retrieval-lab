@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from retrieval_lab.domain._validation import (
+    require_non_empty_string,
     require_non_negative_int,
     require_ranged_float,
 )
@@ -77,13 +78,15 @@ class LatencyStats:
             self.warnings, Sequence
         ):
             raise EvaluationError("LatencyStats.warnings must be a sequence")
-        warnings = tuple(self.warnings)
-        if any(
-            not isinstance(warning, str) or not warning.strip() for warning in warnings
-        ):
-            raise EvaluationError(
-                "LatencyStats.warnings must contain non-empty strings"
+        warnings = tuple(
+            require_non_empty_string(
+                warning,
+                field_name=f"LatencyStats.warnings[{index}]",
+                error_type=EvaluationError,
+                message="LatencyStats.warnings must contain non-empty strings",
             )
+            for index, warning in enumerate(self.warnings)
+        )
         object.__setattr__(self, "warnings", warnings)
 
     @classmethod

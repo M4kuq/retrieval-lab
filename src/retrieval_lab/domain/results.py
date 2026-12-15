@@ -220,13 +220,18 @@ class QueryEvaluation:
             raise EvaluationError(
                 f"QueryEvaluation[{query_id!r}].warnings must be a sequence"
             )
-        warnings = tuple(self.warnings)
-        if any(
-            not isinstance(warning, str) or not warning.strip() for warning in warnings
-        ):
-            raise EvaluationError(
-                f"QueryEvaluation[{query_id!r}].warnings must contain non-empty strings"
+        warnings = tuple(
+            require_non_empty_string(
+                warning,
+                field_name=f"QueryEvaluation[{query_id!r}].warnings[{index}]",
+                error_type=EvaluationError,
+                message=(
+                    f"QueryEvaluation[{query_id!r}].warnings must contain "
+                    "non-empty strings"
+                ),
             )
+            for index, warning in enumerate(self.warnings)
+        )
         object.__setattr__(self, "warnings", warnings)
 
     def to_dict(self) -> dict[str, JSONValue]:
