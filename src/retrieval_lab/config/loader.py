@@ -457,7 +457,7 @@ def _validated_split(
             "use a split name such as test, dev, or train",
         )
         return None
-    return split
+    return split if format_known else None
 
 
 def _validate_corpus_dataset(
