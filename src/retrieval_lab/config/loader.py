@@ -292,7 +292,11 @@ def _path(
     candidate = Path(normalized)
     if candidate.is_absolute() or PureWindowsPath(normalized).is_absolute():
         return candidate
-    return (base / candidate).resolve()
+    try:
+        return (base / candidate).resolve()
+    except (OSError, RuntimeError, ValueError):
+        errors.add(path, "must be a usable path")
+        return None
 
 
 def _parse_experiment(value: object, base: Path, errors: _Errors) -> ExperimentConfig:
