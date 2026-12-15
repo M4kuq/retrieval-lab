@@ -171,7 +171,13 @@ def test_document_rejects_text_that_is_not_utf8_encodable(
 
 @pytest.mark.parametrize(
     "metadata",
-    [{"note": "\ud800"}, {"\ud800": "note"}, {"tags": ["ok", "\ud800"]}],
+    [
+        {"note": "\ud800"},
+        {"\ud800": "note"},
+        {"tags": ["ok", "\ud800"]},
+        {"nested": {"\ud800": "note"}},
+        {"nested": {"note": "\ud800"}},
+    ],
 )
 def test_document_rejects_metadata_that_is_not_utf8_encodable(
     metadata: object,

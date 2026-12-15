@@ -451,6 +451,16 @@ def test_from_jsonl_rejects_lone_surrogate_reference_answer(
     assert f"{source}:1:" in message
 
 
+def test_dataset_rejects_lone_surrogate_reference_answer() -> None:
+    query = EvaluationQuery("q-1", "question", relevant_document_ids={"doc-1"})
+
+    with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
+        EvaluationDataset(
+            [query],
+            reference_answers_by_query={"q-1": "bad\ud800answer"},
+        )
+
+
 def test_save_jsonl_rejects_unencodable_dataset_before_creating_directories(
     tmp_path: Path,
 ) -> None:
