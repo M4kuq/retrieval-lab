@@ -15,7 +15,7 @@ include docs/glossary.md
 include docs/ci-regression.md
 include docs/benchmark.md
 include docs/release-notes-0.1.0rc1.md
-recursive-include examples *.json *.jsonl *.md *.py *.yaml *.yml
+recursive-include examples *.json *.jsonl *.md *.py *.tsv *.yaml *.yml
 recursive-include notebooks *.ipynb
 recursive-include tests *.py
 recursive-include tools *.py
