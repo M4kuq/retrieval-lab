@@ -1666,7 +1666,7 @@ def test_load_config_non_mapping_dataset_with_empty_corpus_block(
 
     message = str(raised.value)
     assert "dataset: must be a mapping" in message
-    assert "corpus.path: field is required" in message
+    assert "corpus.path: must be a non-empty string" in message
 
 
 def test_load_config_missing_dataset_and_corpus_reports_both(tmp_path: Path) -> None:
@@ -1693,6 +1693,7 @@ def test_load_config_missing_dataset_and_corpus_reports_both(tmp_path: Path) -> 
     message = str(raised.value)
     assert "dataset: must be a mapping" in message
     assert "corpus: must be a mapping" in message
+    assert "corpus.path: must be a non-empty string" in message
 
 
 @pytest.mark.parametrize(
@@ -2020,7 +2021,9 @@ def test_load_config_native_format_requires_path_with_empty_corpus_block(
         corpus_lines=("  chunker:", "    size: 512"),
     )
 
-    with pytest.raises(ConfigurationError, match=r"corpus\.path: field is required"):
+    with pytest.raises(
+        ConfigurationError, match=r"corpus\.path: must be a non-empty string"
+    ):
         load_config(path)
 
 

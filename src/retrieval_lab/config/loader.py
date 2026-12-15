@@ -461,11 +461,7 @@ def _add_split_format_error(errors: _Errors) -> None:
 
 
 def _add_native_path_required_error(errors: _Errors) -> None:
-    errors.add(
-        "corpus.path",
-        "field is required for the 'native_jsonl' dataset format",
-        "set corpus.path to the corpus directory or file",
-    )
+    errors.add("corpus.path", "must be a non-empty string")
 
 
 def _validate_corpus_dataset(
@@ -504,7 +500,7 @@ def _validate_unknown_format_corpus(
 ) -> None:
     if path_supplied and raw_path is None:
         errors.add("corpus.path", "must be a non-empty string")
-    elif assume_native and not path_supplied and raw_corpus is not _CORPUS_ABSENT:
+    elif assume_native and not path_supplied:
         _add_native_path_required_error(errors)
 
 
