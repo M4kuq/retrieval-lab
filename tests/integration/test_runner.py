@@ -1495,6 +1495,38 @@ def test_runner_normalizes_excluded_query_id_list_to_manifest() -> None:
     assert result.manifest["excluded_query_ids"] == ["q-8", "q-9"]
 
 
+def test_config_benchmark_with_quality_gate_and_cache_dir(tmp_path: Path) -> None:
+    config_path = tmp_path / "beir-gated.yaml"
+    config_path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "experiment:",
+                f"  cache_dir: {tmp_path / 'cache'}",
+                "dataset:",
+                f"  path: {_EXAMPLES_DIR / 'beir-mini'}",
+                "  format: beir",
+                "retrievers:",
+                "  - name: keyword",
+                "    type: keyword",
+                "evaluation:",
+                "  top_k: [1, 3]",
+                "quality_gates:",
+                "  - retriever: keyword",
+                "    metric: recall@1",
+                "    min_value: 0.0",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    result = EvaluationRunner.from_config(config_path).run()
+
+    assert result.manifest["excluded_query_ids"] == ["q3"]
+    assert result.manifest["quality_gates"]  # type: ignore[index]
+
+
 @pytest.mark.parametrize(
     ("dataset_format", "relative_path", "expected_queries"),
     [("beir", "beir-mini", 2), ("msmarco", "msmarco-mini", 2)],

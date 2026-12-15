@@ -1428,9 +1428,9 @@ def _write_benchmark_config(
 @pytest.mark.parametrize(
     ("dataset_format", "relative_path", "split_yaml", "expected_split"),
     [
-        ("beir", "beir-mini", None, "test"),
+        ("beir", "beir-mini", None, None),
         ("beir", "beir-mini", "test", "test"),
-        ("msmarco", "msmarco-mini", None, "train"),
+        ("msmarco", "msmarco-mini", None, None),
         ("msmarco", "msmarco-mini", "train", "train"),
         ("natural_questions", "nq-mini.jsonl", None, None),
     ],
@@ -1457,10 +1457,13 @@ def test_load_config_accepts_benchmark_formats(
     assert config.corpus.chunker == ChunkerConfig()
     settings = config.normalized_settings()
     assert settings["corpus"]["path"] is None  # type: ignore[index]
-    if expected_split is None:
+    effective_split = expected_split or {"beir": "test", "msmarco": "train"}.get(
+        dataset_format
+    )
+    if effective_split is None:
         assert "split" not in settings["dataset"]  # type: ignore[operator]
     else:
-        assert settings["dataset"]["split"] == expected_split  # type: ignore[index]
+        assert settings["dataset"]["split"] == effective_split  # type: ignore[index]
     assert settings["dataset"]["format"] == dataset_format  # type: ignore[index]
 
 
@@ -1616,7 +1619,7 @@ def test_load_config_benchmark_format_accepts_null_split(tmp_path: Path) -> None
         )
     )
 
-    assert config.dataset.split == "test"
+    assert config.dataset.split is None
 
 
 def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> None:
@@ -1755,6 +1758,22 @@ def test_load_config_benchmark_format_keeps_corpus_chunker(tmp_path: Path) -> No
             {
                 "dataset_format": "msmarco",
                 "dataset_path": _EXAMPLES_DIR / "msmarco-mini",
+                "relevance_level": "chunk",
+            },
+            r"dataset\.relevance_level",
+        ),
+        (
+            {
+                "dataset_format": "beir",
+                "dataset_path": _EXAMPLES_DIR / "beir-mini",
+                "relevance_level": "chunk",
+            },
+            r"dataset\.relevance_level",
+        ),
+        (
+            {
+                "dataset_format": "natural_questions",
+                "dataset_path": _EXAMPLES_DIR / "nq-mini.jsonl",
                 "relevance_level": "chunk",
             },
             r"dataset\.relevance_level",
@@ -2015,12 +2034,9 @@ def test_load_config_unknown_format_with_split_keeps_aggregated_errors(
     assert "dataset.split is only valid" not in message
 
 
-@pytest.mark.parametrize(
-    ("dataset_format", "expected_split"),
-    [("beir", "test"), ("msmarco", "train"), ("natural_questions", None)],
-)
+@pytest.mark.parametrize("dataset_format", ["beir", "msmarco", "natural_questions"])
 def test_dataset_config_accepts_benchmark_formats(
-    tmp_path: Path, dataset_format: str, expected_split: str | None
+    tmp_path: Path, dataset_format: str
 ) -> None:
     config = DatasetConfig(
         path=tmp_path / "dataset",
@@ -2028,7 +2044,7 @@ def test_dataset_config_accepts_benchmark_formats(
     )
 
     assert config.format == dataset_format
-    assert config.split == expected_split
+    assert config.split is None
 
 
 @pytest.mark.parametrize("dataset_format", ["native_jsonl", "natural_questions"])

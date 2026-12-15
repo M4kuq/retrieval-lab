@@ -363,7 +363,7 @@ def _parse_corpus(value: object, base: Path, errors: _Errors) -> CorpusConfig:
 
 def _parse_dataset(
     value: object, base: Path, errors: _Errors
-) -> tuple[DatasetConfig | None, str | None]:
+) -> tuple[DatasetConfig | None, DatasetFormat | None]:
     data = _mapping(
         value, "dataset", {"path", "format", "relevance_level", "split"}, errors
     )
@@ -374,7 +374,7 @@ def _parse_dataset(
     format_known = format_value in DATASET_FORMATS and (
         format_text is not None or raw_format is None
     )
-    known_format = format_value if format_known else None
+    known_format = cast(DatasetFormat, format_value) if format_known else None
     if not format_known:
         if format_text is not None:
             errors.add(
@@ -454,7 +454,7 @@ def _parse_dataset(
 
 def _validate_corpus_dataset(
     raw_corpus: object,
-    format_value: str | None,
+    format_value: DatasetFormat | None,
     corpus: CorpusConfig,
     errors: _Errors,
 ) -> None:

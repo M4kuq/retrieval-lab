@@ -251,10 +251,6 @@ class DatasetConfig:
             _non_empty(self.split, "dataset.split")
             if not is_plain_file_name(self.split):
                 raise ConfigurationError("dataset.split must be a plain file name")
-        elif self.format == "beir":
-            object.__setattr__(self, "split", "test")
-        elif self.format == "msmarco":
-            object.__setattr__(self, "split", "train")
 
 
 @dataclass(frozen=True)
@@ -640,6 +636,11 @@ class RetrievalConfig:
 
         return self.experiment.effective_cache_dir
 
+    def _effective_split(self) -> str | None:
+        if self.dataset.split is not None:
+            return self.dataset.split
+        return {"beir": "test", "msmarco": "train"}.get(self.dataset.format)
+
     def normalized_settings(self) -> dict[str, JSONValue]:
         """Return JSON-compatible settings with no absolute filesystem paths."""
 
@@ -662,7 +663,11 @@ class RetrievalConfig:
                 "format": self.dataset.format,
                 "path": _display_path(self.dataset.path, base),
                 "relevance_level": self.dataset.relevance_level,
-                **({"split": self.dataset.split} if self.dataset.split else {}),
+                **(
+                    {"split": split}
+                    if (split := self._effective_split()) is not None
+                    else {}
+                ),
             },
             "evaluation": {
                 "concurrency": self.evaluation.concurrency,

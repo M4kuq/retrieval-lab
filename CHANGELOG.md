@@ -26,7 +26,7 @@ Versioning once the first public release is published.
   `EvaluationRunner.from_dataset` (precomputed-result evaluation does
   not take the parameter). `schema_version` remains 1, and a ready-to-run
   example ships as `examples/beir-config.yaml`. For `beir` and
-  `msmarco` the effective split is resolved into the dataset record
+  `msmarco` the effective split is recorded in the normalized settings
   (`test` / `train` when omitted), so equivalent configurations share
   one manifest `config` section; existing native configurations keep
   identical manifest `config` sections and run IDs.
