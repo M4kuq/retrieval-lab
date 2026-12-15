@@ -21,6 +21,7 @@ from retrieval_lab.domain._validation import (
     require_non_empty_string,
     require_non_negative_int,
     require_positive_int,
+    require_unique_excluded_query_ids,
 )
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.evaluation.latency import LatencyStats
@@ -452,6 +453,10 @@ def result_from_dict(payload: Mapping[str, object]) -> EvaluationResult:
         run["id"], field_name="result.run.id", error_type=EvaluationError
     )
     manifest = _mapping(run["manifest"], "result.run.manifest")
+    if "excluded_query_ids" in manifest:
+        require_unique_excluded_query_ids(
+            manifest["excluded_query_ids"], error_type=EvaluationError
+        )
     parsed_quality_gates = _parse_quality_gates(
         quality_gates,
         "result.quality_gates",

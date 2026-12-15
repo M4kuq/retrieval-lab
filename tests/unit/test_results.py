@@ -716,6 +716,26 @@ def _latency_payload() -> dict[str, object]:
     return payload
 
 
+@pytest.mark.parametrize("excluded", [42, "q1", ["a", 1], [None], ["q1", "q1"], [""]])
+def test_result_from_dict_rejects_invalid_excluded_query_ids(
+    excluded: object,
+) -> None:
+    payload = _parsed_payload()
+    payload["run"]["manifest"]["excluded_query_ids"] = excluded  # type: ignore[index]
+
+    with pytest.raises(EvaluationError, match="excluded query IDs"):
+        results_module.result_from_dict(payload)
+
+
+def test_result_from_dict_accepts_valid_excluded_query_ids() -> None:
+    payload = _parsed_payload()
+    payload["run"]["manifest"]["excluded_query_ids"] = ["q8", "q9"]  # type: ignore[index]
+
+    result = results_module.result_from_dict(payload)
+
+    assert result.manifest["excluded_query_ids"] == ["q8", "q9"]
+
+
 def test_result_from_dict_accepts_canonical_payload_shapes() -> None:
     plain = results_module.result_from_dict(_parsed_payload())
     assert plain.run_id == "run-日本語"

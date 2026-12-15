@@ -1495,6 +1495,35 @@ def test_runner_normalizes_excluded_query_id_list_to_manifest() -> None:
     assert result.manifest["excluded_query_ids"] == ["q-8", "q-9"]
 
 
+def test_from_config_typed_natural_questions_with_chunker() -> None:
+    from retrieval_lab.config import (
+        ChunkerConfig,
+        CorpusConfig,
+        DatasetConfig,
+        EvaluationConfig,
+        KeywordRetrieverConfig,
+        RetrievalConfig,
+    )
+
+    benchmark = load_natural_questions_dataset(_EXAMPLES_DIR / "nq-mini.jsonl")
+    config = RetrievalConfig(
+        schema_version=1,
+        dataset=DatasetConfig(
+            path=_EXAMPLES_DIR / "nq-mini.jsonl",
+            format="natural_questions",
+        ),
+        corpus=CorpusConfig(
+            include=(), chunker=ChunkerConfig(type="sentence_boundary")
+        ),
+        retrievers=(KeywordRetrieverConfig(name="keyword"),),
+        evaluation=EvaluationConfig(top_k=(1, 3)),
+    )
+
+    result = EvaluationRunner.from_config(config).run()
+
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+
+
 def test_from_config_without_split_default_raises_configuration_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
