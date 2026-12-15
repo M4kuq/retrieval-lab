@@ -1521,11 +1521,13 @@ def test_config_msmarco_non_default_split_matches_direct_loader(
         dataset=benchmark.dataset,
         retrievers=[KeywordRetriever()],
         top_k=[1, 3],
+        excluded_query_ids=benchmark.excluded_query_ids,
     ).run()
 
     assert result.metrics == direct.metrics
     assert result.run_id == direct.run_id
     assert result.manifest["config"]["dataset"]["split"] == "dev"  # type: ignore[index]
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
 
 
 def test_config_benchmark_run_applies_configured_chunker(tmp_path: Path) -> None:

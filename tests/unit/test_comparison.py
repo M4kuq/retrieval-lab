@@ -280,6 +280,28 @@ def test_excluded_query_id_order_is_not_an_experimental_variable() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "excluded",
+    [["a", 1], ["b", None], [{"x": 1}, {"y": 2}]],
+)
+def test_unorderable_excluded_query_ids_compare_raw(
+    excluded: list[object],
+) -> None:
+    baseline = _result(
+        {"bm25": (0.2, 0.4, 0.6)}, manifest={"excluded_query_ids": excluded}
+    )
+    same = _result({"bm25": (0.2, 0.4, 0.6)}, manifest={"excluded_query_ids": excluded})
+    different = _result(
+        {"bm25": (0.2, 0.4, 0.6)}, manifest={"excluded_query_ids": ["a"]}
+    )
+
+    assert not check_comparability(baseline, same).variable_differences
+    report = check_comparability(baseline, different)
+    assert any(
+        item.field == "excluded_query_ids" for item in report.variable_differences
+    )
+
+
 def test_missing_excluded_query_ids_differ_from_empty_list() -> None:
     baseline = _result({"bm25": (0.2, 0.4, 0.6)}, manifest={})
     candidate = _result({"bm25": (0.2, 0.4, 0.6)}, manifest={"excluded_query_ids": []})

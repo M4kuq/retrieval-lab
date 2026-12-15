@@ -605,6 +605,8 @@ def _variable_issues(
             field == "excluded_query_ids"
             and isinstance(baseline_value, list)
             and isinstance(candidate_value, list)
+            and all(isinstance(item, str) for item in baseline_value)
+            and all(isinstance(item, str) for item in candidate_value)
         ):
             baseline_value = sorted(baseline_value)
             candidate_value = sorted(candidate_value)
