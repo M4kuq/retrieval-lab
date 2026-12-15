@@ -1524,7 +1524,7 @@ def test_config_benchmark_with_quality_gate_and_cache_dir(tmp_path: Path) -> Non
     result = EvaluationRunner.from_config(config_path).run()
 
     assert result.manifest["excluded_query_ids"] == ["q3"]
-    assert result.manifest["quality_gates"]  # type: ignore[index]
+    assert result.manifest["config"]["quality_gates"]  # type: ignore[index]
 
 
 @pytest.mark.parametrize(
