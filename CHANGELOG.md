@@ -9,6 +9,15 @@ Versioning once the first public release is published.
 
 ### Added
 
+- Ready-to-run MS MARCO and Natural Questions configuration examples:
+  `examples/msmarco-config.yaml` runs the bundled
+  `examples/msmarco-mini` dataset (split `train`), and
+  `examples/natural-questions-config.yaml` runs
+  `examples/nq-mini.jsonl` (Natural Questions has no split, so the
+  configuration omits `dataset.split`). Both mirror the existing BEIR
+  example and are executed against their fixtures by the example
+  integration tests.
+
 - Benchmark loaders from configuration and the CLI: `dataset.format`
   now accepts `beir`, `msmarco`, and `natural_questions` in addition to
   `native_jsonl`, so a downloaded benchmark runs through

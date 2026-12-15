@@ -15,6 +15,8 @@ from retrieval_lab import (
     compare_runs,
     evaluate_results,
     load_beir_dataset,
+    load_msmarco_dataset,
+    load_natural_questions_dataset,
     load_result,
 )
 
@@ -38,6 +40,44 @@ def test_beir_config_example_runs_the_bundled_dataset() -> None:
     ).run()
 
     assert result.manifest["excluded_query_ids"] == ["q3"]
+    assert result.metrics["keyword"] == direct.metrics["keyword"]
+
+
+def test_msmarco_config_example_runs_the_bundled_dataset() -> None:
+    root = Path(__file__).parents[2]
+    benchmark = load_msmarco_dataset(root / "examples" / "msmarco-mini")
+
+    result = EvaluationRunner.from_config(
+        root / "examples" / "msmarco-config.yaml"
+    ).run()
+    direct = EvaluationRunner.from_dataset(
+        documents=benchmark.documents,
+        dataset=benchmark.dataset,
+        retrievers=[KeywordRetriever()],
+        top_k=[1, 3, 5, 10],
+    ).run()
+
+    assert result.manifest["excluded_query_ids"] == ["q3"]
+    assert set(result.metrics) == {"keyword", "bm25"}
+    assert result.metrics["keyword"] == direct.metrics["keyword"]
+
+
+def test_natural_questions_config_example_runs_the_bundled_dataset() -> None:
+    root = Path(__file__).parents[2]
+    benchmark = load_natural_questions_dataset(root / "examples" / "nq-mini.jsonl")
+
+    result = EvaluationRunner.from_config(
+        root / "examples" / "natural-questions-config.yaml"
+    ).run()
+    direct = EvaluationRunner.from_dataset(
+        documents=benchmark.documents,
+        dataset=benchmark.dataset,
+        retrievers=[KeywordRetriever()],
+        top_k=[1, 3, 5, 10],
+    ).run()
+
+    assert result.manifest["excluded_query_ids"] == ["103"]
+    assert set(result.metrics) == {"keyword", "bm25"}
     assert result.metrics["keyword"] == direct.metrics["keyword"]
 
 
