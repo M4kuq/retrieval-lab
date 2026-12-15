@@ -39,6 +39,78 @@ def require_non_empty_string(
     return value
 
 
+def require_utf8_encodable_string(
+    value: str,
+    *,
+    field_name: str,
+    error_type: type[_ErrorT],
+) -> str:
+    """Return a string after validating that it can be encoded as UTF-8."""
+
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise error_type(
+            f"{field_name} contains text that cannot be encoded as UTF-8"
+        ) from exc
+    return value
+
+
+def require_utf8_encodable_json_mapping(
+    value: Mapping[str, JSONValue],
+    *,
+    field_name: str,
+    error_type: type[_ErrorT],
+) -> Mapping[str, JSONValue]:
+    """Validate that every key and string in a JSON mapping is UTF-8 encodable."""
+
+    for key, item in value.items():
+        require_utf8_encodable_string(
+            key,
+            field_name=f"{field_name} key",
+            error_type=error_type,
+        )
+        _require_utf8_encodable_json_value(
+            item,
+            location=f"{field_name}.{key}",
+            error_type=error_type,
+        )
+    return value
+
+
+def _require_utf8_encodable_json_value(
+    value: JSONValue,
+    *,
+    location: str,
+    error_type: type[_ErrorT],
+) -> None:
+    if isinstance(value, str):
+        require_utf8_encodable_string(
+            value,
+            field_name=location,
+            error_type=error_type,
+        )
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            _require_utf8_encodable_json_value(
+                item,
+                location=f"{location}[{index}]",
+                error_type=error_type,
+            )
+    elif isinstance(value, Mapping):
+        for key, item in value.items():
+            require_utf8_encodable_string(
+                key,
+                field_name=f"{location} key",
+                error_type=error_type,
+            )
+            _require_utf8_encodable_json_value(
+                item,
+                location=f"{location}.{key}",
+                error_type=error_type,
+            )
+
+
 _RESERVED_FILE_NAMES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
     f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in range(10)
 }

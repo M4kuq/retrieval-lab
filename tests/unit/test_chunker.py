@@ -185,6 +185,14 @@ def test_chunking_rejects_invalid_document_inputs_with_library_error() -> None:
         chunker.chunk_document(cast(Document, object()))
 
 
+def test_chunker_rejects_unencodable_text_set_past_validation() -> None:
+    document = Document(id="doc-1", text="content")
+    object.__setattr__(document, "text", "bad\ud800text")
+
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
+        FixedSizeChunker(size=10, overlap=0).chunk_document(document)
+
+
 def test_empty_text_document_produces_no_chunks() -> None:
     """Pin the loop-exit branch for a zero-length text.
 

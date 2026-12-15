@@ -308,6 +308,14 @@ def test_custom_callable_object_requires_explicit_identity() -> None:
     assert str(retriever.settings["tokenizer"]).startswith("custom:sha256:")
 
 
+def test_custom_tokenizer_identity_rejects_unencodable_identity() -> None:
+    with pytest.raises(RetrieverContractError, match="tokenizer_identity"):
+        BM25Retriever(
+            tokenizer=lambda value: value.split(),
+            tokenizer_identity="bad\ud800identity",
+        )
+
+
 def test_tokenizer_identity_is_validated_and_only_applies_to_custom_tokenizer() -> None:
     with pytest.raises(RetrieverContractError, match="non-empty"):
         BM25Retriever(tokenizer=lambda value: value.split(), tokenizer_identity=" ")

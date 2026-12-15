@@ -313,6 +313,11 @@ def test_path_redaction_is_distinct_and_does_not_collide_with_placeholder() -> N
     assert safe_identifier("/private/left") != safe_identifier("[redacted path]")
 
 
+def test_safe_identifier_rejects_unencodable_absolute_path() -> None:
+    with pytest.raises(EvaluationError, match="cannot be encoded as UTF-8"):
+        safe_identifier("/private/bad\ud800path")
+
+
 def test_html_sanitizes_path_like_retriever_names_in_configuration() -> None:
     query = QueryEvaluation(
         query_id="q",

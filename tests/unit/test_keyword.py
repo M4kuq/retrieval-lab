@@ -41,6 +41,14 @@ def test_index_size_bytes_follows_the_index_lifecycle() -> None:
     assert retriever.index_size_bytes == size
 
 
+def test_index_size_bytes_rejects_unencodable_chunk_text() -> None:
+    retriever = KeywordRetriever()
+    retriever.index([_chunk("chunk-a", "bad\ud800text")])
+
+    with pytest.raises(RetrieverContractError, match="cannot be encoded as UTF-8"):
+        _ = retriever.index_size_bytes
+
+
 def test_japanese_terms_rank_by_distinct_substring_matches() -> None:
     retriever = KeywordRetriever()
     assert retriever.name == "keyword"
