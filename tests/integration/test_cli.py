@@ -833,7 +833,8 @@ def test_compare_reports_excluded_query_id_difference(
         == 0
     )
     compare_payload = json.loads(capsys.readouterr().out)
-    assert "excluded_query_ids" in json.dumps(compare_payload)
+    differences = compare_payload["comparison"]["variable_differences"]
+    assert any(item["field"] == "excluded_query_ids" for item in differences)
 
 
 def test_validate_benchmark_config_with_missing_split_returns_two(

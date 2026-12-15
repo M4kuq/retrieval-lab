@@ -62,7 +62,13 @@ class BenchmarkDataset:
         )
 
 
-def load_beir_dataset(path: str | Path, *, split: str = "test") -> BenchmarkDataset:
+BEIR_DEFAULT_SPLIT = "test"
+MSMARCO_DEFAULT_SPLIT = "train"
+
+
+def load_beir_dataset(
+    path: str | Path, *, split: str = BEIR_DEFAULT_SPLIT
+) -> BenchmarkDataset:
     """Load a BEIR-format dataset directory from disk.
 
     The directory must contain ``corpus.jsonl`` and ``queries.jsonl``
@@ -103,7 +109,9 @@ def load_beir_dataset(path: str | Path, *, split: str = "test") -> BenchmarkData
     )
 
 
-def load_msmarco_dataset(path: str | Path, *, split: str = "train") -> BenchmarkDataset:
+def load_msmarco_dataset(
+    path: str | Path, *, split: str = MSMARCO_DEFAULT_SPLIT
+) -> BenchmarkDataset:
     """Load an MS MARCO passage-ranking dataset directory from disk.
 
     The directory must contain ``collection.tsv`` (``pid`` and passage

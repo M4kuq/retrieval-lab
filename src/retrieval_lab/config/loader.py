@@ -160,7 +160,11 @@ def load_config(path: str | Path) -> RetrievalConfig:
     corpus = _parse_corpus(root.get("corpus", {}), base, errors)
     dataset, dataset_format = _parse_dataset(root.get("dataset"), base, errors)
     _validate_corpus_dataset(
-        root.get("corpus", _CORPUS_ABSENT), dataset_format, corpus, errors
+        root.get("corpus", _CORPUS_ABSENT),
+        dataset_format,
+        corpus,
+        errors,
+        assume_native=not isinstance(root.get("dataset"), dict),
     )
     evaluation = _parse_evaluation(root.get("evaluation", {}), errors)
     retrievers = _parse_retrievers(root.get("retrievers"), errors)
@@ -459,6 +463,8 @@ def _validate_corpus_dataset(
     format_value: DatasetFormat | None,
     corpus: CorpusConfig,
     errors: _Errors,
+    *,
+    assume_native: bool = False,
 ) -> None:
     corpus_map = raw_corpus if isinstance(raw_corpus, Mapping) else None
     path_supplied = corpus_map is not None and "path" in corpus_map
@@ -466,6 +472,12 @@ def _validate_corpus_dataset(
     if format_value is None:
         if path_supplied and raw_path is None:
             errors.add("corpus.path", "must be a non-empty string")
+        elif assume_native and not path_supplied:
+            errors.add(
+                "corpus.path",
+                "field is required for the 'native_jsonl' dataset format",
+                "set corpus.path to the corpus directory or file",
+            )
         return
     if format_value in BENCHMARK_FORMATS:
         if corpus.path is not None or (path_supplied and raw_path is None):

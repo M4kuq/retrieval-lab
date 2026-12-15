@@ -27,11 +27,14 @@ DatasetFormat = Literal["native_jsonl", "beir", "msmarco", "natural_questions"]
 BENCHMARK_FORMATS = ("beir", "msmarco", "natural_questions")
 DATASET_FORMATS = ("native_jsonl", *BENCHMARK_FORMATS)
 SPLIT_FORMATS = ("beir", "msmarco")
-_DEFAULT_SPLIT_BY_FORMAT = {"beir": "test", "msmarco": "train"}
 
 
 def default_split_for(dataset_format: DatasetFormat) -> str | None:
-    return _DEFAULT_SPLIT_BY_FORMAT.get(dataset_format)
+    from retrieval_lab.benchmarks import BEIR_DEFAULT_SPLIT, MSMARCO_DEFAULT_SPLIT
+
+    return {"beir": BEIR_DEFAULT_SPLIT, "msmarco": MSMARCO_DEFAULT_SPLIT}.get(
+        dataset_format
+    )
 
 
 def dataset_format_choices() -> str:
