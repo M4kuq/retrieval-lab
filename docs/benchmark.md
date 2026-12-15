@@ -101,8 +101,12 @@ only the `corpus.chunker` settings still apply. Excluded query IDs are
 recorded in the run manifest as `excluded_query_ids`; from Python,
 pass a loaded `BenchmarkDataset`'s `excluded_query_ids` to
 `EvaluationRunner.from_dataset` for the same recording.
-`examples/beir-config.yaml` is a ready-to-run BEIR configuration
-against the bundled `examples/beir-mini` dataset.
+Ready-to-run configurations ship for all three formats:
+`examples/beir-config.yaml` against the bundled `examples/beir-mini`
+dataset, `examples/msmarco-config.yaml` against
+`examples/msmarco-mini`, and `examples/natural-questions-config.yaml`
+against `examples/nq-mini.jsonl`. Natural Questions has no split, so
+its configuration omits `dataset.split`.
 
 ## Constraints
 
