@@ -443,8 +443,12 @@ def test_from_jsonl_rejects_lone_surrogate_reference_answer(
         '"reference_answer":"bad\\ud800answer"}\n',
     )
 
-    with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
+    with pytest.raises(DatasetValidationError) as excinfo:
         EvaluationDataset.from_jsonl(source)
+
+    message = str(excinfo.value)
+    assert "cannot be encoded as UTF-8" in message
+    assert f"{source}:1:" in message
 
 
 def test_save_jsonl_rejects_unencodable_dataset_before_creating_directories(

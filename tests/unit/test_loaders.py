@@ -433,7 +433,7 @@ def test_documents_to_jsonl_rejects_surrogate_metadata() -> None:
     document = Document(id="a", text="x")
     object.__setattr__(document, "metadata", {"note": "\ud800"})
 
-    with pytest.raises(CorpusValidationError, match="strict JSON"):
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
         documents_to_jsonl((document,))
 
 

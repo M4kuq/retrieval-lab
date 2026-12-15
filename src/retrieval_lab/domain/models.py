@@ -18,8 +18,6 @@ from ._validation import (
     require_non_empty_string,
     require_non_negative_int,
     require_positive_int,
-    require_utf8_encodable_json_mapping,
-    require_utf8_encodable_string,
 )
 from .json_types import JSONValue
 
@@ -37,12 +35,8 @@ class Document:
         object.__setattr__(
             self,
             "id",
-            require_utf8_encodable_string(
-                require_non_empty_string(
-                    self.id,
-                    field_name="Document.id",
-                    error_type=CorpusValidationError,
-                ),
+            require_non_empty_string(
+                self.id,
                 field_name="Document.id",
                 error_type=CorpusValidationError,
             ),
@@ -50,12 +44,8 @@ class Document:
         object.__setattr__(
             self,
             "text",
-            require_utf8_encodable_string(
-                require_non_empty_string(
-                    self.text,
-                    field_name=f"Document[{self.id!r}].text",
-                    error_type=CorpusValidationError,
-                ),
+            require_non_empty_string(
+                self.text,
                 field_name=f"Document[{self.id!r}].text",
                 error_type=CorpusValidationError,
             ),
@@ -63,12 +53,8 @@ class Document:
         object.__setattr__(
             self,
             "metadata",
-            require_utf8_encodable_json_mapping(
-                normalize_json_mapping(
-                    self.metadata,
-                    field_name=f"Document[{self.id!r}].metadata",
-                    error_type=CorpusValidationError,
-                ),
+            normalize_json_mapping(
+                self.metadata,
                 field_name=f"Document[{self.id!r}].metadata",
                 error_type=CorpusValidationError,
             ),
@@ -77,12 +63,8 @@ class Document:
             object.__setattr__(
                 self,
                 "source",
-                require_utf8_encodable_string(
-                    require_non_empty_string(
-                        self.source,
-                        field_name=f"Document[{self.id!r}].source",
-                        error_type=CorpusValidationError,
-                    ),
+                require_non_empty_string(
+                    self.source,
                     field_name=f"Document[{self.id!r}].source",
                     error_type=CorpusValidationError,
                 ),
@@ -159,21 +141,13 @@ class EvaluationQuery:
     ) -> None:
         """Create a query and normalize mutable relevance sets."""
 
-        normalized_id = require_utf8_encodable_string(
-            require_non_empty_string(
-                id,
-                field_name="EvaluationQuery.id",
-                error_type=DatasetValidationError,
-            ),
+        normalized_id = require_non_empty_string(
+            id,
             field_name="EvaluationQuery.id",
             error_type=DatasetValidationError,
         )
-        normalized_query = require_utf8_encodable_string(
-            require_non_empty_string(
-                query,
-                field_name=f"EvaluationQuery[{normalized_id!r}].query",
-                error_type=DatasetValidationError,
-            ),
+        normalized_query = require_non_empty_string(
+            query,
             field_name=f"EvaluationQuery[{normalized_id!r}].query",
             error_type=DatasetValidationError,
         )
@@ -192,12 +166,8 @@ class EvaluationQuery:
                 f"EvaluationQuery[{normalized_id!r}] requires at least one "
                 "relevant document or chunk ID"
             )
-        normalized_metadata = require_utf8_encodable_json_mapping(
-            normalize_json_mapping(
-                {} if metadata is None else metadata,
-                field_name=f"EvaluationQuery[{normalized_id!r}].metadata",
-                error_type=DatasetValidationError,
-            ),
+        normalized_metadata = normalize_json_mapping(
+            {} if metadata is None else metadata,
             field_name=f"EvaluationQuery[{normalized_id!r}].metadata",
             error_type=DatasetValidationError,
         )
@@ -222,12 +192,8 @@ def _normalize_relevant_ids(
     normalized: set[str] = set()
     for value in values:
         normalized.add(
-            require_utf8_encodable_string(
-                require_non_empty_string(
-                    value,
-                    field_name=f"EvaluationQuery[{query_id!r}].{field_name} item",
-                    error_type=DatasetValidationError,
-                ),
+            require_non_empty_string(
+                value,
                 field_name=f"EvaluationQuery[{query_id!r}].{field_name} item",
                 error_type=DatasetValidationError,
             )

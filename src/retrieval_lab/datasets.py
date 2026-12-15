@@ -627,6 +627,14 @@ def _parse_dataset_record(
             path,
             line_number,
         )
+        try:
+            require_utf8_encodable_string(
+                reference_answer,
+                field_name="reference_answer",
+                error_type=DatasetValidationError,
+            )
+        except DatasetValidationError as exc:
+            raise _dataset_error(path, line_number, str(exc)) from exc
 
     try:
         query = EvaluationQuery(

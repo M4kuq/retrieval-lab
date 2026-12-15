@@ -42,8 +42,10 @@ def test_index_size_bytes_follows_the_index_lifecycle() -> None:
 
 
 def test_index_size_bytes_rejects_unencodable_chunk_text() -> None:
+    chunk = _chunk("chunk-a", "text")
+    object.__setattr__(chunk, "text", "bad\ud800text")
     retriever = KeywordRetriever()
-    retriever.index([_chunk("chunk-a", "bad\ud800text")])
+    retriever.index([chunk])
 
     with pytest.raises(RetrieverContractError, match="cannot be encoded as UTF-8"):
         _ = retriever.index_size_bytes

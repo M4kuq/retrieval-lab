@@ -203,6 +203,41 @@ def test_evaluation_query_rejects_text_that_is_not_utf8_encodable(
         EvaluationQuery(**arguments)  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("id", "chunk-\ud800"), ("document_id", "doc-\ud800"), ("text", "x\ud800y")],
+)
+def test_chunk_rejects_text_that_is_not_utf8_encodable(field: str, value: str) -> None:
+    arguments = {
+        "id": "chunk-1",
+        "document_id": "doc-1",
+        "text": "text",
+        "start_offset": 0,
+        "end_offset": 1,
+        field: value,
+    }
+
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
+        Chunk(**arguments)
+
+
+def test_chunk_rejects_metadata_that_is_not_utf8_encodable() -> None:
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
+        Chunk(
+            "chunk-1",
+            "doc-1",
+            "text",
+            0,
+            1,
+            metadata={"note": "\ud800"},
+        )
+
+
+def test_search_result_rejects_text_that_is_not_utf8_encodable() -> None:
+    with pytest.raises(RetrieverContractError, match="cannot be encoded as UTF-8"):
+        SearchResult("chunk-1", "doc-1", "bad\ud800text", 1.0, 1)
+
+
 def test_evaluation_query_rejects_metadata_that_is_not_utf8_encodable() -> None:
     with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
         EvaluationQuery(
