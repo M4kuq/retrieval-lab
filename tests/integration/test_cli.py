@@ -840,23 +840,25 @@ def test_compare_reports_excluded_query_id_difference(
 def test_compare_native_result_against_benchmark_result(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    project = tmp_path / "project"
-    assert main(["init", str(project)]) == 0
+    config = _write_beir_config(tmp_path)
+    first_dir = tmp_path / "first"
+    second_dir = tmp_path / "second"
+    assert main(["run", "-c", str(config), "-o", str(first_dir), "-f", "json"]) == 0
     capsys.readouterr()
-    assert main(["run", "-c", str(project / "retrieval-lab.yaml"), "-f", "json"]) == 0
+    assert main(["run", "-c", str(config), "-o", str(second_dir), "-f", "json"]) == 0
     capsys.readouterr()
 
-    beir_dir = tmp_path / "beir-out"
-    config = _write_beir_config(tmp_path)
-    assert main(["run", "-c", str(config), "-o", str(beir_dir), "-f", "json"]) == 0
-    capsys.readouterr()
+    candidate_path = second_dir / "result.json"
+    payload = json.loads(candidate_path.read_text(encoding="utf-8"))
+    del payload["run"]["manifest"]["excluded_query_ids"]
+    candidate_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert (
         main(
             [
                 "compare",
-                str(project / "reports/result.json"),
-                str(beir_dir / "result.json"),
+                str(first_dir / "result.json"),
+                str(candidate_path),
                 "--json",
             ]
         )

@@ -475,7 +475,6 @@ def _validate_corpus_dataset(
         format_value == "native_jsonl" or (format_value is None and assume_native)
     ):
         errors.add("corpus", "must be a mapping", "provide an object with named fields")
-        return
     if format_value is None:
         if path_supplied and raw_path is None:
             errors.add("corpus.path", "must be a non-empty string")
@@ -503,7 +502,7 @@ def _validate_corpus_dataset(
         return
     if path_supplied and raw_path is None:
         errors.add("corpus.path", "must be a non-empty string")
-    if corpus_map is None:
+    if corpus_map is None and raw_corpus is not _CORPUS_ABSENT:
         return
     if corpus.path is None and not path_supplied:
         errors.add(
