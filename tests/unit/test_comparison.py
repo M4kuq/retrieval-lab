@@ -732,6 +732,72 @@ def test_comparison_models_reject_invalid_values() -> None:
         QueryDeltaExtreme("q", float("inf"), 0.0)
 
 
+_UNENCODABLE = "\ud800bad"
+
+
+def test_comparability_issue_rejects_unencodable_text() -> None:
+    for changes, field_name in (
+        ({"field": _UNENCODABLE}, "ComparabilityIssue.field"),
+        ({"reason": _UNENCODABLE}, "ComparabilityIssue.reason"),
+    ):
+        values: dict[str, object] = {"field": "x", "reason": "valid"}
+        values.update(changes)
+        message = f"{field_name} contains text that cannot be encoded as UTF-8"
+        with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+            ComparabilityIssue(**values)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "field_name", ["common_retrievers", "added_retrievers", "removed_retrievers"]
+)
+def test_comparability_report_rejects_unencodable_retriever_names(
+    field_name: str,
+) -> None:
+    message = (
+        f"ComparabilityReport.{field_name} "
+        "contains text that cannot be encoded as UTF-8"
+    )
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        ComparabilityReport(**{field_name: (_UNENCODABLE,)})  # type: ignore[arg-type]
+
+
+def test_query_delta_extreme_rejects_unencodable_query_id() -> None:
+    message = "QueryDeltaExtreme.query_id contains text that cannot be encoded as UTF-8"
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        QueryDeltaExtreme(_UNENCODABLE, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("field_name", ["retriever", "metric", "query_id"])
+def test_metric_delta_rejects_unencodable_text(field_name: str) -> None:
+    message = f"MetricDelta.{field_name} contains text that cannot be encoded as UTF-8"
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        _valid_delta(**{field_name: _UNENCODABLE})
+
+
+@pytest.mark.parametrize("field_name", ["baseline_run_id", "candidate_run_id"])
+def test_run_comparison_rejects_unencodable_run_ids(field_name: str) -> None:
+    values: dict[str, object] = {
+        "baseline_run_id": "baseline",
+        "candidate_run_id": "candidate",
+        "comparability": ComparabilityReport(),
+        "metrics": {},
+    }
+    values[field_name] = _UNENCODABLE
+    message = (
+        f"RunComparison.{field_name} contains text that cannot be encoded as UTF-8"
+    )
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        RunComparison(**values)  # type: ignore[arg-type]
+
+
+def test_run_comparison_rejects_unencodable_metric_names() -> None:
+    message = "RunComparison.metrics contains text that cannot be encoded as UTF-8"
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        RunComparison(
+            "baseline", "candidate", ComparabilityReport(), {_UNENCODABLE: ()}
+        )
+
+
 def _valid_delta(**changes: object) -> MetricDelta:
     values: dict[str, object] = {
         "retriever": "bm25",
