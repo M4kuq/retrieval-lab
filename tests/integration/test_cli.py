@@ -833,7 +833,7 @@ def test_compare_reports_excluded_query_id_difference(
         == 0
     )
     compare_payload = json.loads(capsys.readouterr().out)
-    differences = compare_payload["comparison"]["variable_differences"]
+    differences = compare_payload["variable_differences"]
     assert any(item["field"] == "excluded_query_ids" for item in differences)
 
 
