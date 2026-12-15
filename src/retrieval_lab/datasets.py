@@ -20,7 +20,10 @@ from retrieval_lab.domain._strict_json import (
 from retrieval_lab.domain._strict_json import (
     reject_non_json_constant as _reject_non_json_constant,
 )
-from retrieval_lab.domain._validation import normalize_json_mapping
+from retrieval_lab.domain._validation import (
+    normalize_json_mapping,
+    require_utf8_encodable_string,
+)
 from retrieval_lab.exceptions import CorpusValidationError, DatasetValidationError
 
 RelevanceLevel = Literal["document", "chunk"]
@@ -454,7 +457,11 @@ def _normalize_reference_answers(
             raise DatasetValidationError(
                 f"reference answer for query {query_id!r} must be non-empty"
             )
-        normalized[query_id] = unicodedata.normalize("NFC", answer)
+        normalized[query_id] = require_utf8_encodable_string(
+            unicodedata.normalize("NFC", answer),
+            field_name=f"reference answer for query {query_id!r}",
+            error_type=DatasetValidationError,
+        )
     return MappingProxyType(normalized)
 
 
@@ -620,18 +627,29 @@ def _parse_dataset_record(
             path,
             line_number,
         )
+        try:
+            require_utf8_encodable_string(
+                reference_answer,
+                field_name="reference_answer",
+                error_type=DatasetValidationError,
+            )
+        except DatasetValidationError as exc:
+            raise _dataset_error(path, line_number, str(exc)) from exc
 
-    query = EvaluationQuery(
-        id=query_id,
-        query=query_text,
-        relevant_document_ids=(
-            frozenset(grades) if relevance_level == "document" else frozenset()
-        ),
-        relevant_chunk_ids=(
-            frozenset(grades) if relevance_level == "chunk" else frozenset()
-        ),
-        metadata=metadata,
-    )
+    try:
+        query = EvaluationQuery(
+            id=query_id,
+            query=query_text,
+            relevant_document_ids=(
+                frozenset(grades) if relevance_level == "document" else frozenset()
+            ),
+            relevant_chunk_ids=(
+                frozenset(grades) if relevance_level == "chunk" else frozenset()
+            ),
+            metadata=metadata,
+        )
+    except DatasetValidationError as exc:
+        raise _dataset_error(path, line_number, str(exc)) from exc
     return query, MappingProxyType(grades), reference_answer
 
 

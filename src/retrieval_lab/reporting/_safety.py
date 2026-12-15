@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import PurePosixPath, PureWindowsPath
 
+from retrieval_lab.exceptions import EvaluationError
+
 
 def safe_identifier(value: str) -> str:
     """Hide absolute paths with deterministic, non-reversible identifiers.
@@ -16,7 +18,12 @@ def safe_identifier(value: str) -> str:
     """
 
     if PurePosixPath(value).is_absolute() or PureWindowsPath(value).is_absolute():
-        digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
+        try:
+            digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
+        except UnicodeEncodeError as exc:
+            raise EvaluationError(
+                "identifier contains text that cannot be encoded as UTF-8"
+            ) from exc
         return f"[redacted path]#{digest}"
     return value
 

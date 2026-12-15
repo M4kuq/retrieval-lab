@@ -156,6 +156,104 @@ def test_evaluation_query_rejects_invalid_fields(field: str, value: object) -> N
         EvaluationQuery(**arguments)  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("id", "doc-\ud800"), ("text", "x\ud800y"), ("source", "src-\ud800")],
+)
+def test_document_rejects_text_that_is_not_utf8_encodable(
+    field: str, value: str
+) -> None:
+    arguments = {"id": "doc-1", "text": "text", field: value}
+
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
+        Document(**arguments)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"note": "\ud800"},
+        {"\ud800": "note"},
+        {"tags": ["ok", "\ud800"]},
+        {"nested": {"\ud800": "note"}},
+        {"nested": {"note": "\ud800"}},
+    ],
+)
+def test_document_rejects_metadata_that_is_not_utf8_encodable(
+    metadata: object,
+) -> None:
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
+        Document("doc-1", "text", metadata)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("id", "q-\ud800"),
+        ("query", "bad\ud800text"),
+        ("relevant_document_ids", {"doc-\ud800"}),
+        ("relevant_chunk_ids", {"chunk-\ud800"}),
+    ],
+)
+def test_evaluation_query_rejects_text_that_is_not_utf8_encodable(
+    field: str, value: object
+) -> None:
+    arguments: dict[str, object] = {
+        "id": "q-1",
+        "query": "query",
+        "relevant_document_ids": {"doc-1"},
+        field: value,
+    }
+
+    with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
+        EvaluationQuery(**arguments)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("id", "chunk-\ud800"), ("document_id", "doc-\ud800"), ("text", "x\ud800y")],
+)
+def test_chunk_rejects_text_that_is_not_utf8_encodable(field: str, value: str) -> None:
+    arguments = {
+        "id": "chunk-1",
+        "document_id": "doc-1",
+        "text": "text",
+        "start_offset": 0,
+        "end_offset": 1,
+        field: value,
+    }
+
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
+        Chunk(**arguments)
+
+
+def test_chunk_rejects_metadata_that_is_not_utf8_encodable() -> None:
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
+        Chunk(
+            "chunk-1",
+            "doc-1",
+            "text",
+            0,
+            1,
+            metadata={"note": "\ud800"},
+        )
+
+
+def test_search_result_rejects_text_that_is_not_utf8_encodable() -> None:
+    with pytest.raises(RetrieverContractError, match="cannot be encoded as UTF-8"):
+        SearchResult("chunk-1", "doc-1", "bad\ud800text", 1.0, 1)
+
+
+def test_evaluation_query_rejects_metadata_that_is_not_utf8_encodable() -> None:
+    with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
+        EvaluationQuery(
+            "q-1",
+            "query",
+            relevant_document_ids={"doc-1"},
+            metadata={"note": "\ud800"},
+        )
+
+
 def test_search_result_normalizes_numeric_score() -> None:
     result = SearchResult("chunk-1", "doc-1", "text", 1, 1)
 

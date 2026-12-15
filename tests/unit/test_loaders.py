@@ -433,7 +433,7 @@ def test_documents_to_jsonl_rejects_surrogate_metadata() -> None:
     document = Document(id="a", text="x")
     object.__setattr__(document, "metadata", {"note": "\ud800"})
 
-    with pytest.raises(CorpusValidationError, match="strict JSON"):
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
         documents_to_jsonl((document,))
 
 
@@ -466,10 +466,25 @@ def test_documents_to_jsonl_rejects_ids_colliding_after_nfc_normalization() -> N
 
 
 def test_documents_to_jsonl_rejects_lone_surrogates() -> None:
-    document = Document(id="a", text="x\ud800y")
+    document = Document(id="a", text="x")
+    object.__setattr__(document, "text", "x\ud800y")
 
     with pytest.raises(CorpusValidationError, match="strict JSON"):
         documents_to_jsonl((document,))
+
+
+def test_load_documents_rejects_lone_surrogate_text_with_location(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "corpus.jsonl"
+    source.write_text('{"id": "a", "text": "x\\ud800y"}\n', encoding="utf-8")
+
+    with pytest.raises(CorpusValidationError) as excinfo:
+        load_documents(source)
+
+    message = str(excinfo.value)
+    assert "cannot be encoded as UTF-8" in message
+    assert f"{source}:1:" in message
 
 
 def test_save_documents_failure_preserves_existing_file(

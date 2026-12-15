@@ -306,6 +306,11 @@ class DenseRetriever(BaseRetriever):
             raise RetrieverContractError(
                 "embedding backend cache identity is cyclic or too deeply nested"
             ) from exc
+        except UnicodeEncodeError as exc:
+            raise RetrieverContractError(
+                "embedding backend cache identity contains text that cannot "
+                "be encoded as UTF-8"
+            ) from exc
         return identity
 
     @property

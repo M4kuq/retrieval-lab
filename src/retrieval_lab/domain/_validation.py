@@ -36,6 +36,27 @@ def require_non_empty_string(
             if message is not None
             else f"{field_name} must be a non-empty string",
         )
+    return require_utf8_encodable_string(
+        value,
+        field_name=field_name,
+        error_type=error_type,
+    )
+
+
+def require_utf8_encodable_string(
+    value: str,
+    *,
+    field_name: str,
+    error_type: type[_ErrorT],
+) -> str:
+    """Return a string after validating that it can be encoded as UTF-8."""
+
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise error_type(
+            f"{field_name} contains text that cannot be encoded as UTF-8"
+        ) from exc
     return value
 
 
@@ -206,6 +227,11 @@ def normalize_json_mapping(
     for key, item in value.items():
         if not isinstance(key, str):
             fail(error_type, f"{field_name} keys must be strings")
+        require_utf8_encodable_string(
+            key,
+            field_name=f"{field_name} key",
+            error_type=error_type,
+        )
         normalized[key] = _normalize_json_value(
             item,
             location=f"{field_name}.{key}",
@@ -220,7 +246,13 @@ def _normalize_json_value(
     location: str,
     error_type: type[_ErrorT],
 ) -> JSONValue:
-    if value is None or isinstance(value, (str, bool, int)):
+    if isinstance(value, str):
+        return require_utf8_encodable_string(
+            value,
+            field_name=location,
+            error_type=error_type,
+        )
+    if value is None or isinstance(value, (bool, int)):
         return value
     if isinstance(value, float):
         if not math.isfinite(value):
@@ -240,6 +272,11 @@ def _normalize_json_value(
         for key, item in value.items():
             if not isinstance(key, str):
                 fail(error_type, f"{location} keys must be strings")
+            require_utf8_encodable_string(
+                key,
+                field_name=f"{location} key",
+                error_type=error_type,
+            )
             result[key] = _normalize_json_value(
                 item,
                 location=f"{location}.{key}",

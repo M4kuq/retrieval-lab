@@ -408,20 +408,65 @@ def test_to_jsonl_rejects_cyclic_metadata_introduced_by_mutation() -> None:
 
 
 def test_to_jsonl_rejects_text_that_is_not_utf8_encodable() -> None:
-    dataset = EvaluationDataset(
-        [EvaluationQuery("q-1", "bad\ud800text", relevant_document_ids={"doc-1"})]
-    )
+    query = EvaluationQuery("q-1", "text", relevant_document_ids={"doc-1"})
+    object.__setattr__(query, "query", "bad\ud800text")
+    dataset = EvaluationDataset([query])
 
     with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
         dataset.to_jsonl()
 
 
+def test_from_jsonl_rejects_lone_surrogate_query_text_with_location(
+    tmp_path: Path,
+) -> None:
+    source = _write(
+        tmp_path / "evaluation.jsonl",
+        '{"query_id":"q-1","query":"bad\\ud800text",'
+        '"relevant":[{"id":"doc-1","relevance":1}]}\n',
+    )
+
+    with pytest.raises(DatasetValidationError) as excinfo:
+        EvaluationDataset.from_jsonl(source)
+
+    message = str(excinfo.value)
+    assert "cannot be encoded as UTF-8" in message
+    assert f"{source}:1:" in message
+
+
+def test_from_jsonl_rejects_lone_surrogate_reference_answer(
+    tmp_path: Path,
+) -> None:
+    source = _write(
+        tmp_path / "evaluation.jsonl",
+        '{"query_id":"q-1","query":"question",'
+        '"relevant":[{"id":"doc-1","relevance":1}],'
+        '"reference_answer":"bad\\ud800answer"}\n',
+    )
+
+    with pytest.raises(DatasetValidationError) as excinfo:
+        EvaluationDataset.from_jsonl(source)
+
+    message = str(excinfo.value)
+    assert "cannot be encoded as UTF-8" in message
+    assert f"{source}:1:" in message
+
+
+def test_dataset_rejects_lone_surrogate_reference_answer() -> None:
+    query = EvaluationQuery("q-1", "question", relevant_document_ids={"doc-1"})
+
+    with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):
+        EvaluationDataset(
+            [query],
+            reference_answers_by_query={"q-1": "bad\ud800answer"},
+        )
+
+
 def test_save_jsonl_rejects_unencodable_dataset_before_creating_directories(
     tmp_path: Path,
 ) -> None:
-    dataset = EvaluationDataset(
-        [EvaluationQuery("q-1", "bad\ud800text", relevant_document_ids={"doc-1"})]
-    )
+    query = EvaluationQuery("q-1", "text", relevant_document_ids={"doc-1"})
+    object.__setattr__(query, "query", "bad\ud800text")
+    dataset = EvaluationDataset([query])
     target = tmp_path / "nested" / "evaluation.jsonl"
 
     with pytest.raises(DatasetValidationError, match="cannot be encoded as UTF-8"):

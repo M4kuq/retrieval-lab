@@ -1150,11 +1150,12 @@ def test_write_chunk_artifact_rejects_unencodable_text(tmp_path: Path) -> None:
     chunk = Chunk(
         id="c",
         document_id="d",
-        text="\ud800",
+        text="x",
         start_offset=0,
         end_offset=1,
         metadata={},
     )
+    object.__setattr__(chunk, "text", "\ud800")
 
     with pytest.raises(EvaluationError, match="cache artifact is not canonical JSON"):
         write_chunk_artifact(tmp_path, "a" * 64, [chunk])

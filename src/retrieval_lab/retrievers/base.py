@@ -65,14 +65,18 @@ def _chunk_payload(chunk: Chunk) -> dict[str, object]:
 def _serialized_index_size_bytes(value: object) -> int:
     """Return the UTF-8 size of a deterministic logical index payload."""
 
-    return len(
-        json.dumps(
+    try:
+        payload = json.dumps(
             value,
             ensure_ascii=False,
             separators=(",", ":"),
             sort_keys=True,
         ).encode("utf-8")
-    )
+    except UnicodeEncodeError as exc:
+        raise RetrieverContractError(
+            "index payload contains text that cannot be encoded as UTF-8"
+        ) from exc
+    return len(payload)
 
 
 class BaseRetriever(ABC):

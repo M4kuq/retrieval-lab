@@ -968,6 +968,15 @@ def test_custom_backend_settings_require_stable_cache_identity() -> None:
         _ = retriever.settings
 
 
+def test_custom_backend_identity_rejects_unencodable_text() -> None:
+    backend = FakeEmbeddingBackend({})
+    backend.cache_identity = {"configuration": "bad\ud800identity"}
+    retriever = DenseRetriever(backend=backend)
+
+    with pytest.raises(RetrieverContractError, match="cannot be encoded as UTF-8"):
+        _ = retriever.settings
+
+
 def test_custom_backend_identity_is_hashed_and_changes_settings() -> None:
     first_backend = FakeEmbeddingBackend({})
     second_backend = FakeEmbeddingBackend({})

@@ -5,6 +5,7 @@ import pytest
 
 from retrieval_lab import (
     BenchmarkDataset,
+    CorpusValidationError,
     DatasetValidationError,
     Document,
     EvaluationDataset,
@@ -118,6 +119,20 @@ def test_load_beir_dataset_rejects_duplicate_keys_and_non_finite_constants(
     )
     with pytest.raises(DatasetValidationError, match="non-finite JSON number"):
         load_beir_dataset(overflow)
+
+
+def test_load_beir_dataset_rejects_lone_surrogate_corpus_text(
+    tmp_path: Path,
+) -> None:
+    root = _write_beir_raw(
+        tmp_path / "surrogate",
+        corpus='{"_id": "d1", "text": "first \\ud800 body"}\n',
+        queries='{"_id": "q1", "text": "alpha question"}\n',
+        qrels="query-id\tcorpus-id\tscore\nq1\td1\t1\n",
+    )
+
+    with pytest.raises(CorpusValidationError, match="cannot be encoded as UTF-8"):
+        load_beir_dataset(root)
 
 
 def test_load_beir_dataset_converts_records(beir_dir: Path) -> None:
