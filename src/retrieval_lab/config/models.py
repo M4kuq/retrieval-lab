@@ -27,6 +27,11 @@ DatasetFormat = Literal["native_jsonl", "beir", "msmarco", "natural_questions"]
 BENCHMARK_FORMATS = ("beir", "msmarco", "natural_questions")
 DATASET_FORMATS = ("native_jsonl", *BENCHMARK_FORMATS)
 SPLIT_FORMATS = ("beir", "msmarco")
+_DEFAULT_SPLIT_BY_FORMAT = {"beir": "test", "msmarco": "train"}
+
+
+def default_split_for(dataset_format: DatasetFormat) -> str | None:
+    return _DEFAULT_SPLIT_BY_FORMAT.get(dataset_format)
 
 
 def dataset_format_choices() -> str:
@@ -639,7 +644,7 @@ class RetrievalConfig:
     def _effective_split(self) -> str | None:
         if self.dataset.split is not None:
             return self.dataset.split
-        return {"beir": "test", "msmarco": "train"}.get(self.dataset.format)
+        return default_split_for(self.dataset.format)
 
     def normalized_settings(self) -> dict[str, JSONValue]:
         """Return JSON-compatible settings with no absolute filesystem paths."""

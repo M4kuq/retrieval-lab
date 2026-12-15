@@ -10,7 +10,7 @@ from dataclasses import replace
 from importlib import metadata as importlib_metadata
 from pathlib import Path
 from time import perf_counter_ns
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from retrieval_lab.artifacts.cache import (
     CACHE_MAX_BYTES,
@@ -897,16 +897,13 @@ def _resolve_retrievers(
 
 
 def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
-    from retrieval_lab.config.models import dataset_format_choices
+    from retrieval_lab.config.models import dataset_format_choices, default_split_for
 
-    if dataset.format == "beir":
-        if dataset.split is None:
-            return load_beir_dataset(dataset.path)
-        return load_beir_dataset(dataset.path, split=dataset.split)
-    if dataset.format == "msmarco":
-        if dataset.split is None:
-            return load_msmarco_dataset(dataset.path)
-        return load_msmarco_dataset(dataset.path, split=dataset.split)
+    if dataset.format in ("beir", "msmarco"):
+        split = dataset.split or default_split_for(dataset.format)
+        if dataset.format == "beir":
+            return load_beir_dataset(dataset.path, split=cast(str, split))
+        return load_msmarco_dataset(dataset.path, split=cast(str, split))
     if dataset.format == "natural_questions":
         return load_natural_questions_dataset(dataset.path)
     raise ConfigurationError(f"dataset.format must be {dataset_format_choices()}")

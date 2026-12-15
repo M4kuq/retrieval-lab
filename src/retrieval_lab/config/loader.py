@@ -371,8 +371,10 @@ def _parse_dataset(
     raw_format = data.get("format")
     format_text = _str(raw_format, "dataset.format", errors, optional=True)
     format_value = format_text or "native_jsonl"
-    format_known = format_value in DATASET_FORMATS and (
-        format_text is not None or raw_format is None
+    format_known = (
+        isinstance(value, dict)
+        and format_value in DATASET_FORMATS
+        and (format_text is not None or raw_format is None)
     )
     known_format = cast(DatasetFormat, format_value) if format_known else None
     if not format_known:

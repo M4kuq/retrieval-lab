@@ -1609,6 +1609,35 @@ def test_load_config_benchmark_empty_corpus_path_single_error(
     assert "must not be set" not in message
 
 
+def test_load_config_non_mapping_dataset_adds_no_corpus_error(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "bad-dataset.yaml"
+    path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "dataset: [beir]",
+                "retrievers:",
+                "  - name: keyword",
+                "    type: keyword",
+                "evaluation:",
+                "  top_k: [1, 3]",
+                f"  {_CURRENT_METRICS_LINE}",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "dataset: must be a mapping" in message
+    assert "corpus.path" not in message
+
+
 def test_load_config_benchmark_format_accepts_null_split(tmp_path: Path) -> None:
     config = load_config(
         _write_benchmark_config(

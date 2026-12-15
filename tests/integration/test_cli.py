@@ -805,6 +805,37 @@ def test_validate_benchmark_config_with_invalid_split_returns_two(
     assert "configuration or input error" in captured.err
 
 
+def test_compare_reports_excluded_query_id_difference(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_beir_config(tmp_path)
+    first_dir = tmp_path / "first"
+    second_dir = tmp_path / "second"
+    assert main(["run", "-c", str(config), "-o", str(first_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+    assert main(["run", "-c", str(config), "-o", str(second_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+
+    candidate_path = second_dir / "result.json"
+    payload = json.loads(candidate_path.read_text(encoding="utf-8"))
+    payload["run"]["manifest"]["excluded_query_ids"] = []
+    candidate_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert (
+        main(
+            [
+                "compare",
+                str(first_dir / "result.json"),
+                str(candidate_path),
+                "--json",
+            ]
+        )
+        == 0
+    )
+    compare_payload = json.loads(capsys.readouterr().out)
+    assert "excluded_query_ids" in json.dumps(compare_payload)
+
+
 def test_validate_benchmark_config_with_missing_split_returns_two(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

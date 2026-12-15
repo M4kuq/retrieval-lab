@@ -1495,6 +1495,47 @@ def test_runner_normalizes_excluded_query_id_list_to_manifest() -> None:
     assert result.manifest["excluded_query_ids"] == ["q-8", "q-9"]
 
 
+def test_from_dataset_rejects_excluded_ids_overlapping_queries() -> None:
+    benchmark = load_beir_dataset(_EXAMPLES_DIR / "beir-mini")
+
+    with pytest.raises(ConfigurationError, match="must not overlap"):
+        EvaluationRunner.from_dataset(
+            documents=benchmark.documents,
+            dataset=benchmark.dataset,
+            retrievers=[KeywordRetriever()],
+            excluded_query_ids=("q1",),
+        )
+
+
+def test_from_config_missing_benchmark_path_raises_dataset_error(
+    tmp_path: Path,
+) -> None:
+    from retrieval_lab import DatasetValidationError
+    from retrieval_lab.config import load_config
+
+    config_path = tmp_path / "missing-beir.yaml"
+    config_path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "dataset:",
+                f"  path: {tmp_path / 'missing-dir'}",
+                "  format: beir",
+                "retrievers:",
+                "  - name: keyword",
+                "    type: keyword",
+                "evaluation:",
+                "  top_k: [1, 3]",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DatasetValidationError):
+        EvaluationRunner.from_config(load_config(config_path)).run()
+
+
 def test_config_benchmark_with_quality_gate_and_cache_dir(tmp_path: Path) -> None:
     config_path = tmp_path / "beir-gated.yaml"
     config_path.write_text(
@@ -1531,7 +1572,7 @@ def test_config_benchmark_with_quality_gate_and_cache_dir(tmp_path: Path) -> Non
     ("dataset_format", "relative_path", "expected_queries"),
     [("beir", "beir-mini", 2), ("msmarco", "msmarco-mini", 2)],
 )
-def test_from_config_bypassed_none_split_uses_loader_default(
+def test_from_config_typed_default_split_matches_loader_default(
     dataset_format: str, relative_path: str, expected_queries: int
 ) -> None:
     from retrieval_lab.config import (
@@ -1552,7 +1593,6 @@ def test_from_config_bypassed_none_split_uses_loader_default(
         retrievers=(KeywordRetrieverConfig(name="keyword"),),
         evaluation=EvaluationConfig(top_k=(1, 3)),
     )
-    object.__setattr__(config.dataset, "split", None)
 
     result = EvaluationRunner.from_config(config).run()
 
