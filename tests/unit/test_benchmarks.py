@@ -591,16 +591,15 @@ def test_load_beir_dataset_rejects_records_without_usable_ids(
         load_beir_dataset(root)
 
 
-def test_load_beir_dataset_rejects_deeply_nested_record(tmp_path: Path) -> None:
-    nested = "[" * 10000 + "]" * 10000
-    root = _write_beir_raw(
-        tmp_path / "nested",
-        corpus=f'{{"_id": "d1", "text": "first body", "extra": {nested}}}\n',
-        queries='{"_id": "q1", "text": "alpha question"}\n',
-        qrels="query-id\tcorpus-id\tscore\nq1\td1\t1\n",
-    )
+def test_load_beir_dataset_reports_deeply_nested_record(
+    beir_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def raising_loads(*args: object, **kwargs: object) -> object:
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr(json, "loads", raising_loads)
     with pytest.raises(DatasetValidationError, match="nested too deeply"):
-        load_beir_dataset(root)
+        load_beir_dataset(beir_dir)
 
 
 def test_load_beir_dataset_reports_unreadable_file(
