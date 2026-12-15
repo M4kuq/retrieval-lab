@@ -2,12 +2,55 @@ import pytest
 
 from retrieval_lab.domain._validation import (
     finite_float,
+    is_plain_file_name,
     require_finite_float,
     require_non_empty_string,
     require_positive_int,
 )
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
 from retrieval_lab.retrievers.base import validate_search_arguments
+
+
+@pytest.mark.parametrize(
+    "value", ["test", "test.v2", "dev-1", "train_2", "test..x", "com10"]
+)
+def test_is_plain_file_name_accepts_plain_names(value: str) -> None:
+    assert is_plain_file_name(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        " test",
+        "test ",
+        "test.",
+        ".",
+        "..",
+        "a/b",
+        "a\\b",
+        "a:b",
+        "CON",
+        "con",
+        "aux.txt",
+        "LPT9",
+        "COM9",
+        "COM0",
+        "CONIN$",
+        "CONOUT$",
+        "COM¹",
+        "CON .x",
+        "COM1.txt",
+        "LPT1.foo",
+        "CONIN$.x",
+        "nul.txt",
+        "com².txt",
+        "a|b",
+        "tab\tname",
+    ],
+)
+def test_is_plain_file_name_rejects_non_plain_names(value: str) -> None:
+    assert not is_plain_file_name(value)
 
 
 def test_require_positive_int_returns_valid_value() -> None:

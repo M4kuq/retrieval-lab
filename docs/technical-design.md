@@ -342,6 +342,14 @@ report:
 
 `schema_version` は必須にする。未知フィールドは原則エラーとし、タイプミスした設定が黙って無視されることを防ぐ。
 
+`dataset.format` は `native_jsonl`（デフォルト）のほか、標準ベンチマークローダーの `beir` / `msmarco` / `natural_questions` を指定できる。ベンチマーク形式ではローダーがコーパス文書とデータセットを一体で返すため、`dataset.path` が入力源そのものを指す（`beir` / `msmarco` はデータセットディレクトリ、`natural_questions` は JSONL ファイル）。この場合 `corpus.path` と `corpus.include` は指定できず（指定すると検証エラー）、`corpus` ブロック自体は省略できる（省略時はデフォルトの chunker）。`corpus.chunker` はベンチマーク形式でも従来通り有効である。`native_jsonl` では `corpus.path` は必須のままである。
+
+ベンチマーク形式では `dataset.split` を指定できる（`beir` / `msmarco` のみ。省略時はローダーのデフォルトで `beir` は `test`、`msmarco` は `train`）。split は単なるファイル名でなければならず、パス区切り・`:` 等の Windows で無効な文字・前後の空白・末尾の `.`・印字不能文字・Windows 予約デバイス名や `.` / `..` は検証エラーになる（この規則はローダー API の split 検証と共通である）。他の形式で `split` を指定した場合も検証エラーとする。ベンチマークローダーは常に文書レベルの relevance を返すため、ベンチマーク形式で `relevance_level: chunk` を指定することはできない。正例のないクエリは黙って落とさず、ローダーの `excluded_query_ids` をそのまま run の manifest の `excluded_query_ids` に記録する。run 比較では `excluded_query_ids` の差異は non-blocking な実験変数の差異として報告される。
+
+なお `corpus.include` の扱いは層で異なる。YAML ローダーはベンチマーク形式で `include` キーが存在すること自体を検証エラーにするが、typed API では空の `include` がデフォルトと区別できないため、非空の場合のみ検証エラーになる。同様に `dataset.split` でも、YAML で `split: null` を明示すると「キー自体は指定された」ものとして split を取らない形式では検証エラーになるが、typed API の `DatasetConfig(split=None)` は全形式でデフォルトとして受け付ける。なお `dataset.format: null` は従来通り省略として扱い、`native_jsonl` に倒れる。
+
+YAML ローダーのエラー集約では、形式に依存する検証は形式が確定した場合にだけ行う。未知または文字列でない `dataset.format` では `corpus` / `split` の形式依存エラーを追加しない（形式自体のエラーで読み込みは止まる）。ただし明示された `corpus.path: null` は形式に依存しないため常時報告する。`dataset` ブロック自体が欠けている、またはマッピングでない場合は、コーパス側の扱いは `native_jsonl` と同じにする（欠けた `corpus.path` を報告する）。
+
 E5系のようにquery/document prefixを要求するモデルがあるため、Dense設定は両方のpromptを明示的に持つ。モデル名だけから暗黙推論してよいのは既知モデル用presetを選んだ場合だけとし、実際に使ったpromptをmanifestへ残す。
 
 Hybridは、各sourceから最終表示件数より広い `candidate_k` を取得してからRRFする。`candidate_k` は全sourceで共通にし、`max(top_k)` 未満を設定した場合は検証エラーとする。さらにRunnerは、評価深度（`max(max(top_k), クエリごとの正解数の最大値)`）未満の `candidate_k` を構築時に検証エラーとする。

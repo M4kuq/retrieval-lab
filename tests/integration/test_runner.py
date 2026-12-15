@@ -9,6 +9,7 @@ import pytest
 import retrieval_lab.runner as runner_module
 from retrieval_lab import (
     BaseRetriever,
+    BenchmarkDataset,
     BM25Retriever,
     Chunk,
     ConfigurationError,
@@ -25,6 +26,15 @@ from retrieval_lab import (
     KeywordRetriever,
     RetrieverContractError,
     SearchResult,
+    SentenceBoundaryChunker,
+    load_beir_dataset,
+    load_msmarco_dataset,
+    load_natural_questions_dataset,
+)
+from retrieval_lab._dataset_defaults import (
+    BEIR_DEFAULT_SPLIT,
+    DEFAULT_SPLIT_BY_FORMAT,
+    MSMARCO_DEFAULT_SPLIT,
 )
 
 
@@ -1312,3 +1322,391 @@ def test_runner_propagates_chunk_cache_read_failures(
             retrievers=[KeywordRetriever()],
             cache_dir=tmp_path,
         ).run()
+
+
+_EXAMPLES_DIR = Path(__file__).parents[2] / "examples"
+
+_BENCHMARK_CASES = [
+    ("beir", "beir-mini", None),
+    ("beir", "beir-mini", "test"),
+    ("msmarco", "msmarco-mini", None),
+    ("msmarco", "msmarco-mini", "train"),
+    ("natural_questions", "nq-mini.jsonl", None),
+]
+
+
+def _benchmark_config_path(
+    tmp_path: Path,
+    *,
+    dataset_format: str,
+    dataset_path: Path,
+    split: str | None = None,
+    chunker_type: str = "recursive_characters",
+) -> Path:
+    lines = [
+        "schema_version: 1",
+        "corpus:",
+        "  chunker:",
+        f"    type: {chunker_type}",
+        "    size: 512",
+        "    overlap: 64",
+        "dataset:",
+        f"  path: {dataset_path}",
+        f"  format: {dataset_format}",
+    ]
+    if split is not None:
+        lines.append(f"  split: {split}")
+    lines.extend(
+        [
+            "retrievers:",
+            "  - name: keyword",
+            "    type: keyword",
+            "evaluation:",
+            "  top_k: [1, 3]",
+        ]
+    )
+    config = tmp_path / f"benchmark-{dataset_format}-{split}.yaml"
+    config.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return config
+
+
+def _load_benchmark(
+    dataset_format: str, dataset_path: Path, split: str | None
+) -> BenchmarkDataset:
+    if dataset_format == "beir":
+        return load_beir_dataset(dataset_path, split=split or BEIR_DEFAULT_SPLIT)
+    if dataset_format == "msmarco":
+        return load_msmarco_dataset(dataset_path, split=split or MSMARCO_DEFAULT_SPLIT)
+    return load_natural_questions_dataset(dataset_path)
+
+
+@pytest.mark.parametrize(("dataset_format", "relative_path", "split"), _BENCHMARK_CASES)
+def test_config_benchmark_formats_match_direct_loader_runs(
+    tmp_path: Path, dataset_format: str, relative_path: str, split: str | None
+) -> None:
+    dataset_path = _EXAMPLES_DIR / relative_path
+    config_path = _benchmark_config_path(
+        tmp_path,
+        dataset_format=dataset_format,
+        dataset_path=dataset_path,
+        split=split,
+    )
+    benchmark = _load_benchmark(dataset_format, dataset_path, split)
+
+    result = EvaluationRunner.from_config(config_path).run()
+    direct = EvaluationRunner.from_dataset(
+        documents=benchmark.documents,
+        dataset=benchmark.dataset,
+        retrievers=[KeywordRetriever()],
+        top_k=[1, 3],
+        excluded_query_ids=benchmark.excluded_query_ids,
+    ).run()
+
+    assert result.metrics == direct.metrics
+    assert result.run_id == direct.run_id
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+    assert direct.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+    assert result.manifest["config"]["dataset"]["format"] == dataset_format  # type: ignore[index]
+    expected_split = split
+    if expected_split is None:
+        expected_split = DEFAULT_SPLIT_BY_FORMAT.get(dataset_format)
+    assert result.manifest["config"]["dataset"].get("split") == expected_split  # type: ignore[index, union-attr]
+
+
+@pytest.mark.parametrize("excluded", [(42,), ("",), ("q1", "q1"), "q1", {"q1"}, 42])
+def test_runner_rejects_invalid_excluded_query_ids(
+    excluded: object,
+) -> None:
+    with pytest.raises(ConfigurationError, match="excluded query IDs"):
+        EvaluationRunner(
+            documents=_valid_documents(),
+            queries=_valid_queries(),
+            retrievers=[KeywordRetriever()],
+            excluded_query_ids=excluded,  # type: ignore[arg-type]
+        )
+
+
+def test_runner_rejects_excluded_query_ids_overlapping_queries() -> None:
+    with pytest.raises(ConfigurationError, match="must not overlap"):
+        EvaluationRunner(
+            documents=_valid_documents(),
+            queries=_valid_queries(),
+            retrievers=[KeywordRetriever()],
+            excluded_query_ids=("q-1",),
+        )
+
+
+def test_runner_records_empty_excluded_query_ids() -> None:
+    result = EvaluationRunner(
+        documents=_valid_documents(),
+        queries=_valid_queries(),
+        retrievers=[KeywordRetriever()],
+        excluded_query_ids=(),
+    ).run()
+
+    assert result.manifest["excluded_query_ids"] == []
+
+
+def test_excluded_query_ids_do_not_change_run_id() -> None:
+    without = EvaluationRunner(
+        documents=_valid_documents(),
+        queries=_valid_queries(),
+        retrievers=[KeywordRetriever()],
+    ).run()
+    with_excluded = EvaluationRunner(
+        documents=_valid_documents(),
+        queries=_valid_queries(),
+        retrievers=[KeywordRetriever()],
+        excluded_query_ids=("q-9",),
+    ).run()
+
+    assert with_excluded.run_id == without.run_id
+    assert with_excluded.manifest["excluded_query_ids"] == ["q-9"]
+    assert "excluded_query_ids" not in without.manifest
+
+
+def test_runner_accepts_large_non_overlapping_excluded_query_id_sets() -> None:
+    documents = [
+        Document(id=f"doc-{index}", text=f"alpha {index}") for index in range(300)
+    ]
+    queries = [
+        EvaluationQuery(
+            id=f"q-{index}",
+            query="alpha",
+            relevant_document_ids={f"doc-{index}"},
+        )
+        for index in range(300)
+    ]
+    excluded = tuple(f"x-{index}" for index in range(300))
+
+    result = EvaluationRunner(
+        documents=documents,
+        queries=queries,
+        retrievers=[KeywordRetriever()],
+        excluded_query_ids=excluded,
+    ).run()
+
+    assert result.manifest["excluded_query_ids"] == list(excluded)
+
+
+def test_runner_normalizes_excluded_query_id_list_to_manifest() -> None:
+    result = EvaluationRunner(
+        documents=_valid_documents(),
+        queries=_valid_queries(),
+        retrievers=[KeywordRetriever()],
+        excluded_query_ids=["q-8", "q-9"],
+    ).run()
+
+    assert result.manifest["excluded_query_ids"] == ["q-8", "q-9"]
+
+
+def test_from_config_typed_natural_questions_with_chunker() -> None:
+    from retrieval_lab.config import (
+        ChunkerConfig,
+        CorpusConfig,
+        DatasetConfig,
+        EvaluationConfig,
+        KeywordRetrieverConfig,
+        RetrievalConfig,
+    )
+
+    benchmark = load_natural_questions_dataset(_EXAMPLES_DIR / "nq-mini.jsonl")
+    config = RetrievalConfig(
+        schema_version=1,
+        dataset=DatasetConfig(
+            path=_EXAMPLES_DIR / "nq-mini.jsonl",
+            format="natural_questions",
+        ),
+        corpus=CorpusConfig(
+            include=(), chunker=ChunkerConfig(type="sentence_boundary")
+        ),
+        retrievers=(KeywordRetrieverConfig(name="keyword"),),
+        evaluation=EvaluationConfig(top_k=(1, 3)),
+    )
+
+    result = EvaluationRunner.from_config(config).run()
+
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+
+
+def test_from_config_without_split_default_raises_configuration_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "retrieval_lab.config.models.default_split_for", lambda _format: None
+    )
+    config_path = _benchmark_config_path(
+        tmp_path,
+        dataset_format="beir",
+        dataset_path=_EXAMPLES_DIR / "beir-mini",
+        split=None,
+    )
+
+    with pytest.raises(ConfigurationError, match=r"dataset\.split has no default"):
+        EvaluationRunner.from_config(config_path)
+
+
+def test_from_dataset_rejects_excluded_ids_overlapping_queries() -> None:
+    benchmark = load_beir_dataset(_EXAMPLES_DIR / "beir-mini")
+
+    with pytest.raises(ConfigurationError, match="must not overlap"):
+        EvaluationRunner.from_dataset(
+            documents=benchmark.documents,
+            dataset=benchmark.dataset,
+            retrievers=[KeywordRetriever()],
+            excluded_query_ids=("q1",),
+        )
+
+
+def test_from_config_missing_benchmark_path_raises_dataset_error(
+    tmp_path: Path,
+) -> None:
+    from retrieval_lab import DatasetValidationError
+    from retrieval_lab.config import load_config
+
+    config_path = tmp_path / "missing-beir.yaml"
+    config_path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "dataset:",
+                f"  path: {tmp_path / 'missing-dir'}",
+                "  format: beir",
+                "retrievers:",
+                "  - name: keyword",
+                "    type: keyword",
+                "evaluation:",
+                "  top_k: [1, 3]",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DatasetValidationError):
+        EvaluationRunner.from_config(load_config(config_path))
+
+
+def test_config_benchmark_with_quality_gate_and_cache_dir(tmp_path: Path) -> None:
+    config_path = tmp_path / "beir-gated.yaml"
+    config_path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "experiment:",
+                f"  cache_dir: {tmp_path / 'cache'}",
+                "dataset:",
+                f"  path: {_EXAMPLES_DIR / 'beir-mini'}",
+                "  format: beir",
+                "retrievers:",
+                "  - name: keyword",
+                "    type: keyword",
+                "evaluation:",
+                "  top_k: [1, 3]",
+                "quality_gates:",
+                "  - retriever: keyword",
+                "    metric: recall@1",
+                "    min_value: 0.0",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    result = EvaluationRunner.from_config(config_path).run()
+
+    assert result.manifest["excluded_query_ids"] == ["q3"]
+    assert result.manifest["config"]["quality_gates"]  # type: ignore[index]
+
+
+@pytest.mark.parametrize(
+    ("dataset_format", "relative_path", "expected_queries"),
+    [("beir", "beir-mini", 2), ("msmarco", "msmarco-mini", 2)],
+)
+def test_from_config_typed_default_split_matches_loader_default(
+    dataset_format: str, relative_path: str, expected_queries: int
+) -> None:
+    from retrieval_lab.config import (
+        CorpusConfig,
+        DatasetConfig,
+        EvaluationConfig,
+        KeywordRetrieverConfig,
+        RetrievalConfig,
+    )
+
+    config = RetrievalConfig(
+        schema_version=1,
+        dataset=DatasetConfig(
+            path=_EXAMPLES_DIR / relative_path,
+            format=dataset_format,  # type: ignore[arg-type]
+        ),
+        corpus=CorpusConfig(),
+        retrievers=(KeywordRetrieverConfig(name="keyword"),),
+        evaluation=EvaluationConfig(top_k=(1, 3)),
+    )
+
+    result = EvaluationRunner.from_config(config).run()
+
+    assert len(result.query_results["keyword"]) == expected_queries
+
+
+def test_config_msmarco_non_default_split_matches_direct_loader(
+    tmp_path: Path,
+) -> None:
+    source = _EXAMPLES_DIR / "msmarco-mini"
+    dataset_dir = tmp_path / "msmarco-dev"
+    dataset_dir.mkdir()
+    (dataset_dir / "collection.tsv").write_bytes(
+        (source / "collection.tsv").read_bytes()
+    )
+    (dataset_dir / "queries.dev.tsv").write_bytes(
+        (source / "queries.train.tsv").read_bytes()
+    )
+    (dataset_dir / "qrels.dev.tsv").write_bytes(
+        (source / "qrels.train.tsv").read_bytes()
+    )
+    config_path = _benchmark_config_path(
+        tmp_path,
+        dataset_format="msmarco",
+        dataset_path=dataset_dir,
+        split="dev",
+    )
+    benchmark = load_msmarco_dataset(dataset_dir, split="dev")
+
+    result = EvaluationRunner.from_config(config_path).run()
+    direct = EvaluationRunner.from_dataset(
+        documents=benchmark.documents,
+        dataset=benchmark.dataset,
+        retrievers=[KeywordRetriever()],
+        top_k=[1, 3],
+        excluded_query_ids=benchmark.excluded_query_ids,
+    ).run()
+
+    assert result.metrics == direct.metrics
+    assert result.run_id == direct.run_id
+    assert result.manifest["config"]["dataset"]["split"] == "dev"  # type: ignore[index]
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+
+
+def test_config_benchmark_run_applies_configured_chunker(tmp_path: Path) -> None:
+    dataset_path = _EXAMPLES_DIR / "beir-mini"
+    config_path = _benchmark_config_path(
+        tmp_path,
+        dataset_format="beir",
+        dataset_path=dataset_path,
+        chunker_type="sentence_boundary",
+    )
+    benchmark = _load_benchmark("beir", dataset_path, None)
+
+    result = EvaluationRunner.from_config(config_path).run()
+    direct = EvaluationRunner.from_dataset(
+        documents=benchmark.documents,
+        dataset=benchmark.dataset,
+        retrievers=[KeywordRetriever()],
+        top_k=[1, 3],
+        chunker=SentenceBoundaryChunker(size=512, overlap=64),
+    ).run()
+
+    assert result.metrics == direct.metrics
+    assert result.run_id == direct.run_id
+    assert result.manifest["chunking"]["type"] == "sentence_boundary"  # type: ignore[index]

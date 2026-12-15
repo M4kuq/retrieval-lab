@@ -21,6 +21,7 @@ from retrieval_lab.domain._validation import (
     require_non_empty_string,
     require_non_negative_int,
     require_positive_int,
+    require_unique_excluded_query_ids,
 )
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.evaluation.latency import LatencyStats
@@ -452,6 +453,11 @@ def result_from_dict(payload: Mapping[str, object]) -> EvaluationResult:
         run["id"], field_name="result.run.id", error_type=EvaluationError
     )
     manifest = _mapping(run["manifest"], "result.run.manifest")
+    excluded_query_ids: tuple[str, ...] | None = None
+    if "excluded_query_ids" in manifest:
+        excluded_query_ids = require_unique_excluded_query_ids(
+            manifest["excluded_query_ids"], error_type=EvaluationError
+        )
     parsed_quality_gates = _parse_quality_gates(
         quality_gates,
         "result.quality_gates",
@@ -541,6 +547,14 @@ def result_from_dict(payload: Mapping[str, object]) -> EvaluationResult:
             )
         metrics[retriever_name] = aggregate
         query_results[retriever_name] = queries
+
+    if excluded_query_ids is not None and expected_query_ids is not None:
+        overlap = sorted(set(excluded_query_ids) & set(expected_query_ids))
+        if overlap:
+            raise EvaluationError(
+                "result.run.manifest.excluded_query_ids must not overlap "
+                f"evaluated query IDs: {', '.join(overlap)}"
+            )
 
     return EvaluationResult(
         run_id=run_id,

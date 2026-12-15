@@ -74,7 +74,7 @@ Typed records behind the schema-versioned YAML configuration.
 - `RetrievalConfig` — Complete schema-versioned Retrieval Lab configuration.
 - `ExperimentConfig` — Experiment identity and reproducibility settings.
 - `CorpusConfig` — Corpus source, include filters, and chunking settings.
-- `DatasetConfig` — Native JSONL evaluation dataset settings.
+- `DatasetConfig` — Evaluation dataset settings for native JSONL or a benchmark loader.
 - `EvaluationConfig` — Metric cutoffs and v0.1 execution controls.
 - `ReportConfig` — Report settings retained for future report execution.
 - `ChunkerConfig` — Configuration for the deterministic character chunker.

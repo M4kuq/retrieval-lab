@@ -289,6 +289,15 @@ Document relevance collapses repeated parent documents before scoring. Chunk
 relevance evaluates chunk identifiers directly and validates that every gold chunk
 exists in the shared chunk artifact.
 
+`EvaluationRunner` and `from_dataset()` accept an optional
+`excluded_query_ids` sequence: query IDs that were excluded before
+evaluation (for example by a benchmark loader, because they have no
+positive judgment). The IDs must be unique non-empty strings and must
+not overlap the evaluated query IDs. They are recorded in the run
+manifest as `excluded_query_ids`, never affect the deterministic
+`run_id`, and are reported as a non-blocking experimental-variable
+difference when two compared runs disagree on them.
+
 `EvaluationRunner` and `from_dataset()` accept an optional `cache_dir`. When set,
 the runner persists validated, content-addressed chunk and Dense-index artifacts as
 canonical JSON. Invalid or incompatible cache data is reported in runtime manifest
@@ -310,7 +319,11 @@ choices do not change the deterministic run ID.
 
 The v0.1 YAML adapter supports the fixed character chunker exposed as
 `recursive_characters` and the sentence-boundary chunker exposed as
-`sentence_boundary`, native evaluation JSONL, canonical built-in retriever
+`sentence_boundary`, native evaluation JSONL, the benchmark dataset formats
+`beir`, `msmarco`, and `natural_questions` (with an optional `dataset.split`
+for the first two; the corpus block is then omitted or reduced to its
+chunker settings, and loader-excluded query IDs are recorded in the run
+manifest), canonical built-in retriever
 names, RRF Hybrid references, and all eleven implemented metrics. The YAML runner
 remains the synchronous built-in-index entry point; async
 external retrieval uses the explicit callable API above. Report and

@@ -12,8 +12,10 @@ from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 from typing import Literal, TypeAlias, TypeVar
 
+from retrieval_lab._dataset_defaults import DEFAULT_SPLIT_BY_FORMAT
 from retrieval_lab.domain import JSONValue
 from retrieval_lab.domain._validation import (
+    is_plain_file_name,
     require_finite_float,
     require_non_empty_string,
     require_non_negative_int,
@@ -22,7 +24,40 @@ from retrieval_lab.domain._validation import (
 from retrieval_lab.exceptions import ConfigurationError
 
 ChunkerType = Literal["recursive_characters", "sentence_boundary"]
-DatasetFormat = Literal["native_jsonl"]
+DatasetFormat = Literal["native_jsonl", "beir", "msmarco", "natural_questions"]
+BENCHMARK_FORMATS = ("beir", "msmarco", "natural_questions")
+DATASET_FORMATS = ("native_jsonl", *BENCHMARK_FORMATS)
+SPLIT_FORMATS = ("beir", "msmarco")
+
+
+def default_split_for(dataset_format: DatasetFormat) -> str | None:
+    """Return the split a benchmark loader uses when none is configured."""
+
+    return DEFAULT_SPLIT_BY_FORMAT.get(dataset_format)
+
+
+def effective_split_for(dataset: DatasetConfig) -> str | None:
+    """Return the configured split, or the loader default for the format."""
+
+    if dataset.split is not None:
+        return dataset.split
+    return default_split_for(dataset.format)
+
+
+def dataset_format_choices() -> str:
+    """Return the dataset format names formatted for an error message."""
+
+    quoted = [f"'{name}'" for name in DATASET_FORMATS]
+    return ", ".join(quoted[:-1]) + f", or {quoted[-1]}"
+
+
+def split_format_choices() -> str:
+    """Return the split format names formatted for an error message."""
+
+    quoted = [f"'{name}'" for name in SPLIT_FORMATS]
+    return " and ".join(quoted)
+
+
 RelevanceLevel = Literal["document", "chunk"]
 RetrieverType = Literal["keyword", "bm25", "dense", "hybrid"]
 SUPPORTED_METRICS = (
@@ -183,12 +218,13 @@ class ExperimentConfig:
 class CorpusConfig:
     """Corpus source, include filters, and chunking settings."""
 
-    path: Path
+    path: Path | None = None
     include: tuple[str, ...] = ()
     chunker: ChunkerConfig = field(default_factory=ChunkerConfig)
 
     def __post_init__(self) -> None:
-        _path(self.path, "corpus.path")
+        if self.path is not None:
+            _path(self.path, "corpus.path")
         if isinstance(self.include, (str, bytes)) or not isinstance(
             self.include, Sequence
         ):
@@ -204,20 +240,36 @@ class CorpusConfig:
 
 @dataclass(frozen=True)
 class DatasetConfig:
-    """Native JSONL evaluation dataset settings."""
+    """Evaluation dataset settings for native JSONL or a benchmark loader."""
 
     path: Path
     format: DatasetFormat = "native_jsonl"
     relevance_level: RelevanceLevel = "document"
+    split: str | None = None
 
     def __post_init__(self) -> None:
         _path(self.path, "dataset.path")
-        if self.format != "native_jsonl":
-            raise ConfigurationError("dataset.format must be 'native_jsonl'")
+        if self.format not in DATASET_FORMATS:
+            raise ConfigurationError(
+                f"dataset.format must be {dataset_format_choices()}"
+            )
         if self.relevance_level not in ("document", "chunk"):
             raise ConfigurationError(
                 "dataset.relevance_level must be 'document' or 'chunk'"
             )
+        if self.format in BENCHMARK_FORMATS and self.relevance_level != "document":
+            raise ConfigurationError(
+                "dataset.relevance_level must be 'document' for benchmark formats"
+            )
+        if self.split is not None:
+            if self.format not in SPLIT_FORMATS:
+                raise ConfigurationError(
+                    "dataset.split is only valid for the "
+                    f"{split_format_choices()} formats"
+                )
+            _non_empty(self.split, "dataset.split")
+            if not is_plain_file_name(self.split):
+                raise ConfigurationError("dataset.split must be a plain file name")
 
 
 @dataclass(frozen=True)
@@ -579,6 +631,21 @@ class RetrievalConfig:
                     raise ConfigurationError(
                         "quality gate cutoff must be present in evaluation.top_k"
                     )
+        if self.dataset.format == "native_jsonl":
+            if self.corpus.path is None:
+                raise ConfigurationError(
+                    "corpus.path is required for the 'native_jsonl' dataset format"
+                )
+        else:
+            if self.corpus.path is not None:
+                raise ConfigurationError(
+                    "corpus.path must not be set for benchmark dataset formats; "
+                    "the benchmark loader provides the corpus documents"
+                )
+            if self.corpus.include:
+                raise ConfigurationError(
+                    "corpus.include must be empty for benchmark dataset formats"
+                )
         if self.source_dir is not None:
             _path(self.source_dir, "source_dir")
 
@@ -587,6 +654,9 @@ class RetrievalConfig:
         """Return the configured cache path, if any."""
 
         return self.experiment.effective_cache_dir
+
+    def _effective_split(self) -> str | None:
+        return effective_split_for(self.dataset)
 
     def normalized_settings(self) -> dict[str, JSONValue]:
         """Return JSON-compatible settings with no absolute filesystem paths."""
@@ -600,12 +670,21 @@ class RetrievalConfig:
                     "type": self.corpus.chunker.type,
                 },
                 "include": list(self.corpus.include),
-                "path": _display_path(self.corpus.path, base),
+                "path": (
+                    _display_path(self.corpus.path, base)
+                    if self.corpus.path is not None
+                    else None
+                ),
             },
             "dataset": {
                 "format": self.dataset.format,
                 "path": _display_path(self.dataset.path, base),
                 "relevance_level": self.dataset.relevance_level,
+                **(
+                    {"split": split}
+                    if (split := self._effective_split()) is not None
+                    else {}
+                ),
             },
             "evaluation": {
                 "concurrency": self.evaluation.concurrency,

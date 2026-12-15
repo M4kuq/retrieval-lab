@@ -9,6 +9,34 @@ Versioning once the first public release is published.
 
 ### Added
 
+- Benchmark loaders from configuration and the CLI: `dataset.format`
+  now accepts `beir`, `msmarco`, and `natural_questions` in addition to
+  `native_jsonl`, so a downloaded benchmark runs through
+  `EvaluationRunner.from_config` and the `validate` / `run` commands
+  without Python glue code. `dataset.split` selects the loader split
+  for BEIR (default `test`) and MS MARCO (default `train`) and is
+  rejected for the other formats, as are non-plain split names.
+  Benchmark formats provide their own corpus: `corpus.path` is now
+  optional in the typed record, must be omitted for benchmark formats
+  (together with `corpus.include`), and stays required for
+  `native_jsonl`; `corpus.chunker` settings still apply. The loaders'
+  `excluded_query_ids` are recorded in the run manifest instead of
+  being dropped, and the Python API records them the same way through
+  the new `excluded_query_ids` parameter of `EvaluationRunner` and
+  `EvaluationRunner.from_dataset` (precomputed-result evaluation does
+  not take the parameter). `schema_version` remains 1, and a ready-to-run
+  example ships as `examples/beir-config.yaml`. For `beir` and
+  `msmarco` the effective split is recorded in the normalized settings
+  (`test` / `train` when omitted), so equivalent configurations share
+  one manifest `config` section; existing native configurations keep
+  identical manifest `config` sections and run IDs. Through
+  `from_config`, a missing or unreadable benchmark dataset raises
+  `DatasetValidationError` (the loader error), while configuration
+  problems raise `ConfigurationError` as before. Result loading now
+  validates a recorded `excluded_query_ids` manifest entry (a sequence
+  of unique non-empty strings) and rejects malformed values with
+  `EvaluationError`.
+
 - Machine-readable run comparison serialization: `RunComparison.to_dict()`,
   `to_json()`, and `save_json(path)` serialize the complete comparison —
   run IDs, the comparability report, and every retriever's metric
@@ -194,6 +222,30 @@ The package version remains 0.1.0rc1 until the next release candidate is
 cut.
 
 ### Changed
+
+- `BenchmarkDataset.excluded_query_ids` now requires a sequence of
+  unique non-empty strings, shared with the runner's validation:
+  bare strings, sets, and other non-sequence values are rejected
+  with `DatasetValidationError` instead of being iterated, and a
+  list is normalized to a tuple. The built-in loaders already pass
+  a tuple and are unaffected.
+
+- The benchmark loaders' split validation is slightly stricter as a
+  side effect of sharing the plain-file-name rule with the config
+  layer: split names with leading or trailing whitespace, containing
+  a colon or other Windows-invalid characters (`<>"|?*`), ending in
+  a dot, containing non-printable characters, or matching a Windows
+  reserved device name (`CON`, `NUL`, `COM0`, …) are now rejected
+  with `DatasetValidationError` instead of failing later as a
+  missing file (a colon could otherwise form a drive-relative path
+  on Windows).
+
+- `CorpusConfig.path` is typed `Path | None` instead of `Path`
+  (defaulting to `None`). This is a breaking change for static type
+  checkers: downstream code that reads `config.corpus.path` as a
+  `Path` must now handle `None`, which occurs for benchmark dataset
+  formats. Runtime behaviour for `native_jsonl` configurations is
+  unchanged, because `RetrievalConfig` still requires the path there.
 
 - `DatasetDraft.to_jsonl()` now escapes U+0085, U+2028, and U+2029 as
   `\uXXXX` sequences (shared with the new `EvaluationDataset.to_jsonl()`),

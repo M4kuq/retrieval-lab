@@ -23,6 +23,12 @@ from retrieval_lab.artifacts.cache import (
     write_chunk_artifact,
     write_dense_index_artifact,
 )
+from retrieval_lab.benchmarks import (
+    BenchmarkDataset,
+    load_beir_dataset,
+    load_msmarco_dataset,
+    load_natural_questions_dataset,
+)
 from retrieval_lab.chunkers import FixedSizeChunker, SentenceBoundaryChunker
 from retrieval_lab.datasets import EvaluationDataset, RelevanceLevel
 from retrieval_lab.domain import (
@@ -39,6 +45,7 @@ from retrieval_lab.domain._validation import (
     require_finite_float,
     require_non_negative_int,
     require_positive_int,
+    require_unique_excluded_query_ids,
 )
 from retrieval_lab.evaluation.engine import (
     aggregate_metrics,
@@ -73,6 +80,7 @@ from retrieval_lab.retrievers.callable import _utc_timestamp
 
 if TYPE_CHECKING:
     from retrieval_lab.config import RetrievalConfig
+    from retrieval_lab.config.models import DatasetConfig
 
 AnyChunker = FixedSizeChunker | SentenceBoundaryChunker
 
@@ -95,6 +103,7 @@ class EvaluationRunner:
         cache_dir: str | os.PathLike[str] | None = None,
         cache_max_bytes: int = DEFAULT_CACHE_MAX_BYTES,
         seed: int = 42,
+        excluded_query_ids: Sequence[str] | None = None,
         _config_settings: Mapping[str, JSONValue] | None = None,
     ) -> None:
         """Validate an in-memory retrieval experiment."""
@@ -157,6 +166,19 @@ class EvaluationRunner:
         self._config_settings = (
             plain_json(_config_settings) if _config_settings is not None else None
         )
+        self._excluded_query_ids = (
+            require_unique_excluded_query_ids(
+                excluded_query_ids, error_type=ConfigurationError
+            )
+            if excluded_query_ids is not None
+            else None
+        )
+        if self._excluded_query_ids:
+            evaluated_ids = {query.id for query in self._queries}
+            if not evaluated_ids.isdisjoint(self._excluded_query_ids):
+                raise ConfigurationError(
+                    "excluded query IDs must not overlap evaluated queries"
+                )
 
     @classmethod
     def from_config(
@@ -181,14 +203,34 @@ class EvaluationRunner:
 
         if not isinstance(config, RetrievalConfig):
             raise ConfigurationError("config must be a RetrievalConfig")
-        documents = load_documents(
-            config.corpus.path,
-            include=config.corpus.include,
-        )
-        dataset = EvaluationDataset.from_jsonl(
-            config.dataset.path,
-            relevance_level=config.dataset.relevance_level,
-        )
+        excluded_query_ids: tuple[str, ...] | None = None
+        if config.dataset.format == "native_jsonl":
+            corpus_path = config.corpus.path
+            if corpus_path is None:
+                raise ConfigurationError(
+                    "corpus.path is required for the 'native_jsonl' dataset format"
+                )
+            documents = load_documents(
+                corpus_path,
+                include=config.corpus.include,
+            )
+            dataset = EvaluationDataset.from_jsonl(
+                config.dataset.path,
+                relevance_level=config.dataset.relevance_level,
+            )
+        else:
+            if config.corpus.path is not None:
+                raise ConfigurationError(
+                    "corpus.path must not be set for benchmark dataset formats"
+                )
+            if config.corpus.include:
+                raise ConfigurationError(
+                    "corpus.include must be empty for benchmark dataset formats"
+                )
+            benchmark = _load_benchmark_dataset(config.dataset)
+            documents = benchmark.documents
+            dataset = benchmark.dataset
+            excluded_query_ids = benchmark.excluded_query_ids
         retriever_by_name: dict[str, BaseRetriever] = {}
         for item in config.retrievers:
             if item.type == "keyword":
@@ -233,6 +275,7 @@ class EvaluationRunner:
             cache_dir=config.cache_dir,
             seed=config.experiment.seed,
             _config_settings=config.normalized_settings(),
+            excluded_query_ids=excluded_query_ids,
         )
 
     @classmethod
@@ -268,6 +311,7 @@ class EvaluationRunner:
         cache_dir: str | os.PathLike[str] | None = None,
         cache_max_bytes: int = DEFAULT_CACHE_MAX_BYTES,
         seed: int = 42,
+        excluded_query_ids: Sequence[str] | None = None,
     ) -> EvaluationRunner:
         """Create a runner without discarding graded dataset relevance."""
 
@@ -281,6 +325,7 @@ class EvaluationRunner:
             cache_dir=cache_dir,
             cache_max_bytes=cache_max_bytes,
             seed=seed,
+            excluded_query_ids=excluded_query_ids,
         )
 
     def run(self) -> EvaluationResult:
@@ -426,6 +471,7 @@ class EvaluationRunner:
                 cache_events=cache_events,
             ),
             config_settings=self._config_settings,
+            excluded_query_ids=self._excluded_query_ids,
         )
         return EvaluationResult(
             run_id=run_id,
@@ -858,6 +904,23 @@ def _resolve_retrievers(
     return tuple(resolved)
 
 
+def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
+    from retrieval_lab.config.models import dataset_format_choices, effective_split_for
+
+    if dataset.format in ("beir", "msmarco"):
+        split = effective_split_for(dataset)
+        if split is None:
+            raise ConfigurationError(
+                f"dataset.split has no default for the '{dataset.format}' format"
+            )
+        if dataset.format == "beir":
+            return load_beir_dataset(dataset.path, split=split)
+        return load_msmarco_dataset(dataset.path, split=split)
+    if dataset.format == "natural_questions":
+        return load_natural_questions_dataset(dataset.path)
+    raise ConfigurationError(f"dataset.format must be {dataset_format_choices()}")
+
+
 def _build_manifest(
     *,
     documents: Sequence[Document],
@@ -874,6 +937,7 @@ def _build_manifest(
     cache_events: Sequence[Mapping[str, JSONValue]] = (),
     runtime: Mapping[str, JSONValue] | None = None,
     config_settings: Mapping[str, JSONValue] | None = None,
+    excluded_query_ids: Sequence[str] | None = None,
 ) -> tuple[dict[str, JSONValue], str]:
     corpus_payload: list[JSONValue] = []
     for document in documents:
@@ -969,6 +1033,8 @@ def _build_manifest(
         manifest["runtime"] = plain_json(runtime)
     if config_settings is not None:
         manifest["config"] = plain_json(config_settings)
+    if excluded_query_ids is not None:
+        manifest["excluded_query_ids"] = _json_values(tuple(excluded_query_ids))
     return manifest, run_id
 
 

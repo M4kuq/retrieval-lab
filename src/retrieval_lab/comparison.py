@@ -586,6 +586,7 @@ def _variable_issues(
         "seed",
         "runtime",
         "run_id",
+        "excluded_query_ids",
     ]
     if (
         _manifest_value(baseline, "relevance_level") != "chunk"
@@ -600,6 +601,15 @@ def _variable_issues(
         candidate_value: object = (
             candidate.run_id if field == "run_id" else _manifest_value(candidate, field)
         )
+        if (
+            field == "excluded_query_ids"
+            and isinstance(baseline_value, list)
+            and isinstance(candidate_value, list)
+            and all(isinstance(item, str) for item in baseline_value)
+            and all(isinstance(item, str) for item in candidate_value)
+        ):
+            baseline_value = sorted(baseline_value)
+            candidate_value = sorted(candidate_value)
         if baseline_value != candidate_value:
             differences.append(
                 ComparabilityIssue(

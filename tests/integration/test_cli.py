@@ -731,3 +731,240 @@ def test_compare_text_output_reports_diagnostics(
     assert main(["compare", str(baseline_path), str(candidate_path)]) == 0
     text = capsys.readouterr().out
     assert "diagnostic: latency:" in text
+
+
+def _write_beir_config(tmp_path: Path, *, split: str | None = None) -> Path:
+    return _write_benchmark_config(
+        tmp_path, dataset_format="beir", relative_path="beir-mini", split=split
+    )
+
+
+def _write_benchmark_config(
+    tmp_path: Path,
+    *,
+    dataset_format: str,
+    relative_path: str,
+    split: str | None = None,
+    extra_lines: tuple[str, ...] = (),
+) -> Path:
+    dataset_path = Path(__file__).parents[2] / "examples" / relative_path
+    lines = [
+        "schema_version: 1",
+        *extra_lines,
+        "dataset:",
+        f"  path: {dataset_path}",
+        f"  format: {dataset_format}",
+    ]
+    if split is not None:
+        lines.append(f"  split: {split}")
+    lines.extend(
+        [
+            "retrievers:",
+            "  - name: keyword",
+            "    type: keyword",
+        ]
+    )
+    config = tmp_path / f"{dataset_format}.yaml"
+    config.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return config
+
+
+def test_validate_and_run_beir_benchmark_config(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from retrieval_lab import load_beir_dataset
+
+    config = _write_beir_config(tmp_path)
+    benchmark = load_beir_dataset(Path(__file__).parents[2] / "examples" / "beir-mini")
+
+    assert main(["validate", "--config", str(config), "--json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {
+        "command": "validate",
+        "document_count": len(benchmark.documents),
+        "query_count": len(benchmark.dataset.queries),
+        "retrievers": ["keyword"],
+    }
+    assert captured.err == ""
+
+    output_dir = tmp_path / "artifacts"
+    assert main(["run", "-c", str(config), "-o", str(output_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+    result = load_result(output_dir / "result.json")
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+
+
+def test_validate_benchmark_config_with_invalid_split_returns_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_beir_config(tmp_path, split="../escape")
+
+    assert main(["validate", "--config", str(config)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "configuration or input error" in captured.err
+
+
+def test_compare_reports_excluded_query_id_difference(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_beir_config(tmp_path)
+    first_dir = tmp_path / "first"
+    second_dir = tmp_path / "second"
+    assert main(["run", "-c", str(config), "-o", str(first_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+    assert main(["run", "-c", str(config), "-o", str(second_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+
+    candidate_path = second_dir / "result.json"
+    payload = json.loads(candidate_path.read_text(encoding="utf-8"))
+    payload["run"]["manifest"]["excluded_query_ids"] = []
+    candidate_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert (
+        main(
+            [
+                "compare",
+                str(first_dir / "result.json"),
+                str(candidate_path),
+                "--json",
+            ]
+        )
+        == 0
+    )
+    compare_payload = json.loads(capsys.readouterr().out)
+    differences = compare_payload["variable_differences"]
+    assert any(item["field"] == "excluded_query_ids" for item in differences)
+
+
+def test_compare_benchmark_result_against_run_without_excluded_ids(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_beir_config(tmp_path)
+    first_dir = tmp_path / "first"
+    second_dir = tmp_path / "second"
+    assert main(["run", "-c", str(config), "-o", str(first_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+    assert main(["run", "-c", str(config), "-o", str(second_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+
+    candidate_path = second_dir / "result.json"
+    payload = json.loads(candidate_path.read_text(encoding="utf-8"))
+    del payload["run"]["manifest"]["excluded_query_ids"]
+    candidate_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert (
+        main(
+            [
+                "compare",
+                str(first_dir / "result.json"),
+                str(candidate_path),
+                "--json",
+            ]
+        )
+        == 0
+    )
+    compare_payload = json.loads(capsys.readouterr().out)
+    differences = compare_payload["variable_differences"]
+    assert any(item["field"] == "excluded_query_ids" for item in differences)
+
+
+def test_validate_benchmark_config_with_missing_split_returns_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_beir_config(tmp_path, split="dev")
+
+    assert main(["validate", "--config", str(config)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "configuration or input error" in captured.err
+
+
+@pytest.mark.parametrize(
+    ("dataset_format", "relative_path"),
+    [
+        ("beir", "beir-mini"),
+        ("msmarco", "msmarco-mini"),
+        ("natural_questions", "nq-mini.jsonl"),
+    ],
+)
+def test_run_other_benchmark_config_formats(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    dataset_format: str,
+    relative_path: str,
+) -> None:
+    from retrieval_lab import (
+        load_beir_dataset,
+        load_msmarco_dataset,
+        load_natural_questions_dataset,
+    )
+
+    config = _write_benchmark_config(
+        tmp_path, dataset_format=dataset_format, relative_path=relative_path
+    )
+    dataset_path = Path(__file__).parents[2] / "examples" / relative_path
+    if dataset_format == "beir":
+        benchmark = load_beir_dataset(dataset_path)
+    elif dataset_format == "msmarco":
+        benchmark = load_msmarco_dataset(dataset_path)
+    else:
+        benchmark = load_natural_questions_dataset(dataset_path)
+
+    output_dir = tmp_path / f"artifacts-{dataset_format}"
+    assert main(["run", "-c", str(config), "-o", str(output_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+    result = load_result(output_dir / "result.json")
+    assert result.manifest["excluded_query_ids"] == list(benchmark.excluded_query_ids)
+
+
+@pytest.mark.parametrize(
+    ("dataset_format", "relative_path"),
+    [
+        ("msmarco", "msmarco-mini"),
+        ("natural_questions", "nq-mini.jsonl"),
+    ],
+)
+def test_validate_other_benchmark_config_formats(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    dataset_format: str,
+    relative_path: str,
+) -> None:
+    config = _write_benchmark_config(
+        tmp_path, dataset_format=dataset_format, relative_path=relative_path
+    )
+
+    assert main(["validate", "--config", str(config), "--json"]) == 0
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+    assert payload["command"] == "validate"
+    assert payload["document_count"] > 0
+    assert payload["query_count"] > 0
+    assert payload["retrievers"] == ["keyword"]
+    assert captured.err == ""
+
+
+def test_validate_benchmark_config_with_unknown_format_returns_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_benchmark_config(
+        tmp_path, dataset_format="csv", relative_path="beir-mini"
+    )
+
+    assert main(["validate", "--config", str(config)]) == 2
+    assert capsys.readouterr().out == ""
+
+
+def test_validate_benchmark_config_with_corpus_path_returns_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = _write_benchmark_config(
+        tmp_path,
+        dataset_format="beir",
+        relative_path="beir-mini",
+        extra_lines=("corpus:", "  path: docs"),
+    )
+
+    assert main(["validate", "--config", str(config)]) == 2
+    assert capsys.readouterr().out == ""

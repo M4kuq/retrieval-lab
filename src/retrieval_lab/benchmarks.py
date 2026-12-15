@@ -15,12 +15,17 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from retrieval_lab._dataset_defaults import BEIR_DEFAULT_SPLIT, MSMARCO_DEFAULT_SPLIT
 from retrieval_lab.datasets import EvaluationDataset
 from retrieval_lab.domain import Document, EvaluationQuery
 from retrieval_lab.domain._strict_json import parse_finite_float as _parse_float
 from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
 from retrieval_lab.domain._strict_json import unique_object_pairs as _object_pairs
-from retrieval_lab.domain._validation import require_non_empty_string
+from retrieval_lab.domain._validation import (
+    is_plain_file_name,
+    require_non_empty_string,
+    require_unique_excluded_query_ids,
+)
 from retrieval_lab.exceptions import DatasetValidationError
 
 __all__ = [
@@ -49,18 +54,18 @@ class BenchmarkDataset:
                 )
         if not isinstance(self.dataset, EvaluationDataset):
             raise DatasetValidationError("dataset must be an EvaluationDataset")
-        seen: set[str] = set()
-        for query_id in self.excluded_query_ids:
-            if not isinstance(query_id, str) or not query_id:
-                raise DatasetValidationError(
-                    "excluded query IDs must be non-empty strings"
-                )
-            if query_id in seen:
-                raise DatasetValidationError("excluded query IDs must be unique")
-            seen.add(query_id)
+        object.__setattr__(
+            self,
+            "excluded_query_ids",
+            require_unique_excluded_query_ids(
+                self.excluded_query_ids, error_type=DatasetValidationError
+            ),
+        )
 
 
-def load_beir_dataset(path: str | Path, *, split: str = "test") -> BenchmarkDataset:
+def load_beir_dataset(
+    path: str | Path, *, split: str = BEIR_DEFAULT_SPLIT
+) -> BenchmarkDataset:
     """Load a BEIR-format dataset directory from disk.
 
     The directory must contain ``corpus.jsonl`` and ``queries.jsonl``
@@ -75,13 +80,13 @@ def load_beir_dataset(path: str | Path, *, split: str = "test") -> BenchmarkData
 
     _validate_split(split)
     root = Path(path)
-    if not root.is_dir():
+    if not _is_dir(root):
         raise DatasetValidationError(f"benchmark directory not found: {root}")
     corpus_path = root / "corpus.jsonl"
     queries_path = root / "queries.jsonl"
     qrels_path = root / "qrels" / f"{split}.tsv"
     for required in (corpus_path, queries_path, qrels_path):
-        if not required.is_file():
+        if not _is_file(required):
             raise DatasetValidationError(f"benchmark file not found: {required}")
 
     documents = _load_beir_corpus(corpus_path)
@@ -101,7 +106,9 @@ def load_beir_dataset(path: str | Path, *, split: str = "test") -> BenchmarkData
     )
 
 
-def load_msmarco_dataset(path: str | Path, *, split: str = "train") -> BenchmarkDataset:
+def load_msmarco_dataset(
+    path: str | Path, *, split: str = MSMARCO_DEFAULT_SPLIT
+) -> BenchmarkDataset:
     """Load an MS MARCO passage-ranking dataset directory from disk.
 
     The directory must contain ``collection.tsv`` (``pid`` and passage
@@ -115,13 +122,13 @@ def load_msmarco_dataset(path: str | Path, *, split: str = "train") -> Benchmark
 
     _validate_split(split)
     root = Path(path)
-    if not root.is_dir():
+    if not _is_dir(root):
         raise DatasetValidationError(f"benchmark directory not found: {root}")
     collection_path = root / "collection.tsv"
     queries_path = root / f"queries.{split}.tsv"
     qrels_path = root / f"qrels.{split}.tsv"
     for required in (collection_path, queries_path, qrels_path):
-        if not required.is_file():
+        if not _is_file(required):
             raise DatasetValidationError(f"benchmark file not found: {required}")
 
     documents = tuple(
@@ -160,7 +167,7 @@ def load_natural_questions_dataset(path: str | Path) -> BenchmarkDataset:
     """
 
     source = Path(path)
-    if not source.is_file():
+    if not _is_file(source):
         raise DatasetValidationError(f"benchmark file not found: {source}")
     documents: list[Document] = []
     queries: dict[str, str] = {}
@@ -202,11 +209,29 @@ def load_natural_questions_dataset(path: str | Path) -> BenchmarkDataset:
     )
 
 
+def _is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError as exc:
+        raise DatasetValidationError(
+            f"cannot access benchmark directory {path}: {exc}"
+        ) from exc
+
+
+def _is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError as exc:
+        raise DatasetValidationError(
+            f"cannot access benchmark file {path}: {exc}"
+        ) from exc
+
+
 def _validate_split(split: str) -> None:
     require_non_empty_string(
         split, field_name="split", error_type=DatasetValidationError
     )
-    if "/" in split or "\\" in split or split in {".", ".."}:
+    if not is_plain_file_name(split):
         raise DatasetValidationError("split must be a plain file name")
 
 
@@ -488,6 +513,8 @@ def _jsonl_records(path: Path) -> list[tuple[int, dict[str, object]]]:
             )
         except json.JSONDecodeError as error:
             raise _error(path, line_number, f"invalid JSON: {error.msg}") from error
+        except RecursionError as error:
+            raise _error(path, line_number, "record is nested too deeply") from error
         except ValueError as error:
             raise _error(path, line_number, f"invalid JSON: {error}") from error
         if not isinstance(parsed, dict):
@@ -497,7 +524,12 @@ def _jsonl_records(path: Path) -> list[tuple[int, dict[str, object]]]:
 
 
 def _iter_lines(path: Path) -> list[tuple[int, str]]:
-    pieces = path.read_bytes().split(b"\n")
+    try:
+        pieces = path.read_bytes().split(b"\n")
+    except OSError as exc:
+        raise DatasetValidationError(
+            f"cannot read benchmark file {path}: {exc}"
+        ) from exc
     lines: list[tuple[int, str]] = []
     for line_number, piece in enumerate(pieces, start=1):
         if line_number == len(pieces) and not piece:

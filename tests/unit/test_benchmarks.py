@@ -158,6 +158,19 @@ def test_load_beir_dataset_rejects_missing_paths(tmp_path: Path) -> None:
         load_beir_dataset(tmp_path / "x", split="../escape")
 
 
+@pytest.mark.parametrize(
+    "split",
+    [" test", "test ", " dev", "C:x", "te\0st", "test.", "a|b", "CON", "nul", "CON.x"],
+)
+def test_load_beir_dataset_rejects_non_plain_split_names(
+    tmp_path: Path, split: str
+) -> None:
+    with pytest.raises(DatasetValidationError, match="plain file name"):
+        load_beir_dataset(tmp_path / "x", split=split)
+    with pytest.raises(DatasetValidationError, match="plain file name"):
+        load_msmarco_dataset(tmp_path / "x", split=split)
+
+
 def test_load_beir_dataset_rejects_duplicate_ids(tmp_path: Path) -> None:
     root = _write_beir(
         tmp_path / "dup",
@@ -336,6 +349,11 @@ def test_load_beir_dataset_rejects_all_unjudged(tmp_path: Path) -> None:
             id="empty-excluded-id",
         ),
         pytest.param(
+            ((Document("d1", "body"),), _dataset(), ("   ",)),
+            "non-empty strings",
+            id="whitespace-excluded-id",
+        ),
+        pytest.param(
             ((Document("d1", "body"),), _dataset(), (7,)),
             "non-empty strings",
             id="non-string-excluded-id",
@@ -358,6 +376,28 @@ def test_benchmark_dataset_rejects_invalid_members(
             dataset=dataset,  # type: ignore[arg-type]
             excluded_query_ids=excluded_query_ids,  # type: ignore[arg-type]
         )
+
+
+@pytest.mark.parametrize("excluded", ["q9", {"q1"}, 42, b"q1"])
+def test_benchmark_dataset_rejects_non_sequence_excluded_ids(
+    excluded: object,
+) -> None:
+    with pytest.raises(DatasetValidationError, match="sequence of strings"):
+        BenchmarkDataset(
+            documents=(Document("d1", "body"),),
+            dataset=_dataset(),
+            excluded_query_ids=excluded,  # type: ignore[arg-type]
+        )
+
+
+def test_benchmark_dataset_normalizes_excluded_id_list_to_tuple() -> None:
+    benchmark = BenchmarkDataset(
+        documents=(Document("d1", "body"),),
+        dataset=_dataset(),
+        excluded_query_ids=["q2"],
+    )
+
+    assert benchmark.excluded_query_ids == ("q2",)
 
 
 def test_benchmark_dataset_accepts_valid_members() -> None:
@@ -549,6 +589,50 @@ def test_load_beir_dataset_rejects_records_without_usable_ids(
         DatasetValidationError, match="record _id must be a non-empty string"
     ):
         load_beir_dataset(root)
+
+
+def test_load_beir_dataset_reports_deeply_nested_record(
+    beir_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def raising_loads(*args: object, **kwargs: object) -> object:
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr(json, "loads", raising_loads)
+    with pytest.raises(DatasetValidationError, match="nested too deeply"):
+        load_beir_dataset(beir_dir)
+
+
+def test_load_beir_dataset_reports_unreadable_file(
+    beir_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corpus_path = beir_dir / "corpus.jsonl"
+    original_read_bytes = Path.read_bytes
+
+    def failing_read_bytes(self: Path) -> bytes:
+        if self == corpus_path:
+            raise PermissionError(13, "Permission denied", str(self))
+        return original_read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", failing_read_bytes)
+    with pytest.raises(DatasetValidationError, match="cannot read benchmark file"):
+        load_beir_dataset(beir_dir)
+
+
+def test_loaders_report_unusable_paths_as_dataset_errors(
+    beir_dir: Path, msmarco_dir: Path
+) -> None:
+    # Python 3.14 pathlib suppresses the OSError instead, so the loaders
+    # report the path as not found there; either message is acceptable.
+    unusable = "cannot access benchmark|not found"
+    overlong_split = "a" * 256
+    with pytest.raises(DatasetValidationError, match=unusable):
+        load_beir_dataset("x" * 300)
+    with pytest.raises(DatasetValidationError, match=unusable):
+        load_beir_dataset(beir_dir, split=overlong_split)
+    with pytest.raises(DatasetValidationError, match=unusable):
+        load_msmarco_dataset(msmarco_dir, split=overlong_split)
+    with pytest.raises(DatasetValidationError, match=unusable):
+        load_natural_questions_dataset("x" * 300 + ".jsonl")
 
 
 def _write_msmarco(

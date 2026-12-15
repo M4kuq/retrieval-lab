@@ -114,7 +114,9 @@ uv run retrieval-lab compare baseline/result.json /tmp/retrieval-lab-japanese/re
 どのローダも `BenchmarkDataset`（corpus 文書と graded relevance を持つ
 `EvaluationDataset`）を返します。split に正の判定がない query は評価から
 外れ、`excluded_query_ids` に報告されます。読み込んだデータは通常の
-`EvaluationRunner.from_dataset` で評価できます。実行できる最小例が
+`EvaluationRunner.from_dataset` で評価でき、その際に
+`excluded_query_ids=benchmark.excluded_query_ids` を渡すと run の
+manifest にも記録されます。実行できる最小例が
 `examples/benchmark_loaders.py` で、テストとして実行されるため API から
 ずれません。
 
