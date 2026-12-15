@@ -727,6 +727,17 @@ def test_result_from_dict_rejects_invalid_excluded_query_ids(
         results_module.result_from_dict(payload)
 
 
+def test_result_from_dict_rejects_unencodable_excluded_query_ids() -> None:
+    payload = _parsed_payload()
+    payload["run"]["manifest"]["excluded_query_ids"] = ["\ud800bad"]  # type: ignore[index]
+
+    with pytest.raises(
+        EvaluationError,
+        match=r"^excluded_query_ids\[0\] contains text that cannot be encoded as UTF-8",
+    ):
+        results_module.result_from_dict(payload)
+
+
 def test_result_from_dict_rejects_excluded_ids_overlapping_queries() -> None:
     payload = _parsed_payload()
     payload["run"]["manifest"]["excluded_query_ids"] = ["q-1"]  # type: ignore[index]

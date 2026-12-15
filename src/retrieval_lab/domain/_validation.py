@@ -90,10 +90,16 @@ def require_unique_excluded_query_ids(
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         fail(error_type, "excluded query IDs must be a sequence of strings")
     result: list[str] = []
-    for query_id in values:
+    for index, query_id in enumerate(values):
         if not isinstance(query_id, str) or not query_id.strip():
             fail(error_type, "excluded query IDs must be non-empty strings")
-        result.append(query_id)
+        result.append(
+            require_utf8_encodable_string(
+                query_id,
+                field_name=f"excluded_query_ids[{index}]",
+                error_type=error_type,
+            )
+        )
     if len(set(result)) != len(result):
         fail(error_type, "excluded query IDs must be unique")
     return tuple(result)

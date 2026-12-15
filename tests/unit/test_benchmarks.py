@@ -405,6 +405,18 @@ def test_benchmark_dataset_rejects_non_sequence_excluded_ids(
         )
 
 
+def test_benchmark_dataset_rejects_unencodable_excluded_ids() -> None:
+    with pytest.raises(
+        DatasetValidationError,
+        match=r"excluded_query_ids\[0\] contains text that cannot be encoded as UTF-8",
+    ):
+        BenchmarkDataset(
+            documents=(Document("d1", "body"),),
+            dataset=_dataset(),
+            excluded_query_ids=("\ud800bad",),
+        )
+
+
 def test_benchmark_dataset_normalizes_excluded_id_list_to_tuple() -> None:
     benchmark = BenchmarkDataset(
         documents=(Document("d1", "body"),),
