@@ -513,6 +513,8 @@ def _jsonl_records(path: Path) -> list[tuple[int, dict[str, object]]]:
             )
         except json.JSONDecodeError as error:
             raise _error(path, line_number, f"invalid JSON: {error.msg}") from error
+        except RecursionError as error:
+            raise _error(path, line_number, "record is nested too deeply") from error
         except ValueError as error:
             raise _error(path, line_number, f"invalid JSON: {error}") from error
         if not isinstance(parsed, dict):

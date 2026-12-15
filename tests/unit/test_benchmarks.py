@@ -591,6 +591,18 @@ def test_load_beir_dataset_rejects_records_without_usable_ids(
         load_beir_dataset(root)
 
 
+def test_load_beir_dataset_rejects_deeply_nested_record(tmp_path: Path) -> None:
+    nested = "[" * 10000 + "]" * 10000
+    root = _write_beir_raw(
+        tmp_path / "nested",
+        corpus=f'{{"_id": "d1", "text": "first body", "extra": {nested}}}\n',
+        queries='{"_id": "q1", "text": "alpha question"}\n',
+        qrels="query-id\tcorpus-id\tscore\nq1\td1\t1\n",
+    )
+    with pytest.raises(DatasetValidationError, match="nested too deeply"):
+        load_beir_dataset(root)
+
+
 def test_load_beir_dataset_reports_unreadable_file(
     beir_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

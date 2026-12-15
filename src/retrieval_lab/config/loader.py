@@ -289,6 +289,9 @@ def _path(
     if text is None:
         return None
     normalized = text.replace("\\", "/")
+    if "\0" in normalized:
+        errors.add(path, "must be a usable path")
+        return None
     candidate = Path(normalized)
     if candidate.is_absolute() or PureWindowsPath(normalized).is_absolute():
         return candidate

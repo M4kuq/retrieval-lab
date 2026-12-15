@@ -207,6 +207,33 @@ def test_load_config_rejects_unusable_corpus_path(tmp_path: Path) -> None:
     ):
         load_config(path)
 
+    path = _write_fixture(tmp_path)
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("path: docs", 'path: "/bad\\0path"'),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        ConfigurationError, match=r"corpus\.path: must be a usable path"
+    ):
+        load_config(path)
+
+
+def test_load_config_rejects_unresolvable_corpus_path(tmp_path: Path) -> None:
+    try:
+        (tmp_path / "loop-a").symlink_to("loop-b")
+        (tmp_path / "loop-b").symlink_to("loop-a")
+    except OSError:
+        pytest.skip("symlinks are unavailable")
+    path = _write_fixture(tmp_path)
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("path: docs", "path: loop-a"),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        ConfigurationError, match=r"corpus\.path: must be a usable path"
+    ):
+        load_config(path)
+
 
 def test_config_rejects_tags_and_does_not_expand_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
