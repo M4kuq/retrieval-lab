@@ -837,6 +837,36 @@ def test_compare_reports_excluded_query_id_difference(
     assert any(item["field"] == "excluded_query_ids" for item in differences)
 
 
+def test_compare_native_result_against_benchmark_result(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project = tmp_path / "project"
+    assert main(["init", str(project)]) == 0
+    capsys.readouterr()
+    assert main(["run", "-c", str(project / "retrieval-lab.yaml"), "-f", "json"]) == 0
+    capsys.readouterr()
+
+    beir_dir = tmp_path / "beir-out"
+    config = _write_beir_config(tmp_path)
+    assert main(["run", "-c", str(config), "-o", str(beir_dir), "-f", "json"]) == 0
+    capsys.readouterr()
+
+    assert (
+        main(
+            [
+                "compare",
+                str(project / "reports/result.json"),
+                str(beir_dir / "result.json"),
+                "--json",
+            ]
+        )
+        == 0
+    )
+    compare_payload = json.loads(capsys.readouterr().out)
+    differences = compare_payload["variable_differences"]
+    assert any(item["field"] == "excluded_query_ids" for item in differences)
+
+
 def test_validate_benchmark_config_with_missing_split_returns_two(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

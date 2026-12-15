@@ -31,15 +31,29 @@ SPLIT_FORMATS = ("beir", "msmarco")
 
 
 def default_split_for(dataset_format: DatasetFormat) -> str | None:
+    """Return the split a benchmark loader uses when none is configured."""
+
     return DEFAULT_SPLIT_BY_FORMAT.get(dataset_format)
 
 
+def effective_split_for(dataset: DatasetConfig) -> str | None:
+    """Return the configured split, or the loader default for the format."""
+
+    if dataset.split is not None:
+        return dataset.split
+    return default_split_for(dataset.format)
+
+
 def dataset_format_choices() -> str:
+    """Return the dataset format names formatted for an error message."""
+
     quoted = [f"'{name}'" for name in DATASET_FORMATS]
     return ", ".join(quoted[:-1]) + f", or {quoted[-1]}"
 
 
 def split_format_choices() -> str:
+    """Return the split format names formatted for an error message."""
+
     quoted = [f"'{name}'" for name in SPLIT_FORMATS]
     return " and ".join(quoted)
 
@@ -642,9 +656,7 @@ class RetrievalConfig:
         return self.experiment.effective_cache_dir
 
     def _effective_split(self) -> str | None:
-        if self.dataset.split is not None:
-            return self.dataset.split
-        return default_split_for(self.dataset.format)
+        return effective_split_for(self.dataset)
 
     def normalized_settings(self) -> dict[str, JSONValue]:
         """Return JSON-compatible settings with no absolute filesystem paths."""

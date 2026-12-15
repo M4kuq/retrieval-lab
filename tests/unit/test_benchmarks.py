@@ -389,7 +389,7 @@ def test_benchmark_dataset_normalizes_excluded_id_list_to_tuple() -> None:
     benchmark = BenchmarkDataset(
         documents=(Document("d1", "body"),),
         dataset=_dataset(),
-        excluded_query_ids=["q2"],  # type: ignore[arg-type]
+        excluded_query_ids=["q2"],
     )
 
     assert benchmark.excluded_query_ids == ("q2",)

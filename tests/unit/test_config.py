@@ -1635,7 +1635,33 @@ def test_load_config_non_mapping_dataset_still_reports_missing_corpus_path(
 
     message = str(raised.value)
     assert "dataset: must be a mapping" in message
-    assert "corpus.path: field is required" in message
+    assert "corpus: must be a mapping" in message
+
+
+def test_load_config_missing_dataset_and_corpus_reports_both(tmp_path: Path) -> None:
+    path = tmp_path / "no-dataset.yaml"
+    path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "retrievers:",
+                "  - name: keyword",
+                "    type: keyword",
+                "evaluation:",
+                "  top_k: [1, 3]",
+                f"  {_CURRENT_METRICS_LINE}",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "dataset: must be a mapping" in message
+    assert "corpus: must be a mapping" in message
 
 
 @pytest.mark.parametrize(

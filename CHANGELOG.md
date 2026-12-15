@@ -29,7 +29,10 @@ Versioning once the first public release is published.
   `msmarco` the effective split is recorded in the normalized settings
   (`test` / `train` when omitted), so equivalent configurations share
   one manifest `config` section; existing native configurations keep
-  identical manifest `config` sections and run IDs.
+  identical manifest `config` sections and run IDs. Through
+  `from_config`, a missing or unreadable benchmark dataset raises
+  `DatasetValidationError` (the loader error), while configuration
+  problems raise `ConfigurationError` as before.
 
 - Machine-readable run comparison serialization: `RunComparison.to_dict()`,
   `to_json()`, and `save_json(path)` serialize the complete comparison —

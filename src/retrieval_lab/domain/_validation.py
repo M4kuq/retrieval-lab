@@ -60,7 +60,7 @@ def is_plain_file_name(value: str) -> bool:
 
 
 def require_unique_excluded_query_ids(
-    values: Sequence[str],
+    values: object,
     *,
     error_type: type[_ErrorT],
 ) -> tuple[str, ...]:
@@ -68,13 +68,14 @@ def require_unique_excluded_query_ids(
 
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         fail(error_type, "excluded query IDs must be a sequence of strings")
-    result = tuple(values)
-    for query_id in result:
+    result: list[str] = []
+    for query_id in values:
         if not isinstance(query_id, str) or not query_id:
             fail(error_type, "excluded query IDs must be non-empty strings")
+        result.append(query_id)
     if len(set(result)) != len(result):
         fail(error_type, "excluded query IDs must be unique")
-    return result
+    return tuple(result)
 
 
 def require_positive_int(

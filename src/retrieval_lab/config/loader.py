@@ -157,7 +157,7 @@ def load_config(path: str | Path) -> RetrievalConfig:
             workspace=experiment.workspace,
             cache_dir=root_cache,
         )
-    corpus = _parse_corpus(root.get("corpus", {}), base, errors)
+    corpus = _parse_corpus(root.get("corpus"), base, errors)
     dataset, dataset_format = _parse_dataset(root.get("dataset"), base, errors)
     _validate_corpus_dataset(
         root.get("corpus", _CORPUS_ABSENT),
@@ -474,7 +474,7 @@ def _validate_corpus_dataset(
     if format_value is None:
         if path_supplied and raw_path is None:
             errors.add("corpus.path", "must be a non-empty string")
-        elif assume_native and not path_supplied:
+        elif assume_native and not path_supplied and raw_corpus is not _CORPUS_ABSENT:
             errors.add(
                 "corpus.path",
                 "field is required for the 'native_jsonl' dataset format",
@@ -498,7 +498,7 @@ def _validate_corpus_dataset(
         return
     if path_supplied and raw_path is None:
         errors.add("corpus.path", "must be a non-empty string")
-    if raw_corpus is not _CORPUS_ABSENT and corpus_map is None:
+    if corpus_map is None:
         return
     if corpus.path is None and not path_supplied:
         errors.add(

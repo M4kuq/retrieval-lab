@@ -897,10 +897,10 @@ def _resolve_retrievers(
 
 
 def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
-    from retrieval_lab.config.models import dataset_format_choices, default_split_for
+    from retrieval_lab.config.models import dataset_format_choices, effective_split_for
 
     if dataset.format in ("beir", "msmarco"):
-        split = dataset.split or default_split_for(dataset.format)
+        split = effective_split_for(dataset)
         if dataset.format == "beir":
             return load_beir_dataset(dataset.path, split=cast(str, split))
         return load_msmarco_dataset(dataset.path, split=cast(str, split))
