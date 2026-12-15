@@ -32,7 +32,10 @@ Versioning once the first public release is published.
   identical manifest `config` sections and run IDs. Through
   `from_config`, a missing or unreadable benchmark dataset raises
   `DatasetValidationError` (the loader error), while configuration
-  problems raise `ConfigurationError` as before.
+  problems raise `ConfigurationError` as before. Result loading now
+  validates a recorded `excluded_query_ids` manifest entry (a sequence
+  of unique non-empty strings) and rejects malformed values with
+  `EvaluationError`.
 
 - Machine-readable run comparison serialization: `RunComparison.to_dict()`,
   `to_json()`, and `save_json(path)` serialize the complete comparison —
