@@ -39,9 +39,10 @@ def require_non_empty_string(
     return value
 
 
-_RESERVED_FILE_NAMES = {"CON", "PRN", "AUX", "NUL"} | {
+_RESERVED_FILE_NAMES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
     f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in range(1, 10)
 }
+_SUPERSCRIPT_DIGITS = str.maketrans("¹²³", "123")
 
 
 def is_plain_file_name(value: str) -> bool:
@@ -52,7 +53,8 @@ def is_plain_file_name(value: str) -> bool:
         and value == value.strip()
         and value.isprintable()
         and not value.endswith(".")
-        and value.split(".", 1)[0].upper() not in _RESERVED_FILE_NAMES
+        and value.split(".", 1)[0].strip().upper().translate(_SUPERSCRIPT_DIGITS)
+        not in _RESERVED_FILE_NAMES
         and not any(character in value for character in '/\\:<>"|?*')
     )
 

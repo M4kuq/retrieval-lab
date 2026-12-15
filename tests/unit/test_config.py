@@ -1868,6 +1868,33 @@ def test_load_config_treats_null_format_as_native_jsonl(tmp_path: Path) -> None:
     assert config.corpus.path is not None
 
 
+def test_load_config_null_format_with_split_is_rejected(tmp_path: Path) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="null",
+        dataset_path=Path("eval.jsonl"),
+        split_yaml="test",
+        corpus_lines=("  path: docs",),
+    )
+
+    with pytest.raises(ConfigurationError, match=r"dataset\.split is only valid"):
+        load_config(path)
+
+
+def test_load_config_native_format_requires_path_with_empty_corpus_block(
+    tmp_path: Path,
+) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="native_jsonl",
+        dataset_path=Path("eval.jsonl"),
+        corpus_lines=("  chunker:", "    size: 512"),
+    )
+
+    with pytest.raises(ConfigurationError, match=r"corpus\.path: field is required"):
+        load_config(path)
+
+
 def test_load_config_non_string_format_does_not_add_corpus_error(
     tmp_path: Path,
 ) -> None:
@@ -1995,6 +2022,9 @@ def test_dataset_config_rejects_split_without_splits(
         "a|b",
         "CON",
         "nul",
+        "CONIN$",
+        "COM¹",
+        "CON .x",
         42,
     ],
 )
