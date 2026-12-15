@@ -1519,6 +1519,43 @@ def test_load_config_benchmark_wrong_typed_corpus_path_single_error(
     assert "must not be set" not in message
 
 
+def test_load_config_unknown_format_with_non_plain_split_reports_both(
+    tmp_path: Path,
+) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="csv",
+        dataset_path=Path("eval.jsonl"),
+        split_yaml="../escape",
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "dataset.format" in message
+    assert "plain file name" in message
+
+
+def test_load_config_benchmark_wrong_typed_path_with_include_errors(
+    tmp_path: Path,
+) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format="beir",
+        dataset_path=_EXAMPLES_DIR / "beir-mini",
+        corpus_lines=("  path: 42", '  include: ["**/*.txt"]'),
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert "corpus.path: must be a non-empty string" in message
+    assert "corpus.include" in message
+    assert "must not be set for benchmark dataset formats" not in message
+
+
 def test_load_config_non_string_split_reports_one_error(tmp_path: Path) -> None:
     path = _write_benchmark_config(
         tmp_path,

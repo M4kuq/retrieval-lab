@@ -30,7 +30,6 @@ from retrieval_lab.benchmarks import (
     load_natural_questions_dataset,
 )
 from retrieval_lab.chunkers import FixedSizeChunker, SentenceBoundaryChunker
-from retrieval_lab.config.models import dataset_format_choices
 from retrieval_lab.datasets import EvaluationDataset, RelevanceLevel
 from retrieval_lab.domain import (
     Chunk,
@@ -898,6 +897,8 @@ def _resolve_retrievers(
 
 
 def _load_benchmark_dataset(dataset: DatasetConfig) -> BenchmarkDataset:
+    from retrieval_lab.config.models import dataset_format_choices
+
     if dataset.format == "beir":
         if dataset.split is None:
             return load_beir_dataset(dataset.path)

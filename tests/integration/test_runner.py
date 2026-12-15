@@ -1457,7 +1457,7 @@ def test_excluded_query_ids_do_not_change_run_id() -> None:
     assert "excluded_query_ids" not in without.manifest
 
 
-def test_runner_overlap_check_scales_to_large_query_sets() -> None:
+def test_runner_accepts_large_non_overlapping_excluded_query_id_sets() -> None:
     documents = [
         Document(id=f"doc-{index}", text=f"alpha {index}") for index in range(2000)
     ]

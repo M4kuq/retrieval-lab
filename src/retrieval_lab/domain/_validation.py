@@ -58,7 +58,7 @@ def is_plain_file_name(value: str) -> bool:
 
 
 def require_unique_excluded_query_ids(
-    values: Collection[str],
+    values: Sequence[str],
     *,
     error_type: type[_ErrorT],
 ) -> tuple[str, ...]:

@@ -418,6 +418,12 @@ def _parse_dataset(
         )
     if split is not None:
         if not format_known:
+            if not is_plain_file_name(split):
+                errors.add(
+                    "dataset.split",
+                    "must be a plain file name",
+                    "use a split name such as test, dev, or train",
+                )
             split = None
         elif format_value not in SPLIT_FORMATS:
             errors.add(

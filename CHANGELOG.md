@@ -215,6 +215,13 @@ cut.
 
 ### Changed
 
+- `BenchmarkDataset.excluded_query_ids` now requires a sequence of
+  unique non-empty strings, shared with the runner's validation:
+  bare strings, sets, and other non-sequence values are rejected
+  with `DatasetValidationError` instead of being iterated, and a
+  list is normalized to a tuple. The built-in loaders already pass
+  a tuple and are unaffected.
+
 - The benchmark loaders' split validation is slightly stricter as a
   side effect of sharing the plain-file-name rule with the config
   layer: split names with leading or trailing whitespace, containing
