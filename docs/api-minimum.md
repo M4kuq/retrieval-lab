@@ -289,6 +289,15 @@ Document relevance collapses repeated parent documents before scoring. Chunk
 relevance evaluates chunk identifiers directly and validates that every gold chunk
 exists in the shared chunk artifact.
 
+`EvaluationRunner` and `from_dataset()` accept an optional
+`excluded_query_ids` sequence: query IDs that were excluded before
+evaluation (for example by a benchmark loader, because they have no
+positive judgment). The IDs must be unique non-empty strings and must
+not overlap the evaluated query IDs. They are recorded in the run
+manifest as `excluded_query_ids`, never affect the deterministic
+`run_id`, and are reported as a non-blocking experimental-variable
+difference when two compared runs disagree on them.
+
 `EvaluationRunner` and `from_dataset()` accept an optional `cache_dir`. When set,
 the runner persists validated, content-addressed chunk and Dense-index artifacts as
 canonical JSON. Invalid or incompatible cache data is reported in runtime manifest

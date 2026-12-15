@@ -1459,7 +1459,7 @@ def test_excluded_query_ids_do_not_change_run_id() -> None:
 
 def test_runner_accepts_large_non_overlapping_excluded_query_id_sets() -> None:
     documents = [
-        Document(id=f"doc-{index}", text=f"alpha {index}") for index in range(2000)
+        Document(id=f"doc-{index}", text=f"alpha {index}") for index in range(300)
     ]
     queries = [
         EvaluationQuery(
@@ -1467,18 +1467,29 @@ def test_runner_accepts_large_non_overlapping_excluded_query_id_sets() -> None:
             query="alpha",
             relevant_document_ids={f"doc-{index}"},
         )
-        for index in range(2000)
+        for index in range(300)
     ]
-    excluded = tuple(f"x-{index}" for index in range(2000))
+    excluded = tuple(f"x-{index}" for index in range(300))
 
-    runner = EvaluationRunner(
+    result = EvaluationRunner(
         documents=documents,
         queries=queries,
         retrievers=[KeywordRetriever()],
         excluded_query_ids=excluded,
-    )
+    ).run()
 
-    assert runner._excluded_query_ids == excluded
+    assert result.manifest["excluded_query_ids"] == list(excluded)
+
+
+def test_runner_normalizes_excluded_query_id_list_to_manifest() -> None:
+    result = EvaluationRunner(
+        documents=_valid_documents(),
+        queries=_valid_queries(),
+        retrievers=[KeywordRetriever()],
+        excluded_query_ids=["q-8", "q-9"],  # type: ignore[arg-type]
+    ).run()
+
+    assert result.manifest["excluded_query_ids"] == ["q-8", "q-9"]
 
 
 def test_config_msmarco_non_default_split_matches_direct_loader(

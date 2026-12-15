@@ -40,7 +40,8 @@ metric implementation, or evaluation cutoffs intentionally change. Keep the
 baseline and candidate as result JSON artifacts and pass their paths to the
 gate; result loading rejects malformed, duplicate-key, and non-finite JSON.
 
-Retriever, corpus, chunk, configuration, seed, runtime, and run identity are
+Retriever, corpus, chunk, configuration, seed, runtime, run identity, and
+excluded query IDs are
 reported as experimental variables. They do not make otherwise matching runs
 incomparable, but changes should be recorded in the pull request that updates
 the baseline. The strict comparison fields are dataset hash, relevance level,

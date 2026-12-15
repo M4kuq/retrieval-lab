@@ -385,6 +385,16 @@ def test_benchmark_dataset_rejects_non_sequence_excluded_ids(
         )
 
 
+def test_benchmark_dataset_normalizes_excluded_id_list_to_tuple() -> None:
+    benchmark = BenchmarkDataset(
+        documents=(Document("d1", "body"),),
+        dataset=_dataset(),
+        excluded_query_ids=["q2"],  # type: ignore[arg-type]
+    )
+
+    assert benchmark.excluded_query_ids == ("q2",)
+
+
 def test_benchmark_dataset_accepts_valid_members() -> None:
     benchmark = BenchmarkDataset(
         documents=(Document("d1", "body"),),

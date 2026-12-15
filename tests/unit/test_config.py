@@ -1556,6 +1556,24 @@ def test_load_config_benchmark_wrong_typed_path_with_include_errors(
     assert "corpus.path: must not be set" not in message
 
 
+def test_load_config_empty_format_reports_one_error(tmp_path: Path) -> None:
+    path = _write_benchmark_config(
+        tmp_path,
+        dataset_format='""',
+        dataset_path=Path("eval.jsonl"),
+        split_yaml="test",
+        corpus_lines=("  path: docs",),
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_config(path)
+
+    message = str(raised.value)
+    assert message.count("dataset.format") == 1
+    assert "dataset.split" not in message
+    assert "corpus.path" not in message
+
+
 def test_load_config_non_string_split_reports_one_error(tmp_path: Path) -> None:
     path = _write_benchmark_config(
         tmp_path,
