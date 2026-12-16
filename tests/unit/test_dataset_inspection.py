@@ -394,6 +394,38 @@ class _UnhashableStr(str):
     __hash__ = None  # type: ignore[assignment]
 
 
+class _CaseInsensitiveStr(str):
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        return str(self).lower() == str(other).lower()
+
+
+class _RaisingEqStr(str):
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        raise RuntimeError("boom")
+
+
+def test_inspection_issue_rejects_case_insensitive_code_subclass() -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(
+            code=_CaseInsensitiveStr("DUPLICATE_QUERY_TEXT"),  # type: ignore[arg-type]
+            message="m",
+        )
+
+
+def test_inspection_issue_normalizes_raising_eq_code_subclass() -> None:
+    issue = DatasetInspectionIssue(
+        code=_RaisingEqStr("duplicate_query_text"),  # type: ignore[arg-type]
+        message="m",
+    )
+
+    assert issue.code == "duplicate_query_text"
+    assert type(issue.code) is str
+
+
 def test_inspection_issue_rejects_unhashable_code_subclass() -> None:
     with pytest.raises(DatasetValidationError, match="code"):
         DatasetInspectionIssue(
