@@ -10,6 +10,7 @@ from typing import Protocol
 
 from retrieval_lab.domain._validation import (
     normalize_json_mapping,
+    require_non_empty_string,
     require_ranged_float,
 )
 from retrieval_lab.domain._validation import read_clock as _read_clock
@@ -60,8 +61,12 @@ class GenerationRequest:
         contexts: Sequence[GenerationContext] = (),
     ) -> None:
         for name, value in (("query_id", query_id), ("query", query)):
-            if not isinstance(value, str) or not value.strip():
-                raise EvaluationError(f"GenerationRequest.{name} must be non-empty")
+            require_non_empty_string(
+                value,
+                field_name=f"GenerationRequest.{name}",
+                error_type=EvaluationError,
+                message=f"GenerationRequest.{name} must be non-empty",
+            )
         if isinstance(contexts, (str, bytes)) or not isinstance(contexts, Sequence):
             raise EvaluationError(
                 "GenerationRequest.contexts must be a sequence of GenerationContext"

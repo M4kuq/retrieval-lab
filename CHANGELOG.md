@@ -420,6 +420,14 @@ cut.
 
 ### Fixed
 
+- `AnswerReference.query_id` and `GenerationRequest.query_id` / `query`
+  now reject text that cannot be encoded as UTF-8 (such as lone
+  surrogates) at construction through the shared
+  `require_non_empty_string` validation, keeping their existing
+  non-empty error messages, so an unencodable query ID is rejected at
+  the source instead of only later, when the `AnswerEvaluation` is
+  built from it.
+
 - `AnswerEvaluation` now validates every field at construction, like
   the sibling `RagEvaluation` record: the query ID must be a non-empty
   UTF-8-encodable string, the citation and correctness scores must be

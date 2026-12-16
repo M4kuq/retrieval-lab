@@ -1,4 +1,5 @@
 import math
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -222,6 +223,28 @@ def test_generation_request_rejects_empty_or_non_string_query_fields(
         EvaluationError, match=rf"GenerationRequest\.{field} must be non-empty"
     ):
         GenerationRequest(query_id, query)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("query_id", "query", "field"),
+    [
+        ("\ud800bad", "query", "query_id"),
+        ("q-1", "\ud800bad", "query"),
+    ],
+)
+def test_generation_request_rejects_unencodable_query_fields(
+    query_id: str, query: str, field: str
+) -> None:
+    message = f"GenerationRequest.{field} contains text that cannot be encoded as UTF-8"
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        GenerationRequest(query_id, query)
+
+
+def test_generation_request_accepts_non_ascii_query_fields() -> None:
+    request = GenerationRequest("質問-1", "日本語の質問")
+
+    assert request.query_id == "質問-1"
+    assert request.query == "日本語の質問"
 
 
 @pytest.mark.parametrize("contexts", ["passage: text", 123])
