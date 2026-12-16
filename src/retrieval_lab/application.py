@@ -10,10 +10,10 @@ from __future__ import annotations
 import json
 import math
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import TypeVar, cast
 
 from retrieval_lab.artifacts.results import load_result
 from retrieval_lab.comparison import (
@@ -201,25 +201,32 @@ class QueryEvidence:
                 unique=True,
             ),
         )
-        metrics: list[tuple[str, float]] = []
-        for index, (raw_name, raw_value) in enumerate(
-            _require_output_pairs(self.metrics, field_name="QueryEvidence.metrics")
-        ):
-            name = _require_output_text(
-                raw_name, field_name=f"QueryEvidence.metrics[{index}] name"
+
+        def validate_metric(
+            index: int, raw_name: object, raw_value: object
+        ) -> tuple[str, float]:
+            return (
+                _require_output_text(
+                    raw_name, field_name=f"QueryEvidence.metrics[{index}] name"
+                ),
+                _require_output_finite(
+                    raw_value,
+                    message=f"QueryEvidence.metrics[{index}] value must be finite",
+                ),
             )
-            value = _require_output_finite(
-                raw_value,
-                message=f"QueryEvidence.metrics[{index}] value must be finite",
-            )
-            metrics.append((name, value))
+
+        metrics = _validate_output_pairs(
+            self.metrics,
+            field_name="QueryEvidence.metrics",
+            validate=validate_metric,
+        )
         if not has_unique_items(
             [name for name, _ in metrics],
             error_type=EvaluationError,
             error_message="QueryEvidence.metrics names must be unique",
         ):
             raise EvaluationError("QueryEvidence.metrics names must be unique")
-        object.__setattr__(self, "metrics", tuple(metrics))
+        object.__setattr__(self, "metrics", metrics)
         if self.search_latency_ms is not None:
             object.__setattr__(
                 self,
@@ -240,23 +247,29 @@ class QueryEvidence:
                 self.warnings, field_name="QueryEvidence.warnings"
             ),
         )
-        by_cutoff: list[tuple[int, tuple[str, ...]]] = []
-        for index, (raw_cutoff, raw_ids) in enumerate(
-            _require_output_pairs(
-                self.retrieved_ids_by_cutoff,
-                field_name="QueryEvidence.retrieved_ids_by_cutoff",
+
+        def validate_cutoff_ids(
+            index: int, raw_cutoff: object, raw_ids: object
+        ) -> tuple[int, tuple[str, ...]]:
+            return (
+                _require_output_positive_int(
+                    raw_cutoff,
+                    field_name=(
+                        f"QueryEvidence.retrieved_ids_by_cutoff[{index}] cutoff"
+                    ),
+                ),
+                _require_output_text_tuple(
+                    raw_ids,
+                    field_name=f"QueryEvidence.retrieved_ids_by_cutoff[{index}]",
+                    unique=True,
+                ),
             )
-        ):
-            cutoff = _require_output_positive_int(
-                raw_cutoff,
-                field_name=f"QueryEvidence.retrieved_ids_by_cutoff[{index}] cutoff",
-            )
-            ids = _require_output_text_tuple(
-                raw_ids,
-                field_name=f"QueryEvidence.retrieved_ids_by_cutoff[{index}]",
-                unique=True,
-            )
-            by_cutoff.append((cutoff, ids))
+
+        by_cutoff = _validate_output_pairs(
+            self.retrieved_ids_by_cutoff,
+            field_name="QueryEvidence.retrieved_ids_by_cutoff",
+            validate=validate_cutoff_ids,
+        )
         if not has_unique_items(
             [cutoff for cutoff, _ in by_cutoff],
             error_type=EvaluationError,
@@ -267,7 +280,7 @@ class QueryEvidence:
             raise EvaluationError(
                 "QueryEvidence.retrieved_ids_by_cutoff cutoffs must be unique"
             )
-        object.__setattr__(self, "retrieved_ids_by_cutoff", tuple(by_cutoff))
+        object.__setattr__(self, "retrieved_ids_by_cutoff", by_cutoff)
 
     def to_dict(self) -> dict[str, JSONValue]:
         """Return the machine-readable query evidence shape."""
@@ -922,9 +935,9 @@ def _require_output_text_tuple(
 ) -> tuple[str, ...]:
     message = f"{field_name} must be a sequence of strings"
     try:
-        if issubclass(type(values), (str, bytes, memoryview)) or not issubclass(
-            type(values), Sequence
-        ):
+        if issubclass(
+            type(values), (str, bytes, bytearray, memoryview)
+        ) or not issubclass(type(values), Sequence):
             raise EvaluationError(message)
         items = [
             _require_output_text(value, field_name=f"{field_name}[{index}]")
@@ -944,25 +957,31 @@ def _require_output_text_tuple(
     return result
 
 
-def _require_output_pairs(
-    values: object, *, field_name: str
-) -> tuple[tuple[object, object], ...]:
+_PairT = TypeVar("_PairT")
+
+
+def _validate_output_pairs(
+    values: object,
+    *,
+    field_name: str,
+    validate: Callable[[int, object, object], _PairT],
+) -> tuple[_PairT, ...]:
     message = f"{field_name} must be a sequence of pairs"
-    pairs: list[tuple[object, object]] = []
+    pairs: list[_PairT] = []
     try:
-        if issubclass(type(values), (str, bytes, memoryview)) or not issubclass(
-            type(values), Sequence
-        ):
+        if issubclass(
+            type(values), (str, bytes, bytearray, memoryview)
+        ) or not issubclass(type(values), Sequence):
             raise EvaluationError(message)
         for index, pair in enumerate(cast(Sequence[object], values)):
-            if issubclass(type(pair), (str, bytes, memoryview)) or not issubclass(
-                type(pair), Sequence
-            ):
+            if issubclass(
+                type(pair), (str, bytes, bytearray, memoryview)
+            ) or not issubclass(type(pair), Sequence):
                 raise EvaluationError(f"{field_name}[{index}] must be a pair")
             items = list(cast(Sequence[object], pair))
             if len(items) != 2:
                 raise EvaluationError(f"{field_name}[{index}] must be a pair")
-            pairs.append((items[0], items[1]))
+            pairs.append(validate(index, items[0], items[1]))
     except EvaluationError:
         raise
     except Exception as exc:
@@ -977,6 +996,10 @@ def _require_output_positive_int(value: object, *, field_name: str) -> int:
     plain = int.__add__(cast(int, value), 0)
     if plain <= 0:
         raise EvaluationError(message)
+    try:
+        str(plain)
+    except (OverflowError, ValueError) as exc:
+        raise EvaluationError(message) from exc
     return plain
 
 

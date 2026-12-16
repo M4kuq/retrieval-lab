@@ -1030,16 +1030,24 @@ def test_query_evidence_normalizes_sequence_inputs() -> None:
         {"metrics": (("", 0.5),)},
         {"metrics": (("ndcg@3", 0.1), ("ndcg@3", 0.9))},
         {"metrics": (("ndcg@3", "high"),)},
+        {"metrics": (("ndcg@3", True),)},
         {"metrics": ("ndcg@3",)},
         {"metrics": ((("ndcg@3", 0.5, 0.6)),)},
         {"metrics": "ndcg@3"},
+        {"metrics": bytearray()},
         {"search_latency_ms": -5.0},
         {"search_latency_ms": float("nan")},
+        {"search_latency_ms": False},
         {"search_latency_ms": "fast"},
         {"warnings": "slow"},
         {"warnings": ("",)},
         {"warnings": ("\ud800",)},
+        {"retrieved_ids": bytearray()},
+        {"warnings": bytearray()},
+        {"retrieved_ids_by_cutoff": bytearray()},
         {"retrieved_ids_by_cutoff": ((-1, ("doc-1",)),)},
+        {"retrieved_ids_by_cutoff": ((0, ("doc-1",)),)},
+        {"retrieved_ids_by_cutoff": ((10**5000, ("doc-1",)),)},
         {"retrieved_ids_by_cutoff": ((True, ("doc-1",)),)},
         {"retrieved_ids_by_cutoff": ((3, ("doc-1", "doc-1")),)},
         {"retrieved_ids_by_cutoff": ((3, ("doc-1",)), (3, ("doc-1",)))},
@@ -1082,3 +1090,16 @@ def test_inspection_output_serialization_still_rejects_tampered_evidence(
 
     with pytest.raises(EvaluationError, match="could not be serialized"):
         inspection.to_json()
+
+
+class _MutatingCutoffs(list):  # type: ignore[type-arg]
+    def __iter__(self):  # type: ignore[no-untyped-def]
+        ids = ["doc-1", "doc-1"]
+        yield (2, ids)
+        ids[:] = ["doc-2"]
+        yield (3, ids)
+
+
+def test_query_evidence_validates_pairs_before_advancing_the_container() -> None:
+    with pytest.raises(EvaluationError):
+        _valid_query_evidence(retrieved_ids_by_cutoff=_MutatingCutoffs())
