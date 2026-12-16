@@ -420,6 +420,16 @@ cut.
 
 ### Fixed
 
+- `InitializedProject` now validates at construction: `target` must
+  be a path (`os.PathLike` values are normalized to plain `Path`),
+  `files` must be a sequence of paths (normalized to a tuple of plain
+  `Path` values), and every file must lie within `target`. The
+  containment check previously ran only inside `to_dict()`, and a
+  mistyped direct construction (for example a string `files`) leaked
+  a raw `AttributeError` from the public boundary instead of a
+  Retrieval Lab exception; the `to_dict()` check is kept as a second
+  guard for tampered instances.
+
 - `ValidationResult` now validates at construction: `config` must be
   a `RetrievalConfig`, `document_count` and `query_count` must be
   non-negative integers (booleans rejected), and `retriever_names`

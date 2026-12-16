@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -101,15 +102,11 @@ def test_initialized_project_serializes_deterministic_json(tmp_path: Path) -> No
 def test_initialized_project_rejects_files_outside_the_target(
     tmp_path: Path,
 ) -> None:
-    project = InitializedProject(
-        target=tmp_path / "project",
-        files=(tmp_path / "elsewhere" / "file.md",),
-    )
-
     with pytest.raises(EvaluationError):
-        project.to_dict()
-    with pytest.raises(EvaluationError):
-        project.to_json()
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(tmp_path / "elsewhere" / "file.md",),
+        )
 
 
 def test_initialize_preserves_existing_and_unrelated_files(tmp_path: Path) -> None:
@@ -1415,3 +1412,288 @@ def test_validation_result_normalizes_int_subclass_counts(
     assert type(result.document_count) is int
     assert type(result.query_count) is int
     assert (result.document_count, result.query_count) == (2, 3)
+
+
+class _PathLike(os.PathLike):  # type: ignore[type-arg]
+    def __init__(self, raw: str) -> None:
+        self._raw = raw
+
+    def __fspath__(self) -> str:
+        return self._raw
+
+
+def test_initialized_project_direct_construction_round_trips(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "project"
+    project = InitializedProject(
+        target=_PathLike(str(target)),
+        files=[_PathLike(str(target / "a.md")), target / "b.md"],
+    )
+
+    assert type(project.target) is type(target)
+    assert project.target == target
+    assert project.files == (target / "a.md", target / "b.md")
+    assert project.to_dict() == {"command": "init", "files": ["a.md", "b.md"]}
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"target": "notapath"},
+        {"target": 3},
+        {"target": None},
+        {"files": "notatuple"},
+        {"files": bytearray()},
+        {"files": b""},
+        {"files": memoryview(b"")},
+        {"files": None},
+        {"files": ("a.md",)},
+        {"files": (3,)},
+        {"files": (Path("/etc/passwd"),)},
+    ],
+)
+def test_initialized_project_rejects_invalid_direct_construction(
+    tmp_path: Path, overrides: dict[str, object]
+) -> None:
+    values: dict[str, object] = {
+        "target": tmp_path / "project",
+        "files": (tmp_path / "project" / "a.md",),
+    }
+    values.update(overrides)
+
+    with pytest.raises(EvaluationError):
+        InitializedProject(**values)  # type: ignore[arg-type]
+
+
+def test_initialized_project_rejects_relative_files_for_an_absolute_target(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(Path("relative.md"),),
+        )
+
+
+class _BrokenPathLike(os.PathLike):  # type: ignore[type-arg]
+    def __fspath__(self) -> str:
+        raise RuntimeError("no path available")
+
+
+def test_initialized_project_rejects_a_path_like_that_cannot_be_read(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=_BrokenPathLike(), files=())
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_BrokenPathLike(),),
+        )
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=_ExplodingSequence([tmp_path / "project" / "a.md"]),
+        )
+
+
+def test_initialized_project_serialization_still_rejects_tampered_files(
+    tmp_path: Path,
+) -> None:
+    project = InitializedProject(
+        target=tmp_path / "project",
+        files=(tmp_path / "project" / "a.md",),
+    )
+    object.__setattr__(project, "files", (tmp_path / "elsewhere" / "file.md",))
+
+    with pytest.raises(EvaluationError):
+        project.to_dict()
+    with pytest.raises(EvaluationError):
+        project.to_json()
+
+
+def test_initialized_project_rejects_parent_directory_traversal(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "project"
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=target,
+            files=(target / ".." / "outside.md",),
+        )
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / ".." / "project",
+            files=(),
+        )
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=target, files=(target,))
+
+
+class _UnhashableMeta(type):
+    __hash__ = None  # type: ignore[assignment]
+
+
+class _InvalidTarget(metaclass=_UnhashableMeta):
+    pass
+
+
+def test_initialized_project_rejects_an_unhashable_metaclass_target(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=_InvalidTarget(), files=())
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_InvalidTarget(),),
+        )
+
+
+class _SneakyStr(str):
+    def split(self, *args: object) -> list[str]:
+        return ["p", "../outside"]
+
+
+class _SneakyPath:
+    def __fspath__(self) -> str:
+        return _SneakyStr("p/../outside")
+
+
+class _ExplodingStr(str):
+    def __bool__(self) -> bool:
+        raise RuntimeError("broken path")
+
+
+class _ExplodingPath:
+    def __fspath__(self) -> str:
+        return _ExplodingStr("p")
+
+
+def test_initialized_project_normalizes_path_like_strings_before_parsing(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=Path("p"), files=(_SneakyPath(),))
+
+    # Normalizing through the plain string value defuses the exploding
+    # subclass: the stored target is the plain path it names.
+    exploded = InitializedProject(target=_ExplodingPath(), files=())
+    assert exploded.target == Path("p")
+    assert type(exploded.target) is type(Path("p"))
+
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_ExplodingPath(),),
+        )
+
+
+class _BytesPath:
+    def __fspath__(self) -> bytes:
+        return b"project"
+
+
+def test_initialized_project_rejects_a_bytes_returning_path_like(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=_BytesPath(), files=())
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_BytesPath(),),
+        )
+
+
+class _DisguisedPath(str):
+    def __fspath__(self) -> str:
+        return "/outside/file.md"
+
+
+def test_initialized_project_rejects_strings_disguised_as_paths(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_DisguisedPath(str(tmp_path / "project" / "file.md")),),
+        )
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=_DisguisedPath("project"), files=())
+
+
+def test_initialized_project_rejects_string_files_inside_the_target() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=("project/a.md",),
+        )
+
+
+def test_initialized_project_rejects_bytes_paths_inside_the_target(
+    tmp_path: Path,
+) -> None:
+    inside = os.fsencode(tmp_path / "project" / "a.md")
+
+    class _InsideBytesPath:
+        def __fspath__(self) -> bytes:
+            return inside
+
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_InsideBytesPath(),),
+        )
+
+
+def test_initialized_project_rejects_a_windows_drive_in_the_relative_name() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=(Path("project/C:/outside.md"),),
+        )
+
+
+def test_initialized_project_rejects_an_unordered_files_container(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files={tmp_path / "project" / "a.md"},
+        )
+
+
+def test_initialized_project_rejects_backslash_path_forms() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=(Path(r"project/..\outside.md"),),
+        )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX path semantics")
+def test_initialized_project_rejects_a_leading_backslash_name() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=(Path(r"project/\outside.md"),),
+        )
+
+
+def test_initialized_project_rejects_embedded_nul_characters() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=Path("pro\x00ject"), files=())
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=(Path("project/a\x00.md"),),
+        )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows path semantics")
+def test_initialized_project_rejects_a_rooted_windows_relative_name() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=Path("C:"), files=(Path("C:/outside.md"),))

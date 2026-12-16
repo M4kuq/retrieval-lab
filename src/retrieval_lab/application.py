@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -90,6 +91,19 @@ class InitializedProject:
 
     target: Path
     files: tuple[Path, ...]
+
+    def __post_init__(self) -> None:
+        target = _require_output_path(
+            self.target, field_name="InitializedProject.target"
+        )
+        object.__setattr__(self, "target", target)
+        object.__setattr__(
+            self,
+            "files",
+            _require_output_paths(
+                self.files, field_name="InitializedProject.files", target=target
+            ),
+        )
 
     def to_dict(self) -> dict[str, JSONValue]:
         """Return deterministic machine-readable initialization data.
@@ -1011,6 +1025,70 @@ def _checked_input_file(value: str | os.PathLike[str], field: str) -> Path:
     except (OSError, ValueError) as exc:
         raise ConfigurationError(f"{field} is not accessible") from exc
     return path
+
+
+_WINDOWS_DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
+
+
+def _require_output_path(value: object, *, field_name: str) -> Path:
+    message = f"{field_name} must be a path"
+    try:
+        if issubclass(type(value), (str, bytes, bytearray)) or not issubclass(
+            type(value), os.PathLike
+        ):
+            raise EvaluationError(message)
+        raw = os.fspath(cast(os.PathLike[str], value))
+        if issubclass(type(raw), bytes):
+            raise EvaluationError(message)
+        plain = str.__str__(raw)
+        if "\x00" in plain:
+            raise EvaluationError(message)
+        path = Path(plain)
+        parts = path.parts
+    except EvaluationError:
+        raise
+    except Exception as exc:
+        raise EvaluationError(message) from exc
+    if ".." in parts:
+        raise EvaluationError(message)
+    return path
+
+
+def _require_output_paths(
+    values: object, *, field_name: str, target: Path
+) -> tuple[Path, ...]:
+    message = f"{field_name} must be a sequence of paths"
+    try:
+        if issubclass(
+            type(values), (str, bytes, bytearray, memoryview)
+        ) or not issubclass(type(values), Sequence):
+            raise EvaluationError(message)
+        paths = [
+            _require_output_path(value, field_name=f"{field_name}[{index}]")
+            for index, value in enumerate(cast(Sequence[object], values))
+        ]
+    except EvaluationError:
+        raise
+    except Exception as exc:
+        raise EvaluationError(message) from exc
+    for path in paths:
+        if path == target:
+            raise EvaluationError(f"{field_name} must be within the target directory")
+        try:
+            relative = path.relative_to(target)
+        except ValueError as exc:
+            raise EvaluationError(
+                f"{field_name} must be within the target directory"
+            ) from exc
+        serialized = relative.as_posix()
+        first_part = relative.parts[0] if relative.parts else ""
+        if (
+            _WINDOWS_DRIVE_PREFIX.match(first_part)
+            or serialized.startswith("/")
+            or "\\" in serialized
+        ):
+            raise EvaluationError(f"{field_name} must be within the target directory")
+    return tuple(paths)
 
 
 def _require_output_text(value: object, *, field_name: str) -> str:
