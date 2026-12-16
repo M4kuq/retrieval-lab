@@ -257,6 +257,7 @@ class QueryEvidence:
                     field_name=(
                         f"QueryEvidence.retrieved_ids_by_cutoff[{index}] cutoff"
                     ),
+                    stringifiable=True,
                 ),
                 _require_output_text_tuple(
                     raw_ids,
@@ -368,6 +369,71 @@ class ComparisonRow:
     relative_status: str
     direction: str
     classification: str
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "retriever",
+            _require_output_text(self.retriever, field_name="ComparisonRow.retriever"),
+        )
+        object.__setattr__(
+            self,
+            "metric",
+            _require_output_text(self.metric, field_name="ComparisonRow.metric"),
+        )
+        if self.cutoff is not None:
+            object.__setattr__(
+                self,
+                "cutoff",
+                _require_output_positive_int(
+                    self.cutoff, field_name="ComparisonRow.cutoff"
+                ),
+            )
+        for field_name in ("baseline", "candidate", "absolute_delta"):
+            object.__setattr__(
+                self,
+                field_name,
+                _require_output_finite(
+                    getattr(self, field_name),
+                    message=f"ComparisonRow.{field_name} must be finite",
+                ),
+            )
+        if self.relative_delta is not None:
+            object.__setattr__(
+                self,
+                "relative_delta",
+                _require_output_finite(
+                    self.relative_delta,
+                    message="ComparisonRow.relative_delta must be finite",
+                ),
+            )
+        object.__setattr__(
+            self,
+            "relative_status",
+            _require_output_choice(
+                self.relative_status,
+                field_name="ComparisonRow.relative_status",
+                allowed=("defined", "baseline_zero_both_zero", "baseline_zero"),
+            ),
+        )
+        object.__setattr__(
+            self,
+            "classification",
+            _require_output_choice(
+                self.classification,
+                field_name="ComparisonRow.classification",
+                allowed=("improved", "regressed", "unchanged"),
+            ),
+        )
+        object.__setattr__(
+            self,
+            "direction",
+            _require_output_choice(
+                self.direction,
+                field_name="ComparisonRow.direction",
+                allowed=("higher_is_better", "lower_is_better"),
+            ),
+        )
 
     @classmethod
     def from_delta(cls, delta: MetricDelta) -> ComparisonRow:
@@ -999,17 +1065,32 @@ def _validate_output_pairs(
     return tuple(pairs)
 
 
-def _require_output_positive_int(value: object, *, field_name: str) -> int:
+def _require_output_positive_int(
+    value: object, *, field_name: str, stringifiable: bool = False
+) -> int:
     message = f"{field_name} must be a positive integer"
     if issubclass(type(value), bool) or not issubclass(type(value), int):
         raise EvaluationError(message)
     plain = int.__add__(cast(int, value), 0)
     if plain <= 0:
         raise EvaluationError(message)
-    try:
-        str(plain)
-    except (OverflowError, ValueError) as exc:
-        raise EvaluationError(message) from exc
+    if stringifiable:
+        try:
+            str(plain)
+        except (OverflowError, ValueError) as exc:
+            raise EvaluationError(message) from exc
+    return plain
+
+
+def _require_output_choice(
+    value: object, *, field_name: str, allowed: tuple[str, ...]
+) -> str:
+    message = f"{field_name} must be one of {sorted(allowed)}"
+    if not issubclass(type(value), str):
+        raise EvaluationError(message)
+    plain = str.__str__(cast(str, value))
+    if plain not in allowed:
+        raise EvaluationError(message)
     return plain
 
 

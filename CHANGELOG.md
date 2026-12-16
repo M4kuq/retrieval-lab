@@ -420,6 +420,16 @@ cut.
 
 ### Fixed
 
+- `ComparisonRow` now validates at construction, mirroring the
+  `MetricDelta` it is copied from by `from_delta`: `retriever` and
+  `metric` must be non-empty UTF-8-encodable strings, `cutoff` must be
+  a positive integer or `None` (booleans rejected), `baseline`,
+  `candidate`, `absolute_delta`, and `relative_delta` must be finite,
+  and `relative_status`, `classification`, and `direction` must each
+  be one of their known values. Previously direct construction
+  accepted NaN or infinite values and bogus labels, so a row could be
+  built whose payload fails strict JSON encoding.
+
 - `QueryEvidence` now validates at construction, mirroring the
   `QueryEvaluation` it is flattened from: `retriever` and `query_id`
   must be non-empty UTF-8-encodable strings, `retrieved_ids` must be
