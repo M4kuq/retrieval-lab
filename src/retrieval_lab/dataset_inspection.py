@@ -6,7 +6,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from retrieval_lab.datasets import EvaluationDataset
 from retrieval_lab.domain import Chunk, Document
@@ -308,7 +308,7 @@ def _require_id_tuple(values: object, *, field_name: str) -> tuple[str, ...]:
                 field_name=f"DatasetInspectionIssue.{field_name}[{index}]",
                 error_type=DatasetValidationError,
             )
-            for index, value in enumerate(values)
+            for index, value in enumerate(cast(Sequence[object], values))
         )
     except DatasetValidationError:
         raise
@@ -330,7 +330,7 @@ def _require_issues(
                 "DatasetInspectionReport.issues must be a sequence of "
                 "DatasetInspectionIssue values"
             )
-        for index, item in enumerate(values):
+        for index, item in enumerate(cast(Sequence[object], values)):
             if not issubclass(type(item), DatasetInspectionIssue):
                 raise DatasetValidationError(
                     f"DatasetInspectionReport.issues[{index}] must be a "
