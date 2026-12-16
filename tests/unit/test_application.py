@@ -1507,6 +1507,8 @@ def test_initialized_project_serialization_still_rejects_tampered_files(
 
     with pytest.raises(EvaluationError):
         project.to_dict()
+    with pytest.raises(EvaluationError):
+        project.to_json()
 
 
 def test_initialized_project_rejects_parent_directory_traversal(
