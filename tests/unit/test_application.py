@@ -9,6 +9,7 @@ import pytest
 
 import retrieval_lab.application as application_module
 from retrieval_lab.application import (
+    ComparisonOutput,
     ComparisonRow,
     ExperimentOutput,
     InitializedProject,
@@ -22,7 +23,7 @@ from retrieval_lab.application import (
     run_configured_experiment,
     validate_config_inputs,
 )
-from retrieval_lab.comparison import MetricDelta
+from retrieval_lab.comparison import ComparabilityReport, MetricDelta, RunComparison
 from retrieval_lab.domain.results import (
     EvaluationResult,
     QueryEvaluation,
@@ -1888,3 +1889,55 @@ def test_inspection_output_normalizes_the_query_id_to_a_plain_string() -> None:
 
     assert type(output.query_id) is str
     assert output.query_id == "q1"
+
+
+def _valid_run_comparison() -> RunComparison:
+    return RunComparison("baseline", "candidate", ComparabilityReport(), {})
+
+
+def _valid_comparison_output(**overrides: object) -> ComparisonOutput:
+    values: dict[str, object] = {
+        "comparison": _valid_run_comparison(),
+        "rows": (_valid_comparison_row(),),
+    }
+    values.update(overrides)
+    return ComparisonOutput(**values)  # type: ignore[arg-type]
+
+
+def test_comparison_output_direct_construction_round_trips() -> None:
+    output = _valid_comparison_output(rows=[_valid_comparison_row()])
+
+    assert isinstance(output.rows, tuple)
+    payload = output.to_dict()
+    assert payload["baseline_run_id"] == "baseline"
+    assert payload["candidate_run_id"] == "candidate"
+    assert payload["metrics"] == [_valid_comparison_row().to_dict()]
+    assert json.loads(output.to_json()) == payload
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"comparison": object()},
+        {"comparison": None},
+        {"comparison": "comparison"},
+        {"rows": ("x",)},
+        {"rows": (object(),)},
+        {"rows": (_valid_comparison_row(), "x")},
+        {"rows": "x"},
+        {"rows": ""},
+        {"rows": None},
+    ],
+)
+def test_comparison_output_rejects_invalid_direct_construction(
+    overrides: dict[str, object],
+) -> None:
+    with pytest.raises(EvaluationError):
+        _valid_comparison_output(**overrides)
+
+
+def test_comparison_output_rejects_a_broken_rows_container() -> None:
+    with pytest.raises(EvaluationError):
+        _valid_comparison_output(rows=_ExplodingEvidence([_valid_comparison_row()]))
+    with pytest.raises(EvaluationError):
+        _valid_comparison_output(rows=(row for row in [_valid_comparison_row()]))

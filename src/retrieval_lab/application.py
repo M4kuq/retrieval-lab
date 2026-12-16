@@ -557,6 +557,20 @@ class ComparisonOutput:
     comparison: RunComparison
     rows: tuple[ComparisonRow, ...]
 
+    def __post_init__(self) -> None:
+        if not issubclass(type(self.comparison), RunComparison):
+            raise EvaluationError("ComparisonOutput.comparison must be a RunComparison")
+        object.__setattr__(
+            self,
+            "rows",
+            _require_output_records(
+                self.rows,
+                field_name="ComparisonOutput.rows",
+                record_type=ComparisonRow,
+                record_name="ComparisonRow",
+            ),
+        )
+
     def to_dict(self) -> dict[str, JSONValue]:
         """Return deterministic machine-readable comparison data."""
 
