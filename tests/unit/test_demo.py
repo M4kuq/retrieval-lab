@@ -375,7 +375,9 @@ def test_demo_retriever_view_rejects_empty_retriever(retriever: object) -> None:
         )
 
 
-@pytest.mark.parametrize("latency_ms", [math.nan, math.inf, -math.inf, -1.0, "1.0"])
+@pytest.mark.parametrize(
+    "latency_ms", [math.nan, math.inf, -math.inf, -1.0, "1.0", True, False]
+)
 def test_demo_retriever_view_rejects_invalid_latency(latency_ms: object) -> None:
     with pytest.raises(EvaluationError, match="latency_ms must be finite and >= 0"):
         DemoRetrieverView(
@@ -393,7 +395,13 @@ def test_demo_retriever_view_normalizes_results_sequence() -> None:
     assert view.results[0].chunk_id == "chunk-1"
 
 
-@pytest.mark.parametrize("results", ["hit", 42, None])
+def test_demo_retriever_view_accepts_zero_latency() -> None:
+    view = DemoRetrieverView(retriever="stub", latency_ms=0.0, results=())
+
+    assert view.latency_ms == 0.0
+
+
+@pytest.mark.parametrize("results", ["hit", "", b"", 42, None])
 def test_demo_retriever_view_rejects_non_sequence_results(results: object) -> None:
     with pytest.raises(EvaluationError, match="results must be a sequence"):
         DemoRetrieverView(
@@ -436,6 +444,12 @@ def test_demo_comparison_normalizes_views_sequence() -> None:
 
     assert isinstance(comparison.views, tuple)
     assert comparison.views[0].retriever == "stub"
+
+
+@pytest.mark.parametrize("views", ["view", "", b"", 42, None])
+def test_demo_comparison_rejects_non_sequence_views(views: object) -> None:
+    with pytest.raises(EvaluationError, match="views must be a sequence"):
+        DemoComparison(query="query", top_k=5, views=views)  # type: ignore[arg-type]
 
 
 def test_demo_comparison_rejects_non_view_items() -> None:
