@@ -43,7 +43,7 @@ class DatasetInspectionIssue:
     relevance_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if self.code not in _INSPECTION_CODES:
+        if not isinstance(self.code, str) or self.code not in _INSPECTION_CODES:
             raise DatasetValidationError(
                 "DatasetInspectionIssue.code must be one of "
                 f"{sorted(_INSPECTION_CODES)}"

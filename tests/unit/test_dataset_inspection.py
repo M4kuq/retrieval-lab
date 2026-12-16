@@ -286,14 +286,14 @@ def test_inspection_issue_direct_construction_round_trips_to_dict() -> None:
     issue = DatasetInspectionIssue(
         code="duplicate_query_text",
         message="duplicates found",
-        query_ids=["q-1", "q-2"],
-        relevance_ids=["doc-1"],
+        query_ids=["q-1", "q-2"],  # type: ignore[arg-type]
+        relevance_ids=["doc-1"],  # type: ignore[arg-type]
     )
     report = DatasetInspectionReport(
         query_count=2,
         unique_relevance_id_count=3,
         max_relevance_share=1,
-        issues=[issue],
+        issues=[issue],  # type: ignore[arg-type]
     )
 
     assert issue.query_ids == ("q-1", "q-2")
@@ -318,6 +318,12 @@ def test_inspection_issue_direct_construction_round_trips_to_dict() -> None:
 def test_inspection_issue_rejects_bogus_code() -> None:
     with pytest.raises(DatasetValidationError, match="code"):
         DatasetInspectionIssue(code="bogus", message="m")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("code", [[], {}, 123, None])
+def test_inspection_issue_rejects_non_string_code(code: object) -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(code=code, message="m")  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("message", ["", "   ", "\ud800bad", 123, None])
