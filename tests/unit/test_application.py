@@ -1799,3 +1799,10 @@ def test_experiment_output_rejects_broken_path_values() -> None:
 def test_experiment_output_rejects_a_broken_formats_container() -> None:
     with pytest.raises(EvaluationError):
         _valid_experiment_output(formats=_ExplodingFormats(["json"]))
+
+
+def test_experiment_output_preserves_paths_with_parent_components() -> None:
+    output = _valid_experiment_output(paths=(Path("out/../reports/result.json"),))
+
+    assert output.paths == (Path("out/../reports/result.json"),)
+    assert output.to_dict()["files"] == ["result.json"]
