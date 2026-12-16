@@ -1507,3 +1507,39 @@ def test_initialized_project_serialization_still_rejects_tampered_files(
 
     with pytest.raises(EvaluationError):
         project.to_dict()
+
+
+def test_initialized_project_rejects_parent_directory_traversal(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "project"
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=target,
+            files=(target / ".." / "outside.md",),
+        )
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / ".." / "project",
+            files=(target / "a.md",),
+        )
+
+
+class _UnhashableMeta(type):
+    __hash__ = None  # type: ignore[assignment]
+
+
+class _InvalidTarget(metaclass=_UnhashableMeta):
+    pass
+
+
+def test_initialized_project_rejects_an_unhashable_metaclass_target(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=_InvalidTarget(), files=())
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_InvalidTarget(),),
+        )

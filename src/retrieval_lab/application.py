@@ -1028,12 +1028,17 @@ def _checked_input_file(value: str | os.PathLike[str], field: str) -> Path:
 
 def _require_output_path(value: object, *, field_name: str) -> Path:
     message = f"{field_name} must be a path"
-    if not issubclass(type(value), os.PathLike):
-        raise EvaluationError(message)
     try:
-        return Path(cast(os.PathLike[str], value))
+        if not issubclass(type(value), os.PathLike):
+            raise EvaluationError(message)
+        path = Path(cast(os.PathLike[str], value))
+    except EvaluationError:
+        raise
     except Exception as exc:
         raise EvaluationError(message) from exc
+    if ".." in path.parts:
+        raise EvaluationError(message)
+    return path
 
 
 def _require_output_paths(
