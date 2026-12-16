@@ -125,6 +125,33 @@ class ValidationResult:
     query_count: int
     retriever_names: tuple[str, ...]
 
+    def __post_init__(self) -> None:
+        if not issubclass(type(self.config), RetrievalConfig):
+            raise EvaluationError("ValidationResult.config must be a RetrievalConfig")
+        object.__setattr__(
+            self,
+            "document_count",
+            _require_output_count(
+                self.document_count, field_name="ValidationResult.document_count"
+            ),
+        )
+        object.__setattr__(
+            self,
+            "query_count",
+            _require_output_count(
+                self.query_count, field_name="ValidationResult.query_count"
+            ),
+        )
+        object.__setattr__(
+            self,
+            "retriever_names",
+            _require_output_text_tuple(
+                self.retriever_names,
+                field_name="ValidationResult.retriever_names",
+                unique=True,
+            ),
+        )
+
     def to_dict(self) -> dict[str, JSONValue]:
         """Return deterministic machine-readable validation data."""
 
@@ -1063,6 +1090,20 @@ def _validate_output_pairs(
     except Exception as exc:
         raise EvaluationError(message) from exc
     return tuple(pairs)
+
+
+def _require_output_count(value: object, *, field_name: str) -> int:
+    message = f"{field_name} must be a non-negative integer"
+    if issubclass(type(value), bool) or not issubclass(type(value), int):
+        raise EvaluationError(message)
+    plain = int.__add__(cast(int, value), 0)
+    if plain < 0:
+        raise EvaluationError(message)
+    try:
+        str(plain)
+    except (OverflowError, ValueError) as exc:
+        raise EvaluationError(message) from exc
+    return plain
 
 
 def _require_output_positive_int(value: object, *, field_name: str) -> int:

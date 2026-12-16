@@ -1322,3 +1322,96 @@ def test_comparison_row_stores_choice_values_as_plain_strings() -> None:
     assert type(row.classification) is str
     assert row.classification == "improved"
     assert row.classification != "regressed"
+
+
+def _valid_validation_result(tmp_path: Path, **overrides: object) -> ValidationResult:
+    project = initialize_project(tmp_path / "project")
+    validated = validate_config_inputs(project.target / "retrieval-lab.yaml")
+    values: dict[str, object] = {
+        "config": validated.config,
+        "document_count": 2,
+        "query_count": 3,
+        "retriever_names": ("keyword", "bm25"),
+    }
+    values.update(overrides)
+    return ValidationResult(**values)  # type: ignore[arg-type]
+
+
+def test_validation_result_direct_construction_round_trips(
+    tmp_path: Path,
+) -> None:
+    result = _valid_validation_result(tmp_path, retriever_names=["keyword", "bm25"])
+
+    assert result.retriever_names == ("keyword", "bm25")
+    assert result.to_dict() == {
+        "command": "validate",
+        "document_count": 2,
+        "query_count": 3,
+        "retrievers": ["keyword", "bm25"],
+    }
+    assert json.loads(result.to_json()) == result.to_dict()
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"config": object()},
+        {"config": None},
+        {"config": "config"},
+        {"document_count": -1},
+        {"document_count": True},
+        {"document_count": 1.5},
+        {"document_count": "2"},
+        {"query_count": -2},
+        {"query_count": False},
+        {"retriever_names": ["keyword", "keyword"]},
+        {"retriever_names": ["keyword", ""]},
+        {"retriever_names": ["keyword", "\ud800"]},
+        {"retriever_names": ["keyword", 3]},
+        {"retriever_names": "keyword"},
+        {"retriever_names": bytearray()},
+        {"retriever_names": None},
+    ],
+)
+def test_validation_result_rejects_invalid_direct_construction(
+    tmp_path: Path, overrides: dict[str, object]
+) -> None:
+    with pytest.raises(EvaluationError):
+        _valid_validation_result(tmp_path, **overrides)
+
+
+def test_validation_result_rejects_counts_beyond_the_int_str_digit_limit(
+    tmp_path: Path,
+) -> None:
+    limit = sys.get_int_max_str_digits()
+    if limit == 0:
+        pytest.skip("interpreter int-to-string digit limit is disabled")
+
+    with pytest.raises(EvaluationError):
+        _valid_validation_result(tmp_path, document_count=10 ** (limit + 10))
+
+
+def test_validation_result_accepts_zero_counts(tmp_path: Path) -> None:
+    result = _valid_validation_result(
+        tmp_path, document_count=0, query_count=0, retriever_names=()
+    )
+
+    assert result.document_count == 0
+    assert result.query_count == 0
+    assert result.to_dict()["retrievers"] == []
+
+
+class _Count(int):
+    pass
+
+
+def test_validation_result_normalizes_int_subclass_counts(
+    tmp_path: Path,
+) -> None:
+    result = _valid_validation_result(
+        tmp_path, document_count=_Count(2), query_count=_Count(3)
+    )
+
+    assert type(result.document_count) is int
+    assert type(result.query_count) is int
+    assert (result.document_count, result.query_count) == (2, 3)
