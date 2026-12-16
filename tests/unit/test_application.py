@@ -1672,8 +1672,22 @@ def test_initialized_project_rejects_backslash_path_forms() -> None:
             target=Path("project"),
             files=(Path(r"project/..\outside.md"),),
         )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX path semantics")
+def test_initialized_project_rejects_a_leading_backslash_name() -> None:
     with pytest.raises(EvaluationError):
         InitializedProject(
             target=Path("project"),
             files=(Path(r"project/\outside.md"),),
+        )
+
+
+def test_initialized_project_rejects_embedded_nul_characters() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=Path("pro\x00ject"), files=())
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=(Path("project/a\x00.md"),),
         )

@@ -1040,7 +1040,10 @@ def _require_output_path(value: object, *, field_name: str) -> Path:
         raw = os.fspath(cast(os.PathLike[str], value))
         if issubclass(type(raw), bytes):
             raise EvaluationError(message)
-        path = Path(str.__str__(raw))
+        plain = str.__str__(raw)
+        if "\x00" in plain:
+            raise EvaluationError(message)
+        path = Path(plain)
         parts = path.parts
     except EvaluationError:
         raise
