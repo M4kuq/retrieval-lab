@@ -1031,12 +1031,16 @@ def _require_output_path(value: object, *, field_name: str) -> Path:
     try:
         if not issubclass(type(value), os.PathLike):
             raise EvaluationError(message)
-        path = Path(cast(os.PathLike[str], value))
+        raw = os.fspath(cast(os.PathLike[str], value))
+        if issubclass(type(raw), bytes):
+            raise EvaluationError(message)
+        path = Path(str.__str__(raw))
+        parts = path.parts
     except EvaluationError:
         raise
     except Exception as exc:
         raise EvaluationError(message) from exc
-    if ".." in path.parts:
+    if ".." in parts:
         raise EvaluationError(message)
     return path
 

@@ -1549,3 +1549,42 @@ def test_initialized_project_rejects_an_unhashable_metaclass_target(
             target=tmp_path / "project",
             files=(_InvalidTarget(),),
         )
+
+
+class _SneakyStr(str):
+    def split(self, *args: object) -> list[str]:
+        return ["p", "../outside"]
+
+
+class _SneakyPath:
+    def __fspath__(self) -> str:
+        return _SneakyStr("p/../outside")
+
+
+class _ExplodingStr(str):
+    def __bool__(self) -> bool:
+        raise RuntimeError("broken path")
+
+
+class _ExplodingPath:
+    def __fspath__(self) -> str:
+        return _ExplodingStr("p")
+
+
+def test_initialized_project_normalizes_path_like_strings_before_parsing(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=Path("p"), files=(_SneakyPath(),))
+
+    # Normalizing through the plain string value defuses the exploding
+    # subclass: the stored target is the plain path it names.
+    exploded = InitializedProject(target=_ExplodingPath(), files=())
+    assert exploded.target == Path("p")
+    assert type(exploded.target) is type(Path("p"))
+
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_ExplodingPath(),),
+        )
