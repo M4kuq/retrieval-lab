@@ -416,6 +416,24 @@ def test_inspection_issue_rejects_case_insensitive_code_subclass() -> None:
         )
 
 
+class _SelfStrSubclass(str):
+    __hash__ = str.__hash__
+
+    def __str__(self) -> str:
+        return self
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+
+def test_inspection_issue_rejects_self_str_code_subclass() -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(
+            code=_SelfStrSubclass("bogus"),  # type: ignore[arg-type]
+            message="m",
+        )
+
+
 def test_inspection_issue_normalizes_raising_eq_code_subclass() -> None:
     issue = DatasetInspectionIssue(
         code=_RaisingEqStr("duplicate_query_text"),  # type: ignore[arg-type]

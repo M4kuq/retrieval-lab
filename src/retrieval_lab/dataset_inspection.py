@@ -47,7 +47,7 @@ class DatasetInspectionIssue:
         if not isinstance(self.code, str):
             raise DatasetValidationError(code_message)
         try:
-            code = str(self.code)
+            code = str.__str__(self.code)
         except Exception as exc:
             raise DatasetValidationError(code_message) from exc
         if code not in _INSPECTION_CODES:
