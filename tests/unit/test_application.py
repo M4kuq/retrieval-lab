@@ -971,13 +971,6 @@ def test_reject_symlink_components_rejects_a_symlink_above_the_stop(
         )
 
 
-def _oversized_cutoff() -> int:
-    limit = sys.get_int_max_str_digits()
-    if limit == 0:
-        pytest.skip("interpreter int-to-string digit limit is disabled")
-    return 10 ** (limit + 10)
-
-
 def _valid_query_evidence(**overrides: object) -> QueryEvidence:
     values: dict[str, object] = {
         "retriever": "keyword",
@@ -1055,7 +1048,9 @@ def test_query_evidence_normalizes_sequence_inputs() -> None:
         {"retrieved_ids_by_cutoff": bytearray()},
         {"retrieved_ids_by_cutoff": ((-1, ("doc-1",)),)},
         {"retrieved_ids_by_cutoff": ((0, ("doc-1",)),)},
-        {"retrieved_ids_by_cutoff": ((_oversized_cutoff(), ("doc-1",)),)},
+        {"metrics": {}},
+        {"metrics": ({"ndcg@3": 0.5},)},
+        {"retrieved_ids_by_cutoff": ((1.0, ("doc-1",)),)},
         {"retrieved_ids_by_cutoff": ((True, ("doc-1",)),)},
         {"retrieved_ids_by_cutoff": ((3, ("doc-1", "doc-1")),)},
         {"retrieved_ids_by_cutoff": ((3, ("doc-1",)), (3, ("doc-1",)))},
@@ -1131,3 +1126,14 @@ def test_query_evidence_rejects_short_pairs() -> None:
         _valid_query_evidence(metrics=((("ndcg@3",),)))
     with pytest.raises(EvaluationError):
         _valid_query_evidence(retrieved_ids_by_cutoff=(((),)))
+
+
+def test_query_evidence_rejects_a_cutoff_beyond_the_int_str_digit_limit() -> None:
+    limit = sys.get_int_max_str_digits()
+    if limit == 0:
+        pytest.skip("interpreter int-to-string digit limit is disabled")
+
+    with pytest.raises(EvaluationError):
+        _valid_query_evidence(
+            retrieved_ids_by_cutoff=((10 ** (limit + 10), ("doc-1",)),)
+        )
