@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
+import weakref
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -325,7 +326,9 @@ def _require_issues(
     items: list[DatasetInspectionIssue] = []
     try:
         for index, item in enumerate(values):
-            if not isinstance(item, DatasetInspectionIssue):
+            if isinstance(item, weakref.ProxyTypes) or not isinstance(
+                item, DatasetInspectionIssue
+            ):
                 raise DatasetValidationError(
                     f"DatasetInspectionReport.issues[{index}] must be a "
                     "DatasetInspectionIssue instance"

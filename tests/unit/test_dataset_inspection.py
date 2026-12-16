@@ -501,7 +501,9 @@ def _malformed_unicode_array() -> object:
 
     values = array.array("u")
     if values.itemsize == 2:
-        values.frombytes(b"\x00\xd8")
+        import sys
+
+        values.frombytes((0xD800).to_bytes(2, sys.byteorder))
     else:
         values.frombytes(b"\xff" * 4)
     return values
@@ -523,6 +525,20 @@ def test_inspection_report_rejects_malformed_unicode_array_issues() -> None:
             unique_relevance_id_count=1,
             max_relevance_share=0.5,
             issues=_malformed_unicode_array(),  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_rejects_weakref_proxy_issues() -> None:
+    import weakref
+
+    issue = DatasetInspectionIssue(code="duplicate_query_text", message="m")
+
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=(weakref.proxy(issue),),
         )
 
 
