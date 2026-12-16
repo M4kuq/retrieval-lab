@@ -1,6 +1,7 @@
 import pytest
 
 from retrieval_lab import (
+    DatasetInspectionIssue,
     DatasetInspectionReport,
     Document,
     EvaluationDataset,
@@ -279,3 +280,128 @@ def test_inspect_dataset_validates_supplied_corpus_ids() -> None:
 
     with pytest.raises(DatasetValidationError, match="missing"):
         inspect_dataset(dataset, documents=[Document("doc-1", "text")])
+
+
+def test_inspection_issue_direct_construction_round_trips_to_dict() -> None:
+    issue = DatasetInspectionIssue(
+        code="duplicate_query_text",
+        message="duplicates found",
+        query_ids=["q-1", "q-2"],
+        relevance_ids=["doc-1"],
+    )
+    report = DatasetInspectionReport(
+        query_count=2,
+        unique_relevance_id_count=3,
+        max_relevance_share=1,
+        issues=[issue],
+    )
+
+    assert issue.query_ids == ("q-1", "q-2")
+    assert issue.relevance_ids == ("doc-1",)
+    assert report.issues == (issue,)
+    assert report.max_relevance_share == 1.0
+    assert report.to_dict() == {
+        "query_count": 2,
+        "unique_relevance_id_count": 3,
+        "max_relevance_share": 1.0,
+        "issues": [
+            {
+                "code": "duplicate_query_text",
+                "message": "duplicates found",
+                "query_ids": ["q-1", "q-2"],
+                "relevance_ids": ["doc-1"],
+            }
+        ],
+    }
+
+
+def test_inspection_issue_rejects_bogus_code() -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(code="bogus", message="m")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("message", ["", "   ", "\ud800bad", 123, None])
+def test_inspection_issue_rejects_invalid_message(message: object) -> None:
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message=message,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"query_ids": "q1"},
+        {"query_ids": ("\ud800bad",)},
+        {"query_ids": ("",)},
+        {"query_ids": (123,)},
+        {"query_ids": 123},
+        {"relevance_ids": "doc-1"},
+        {"relevance_ids": ("\ud800bad",)},
+        {"relevance_ids": ("  ",)},
+    ],
+)
+def test_inspection_issue_rejects_invalid_id_sequences(
+    kwargs: dict[str, object],
+) -> None:
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            **kwargs,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"query_count": -1},
+        {"query_count": True},
+        {"query_count": 1.5},
+        {"unique_relevance_id_count": -2},
+        {"unique_relevance_id_count": False},
+        {"max_relevance_share": float("nan")},
+        {"max_relevance_share": float("inf")},
+        {"max_relevance_share": -0.1},
+        {"max_relevance_share": 99.0},
+        {"max_relevance_share": True},
+        {"max_relevance_share": "0.5"},
+    ],
+)
+def test_inspection_report_rejects_invalid_fields(
+    kwargs: dict[str, object],
+) -> None:
+    base: dict[str, object] = {
+        "query_count": 1,
+        "unique_relevance_id_count": 1,
+        "max_relevance_share": 0.5,
+        "issues": (),
+    }
+    base.update(kwargs)
+
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionReport(**base)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("issues", ["x", ("x",), (None,), 123])
+def test_inspection_report_rejects_non_issue_elements(issues: object) -> None:
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=issues,  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_allows_more_relevance_ids_than_queries() -> None:
+    report = DatasetInspectionReport(
+        query_count=1,
+        unique_relevance_id_count=5,
+        max_relevance_share=0.0,
+        issues=(),
+    )
+
+    assert report.unique_relevance_id_count == 5
+    assert not report.has_issues
