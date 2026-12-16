@@ -1618,7 +1618,7 @@ def test_initialized_project_rejects_strings_disguised_as_paths(
     with pytest.raises(EvaluationError):
         InitializedProject(
             target=tmp_path / "project",
-            files=(_DisguisedPath("project/file.md"),),
+            files=(_DisguisedPath(str(tmp_path / "project" / "file.md")),),
         )
     with pytest.raises(EvaluationError):
         InitializedProject(target=_DisguisedPath("project"), files=())
