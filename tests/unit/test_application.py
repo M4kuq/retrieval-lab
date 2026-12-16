@@ -23,7 +23,11 @@ from retrieval_lab.application import (
     validate_config_inputs,
 )
 from retrieval_lab.comparison import MetricDelta
-from retrieval_lab.domain.results import EvaluationResult
+from retrieval_lab.domain.results import (
+    EvaluationResult,
+    QueryEvaluation,
+    RetrieverMetrics,
+)
 from retrieval_lab.evaluation.engine import content_hash
 from retrieval_lab.exceptions import (
     ConfigurationError,
@@ -1697,3 +1701,101 @@ def test_initialized_project_rejects_embedded_nul_characters() -> None:
 def test_initialized_project_rejects_a_rooted_windows_relative_name() -> None:
     with pytest.raises(EvaluationError):
         InitializedProject(target=Path("C:"), files=(Path("C:/outside.md"),))
+
+
+def _valid_evaluation_result() -> EvaluationResult:
+    return EvaluationResult(
+        run_id="run-1",
+        metrics={"keyword": RetrieverMetrics({1: {"recall": 1.0}})},
+        query_results={
+            "keyword": (
+                QueryEvaluation(
+                    query_id="q1",
+                    retrieved_ids=("doc-1",),
+                    metrics_by_cutoff={1: {"recall": 1.0}},
+                ),
+            )
+        },
+        manifest={},
+    )
+
+
+def _valid_experiment_output(**overrides: object) -> ExperimentOutput:
+    values: dict[str, object] = {
+        "result": _valid_evaluation_result(),
+        "formats": ("json", "csv"),
+        "paths": (Path("reports/result.json"), Path("reports/summary.csv")),
+    }
+    values.update(overrides)
+    return ExperimentOutput(**values)  # type: ignore[arg-type]
+
+
+def test_experiment_output_direct_construction_round_trips() -> None:
+    output = _valid_experiment_output(
+        formats=["json", "html"],
+        paths=[_PathLike("reports/result.json"), Path("reports/report.html")],
+    )
+
+    assert output.formats == ("json", "html")
+    assert output.paths == (Path("reports/result.json"), Path("reports/report.html"))
+    assert all(type(path) is type(Path("reports")) for path in output.paths)
+    assert output.to_dict() == {
+        "command": "run",
+        "files": ["result.json", "report.html"],
+        "formats": ["json", "html"],
+        "run_id": "run-1",
+    }
+    assert json.loads(output.to_json()) == output.to_dict()
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"result": object()},
+        {"result": None},
+        {"result": "result"},
+        {"formats": ("bogus",)},
+        {"formats": ("json", 3)},
+        {"formats": ("json", "")},
+        {"formats": ("json", "\ud800")},
+        {"formats": "json"},
+        {"formats": None},
+        {"paths": ("reports/result.json",)},
+        {"paths": (3,)},
+        {"paths": (None,)},
+        {"paths": "reports/result.json"},
+        {"paths": None},
+    ],
+)
+def test_experiment_output_rejects_invalid_direct_construction(
+    overrides: dict[str, object],
+) -> None:
+    with pytest.raises(EvaluationError):
+        _valid_experiment_output(**overrides)
+
+
+class _BytesPathLike(os.PathLike):  # type: ignore[type-arg]
+    def __fspath__(self) -> bytes:
+        return b"reports/result.json"
+
+
+class _ExplodingPathLike(os.PathLike):  # type: ignore[type-arg]
+    def __fspath__(self) -> str:
+        raise RuntimeError("broken path")
+
+
+class _ExplodingFormats(list):  # type: ignore[type-arg]
+    def __iter__(self):  # type: ignore[no-untyped-def]
+        raise RuntimeError("broken formats")
+
+
+def test_experiment_output_rejects_broken_path_values() -> None:
+    with pytest.raises(EvaluationError):
+        _valid_experiment_output(paths=(_BytesPathLike(),))
+    with pytest.raises(EvaluationError):
+        _valid_experiment_output(paths=(_ExplodingPathLike(),))
+
+
+def test_experiment_output_rejects_a_broken_formats_container() -> None:
+    with pytest.raises(EvaluationError):
+        _valid_experiment_output(formats=_ExplodingFormats(["json"]))

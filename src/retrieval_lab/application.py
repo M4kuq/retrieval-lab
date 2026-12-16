@@ -190,6 +190,24 @@ class ExperimentOutput:
     formats: tuple[str, ...]
     paths: tuple[Path, ...]
 
+    def __post_init__(self) -> None:
+        if not issubclass(type(self.result), EvaluationResult):
+            raise EvaluationError("ExperimentOutput.result must be an EvaluationResult")
+        object.__setattr__(
+            self,
+            "formats",
+            _require_output_choices(
+                self.formats,
+                field_name="ExperimentOutput.formats",
+                allowed=tuple(sorted(_SUPPORTED_FORMATS)),
+            ),
+        )
+        object.__setattr__(
+            self,
+            "paths",
+            _require_output_path_tuple(self.paths, field_name="ExperimentOutput.paths"),
+        )
+
     def to_dict(self) -> dict[str, JSONValue]:
         """Return deterministic machine-readable run data.
 
@@ -1089,6 +1107,54 @@ def _require_output_paths(
         ):
             raise EvaluationError(f"{field_name} must be within the target directory")
     return tuple(paths)
+
+
+def _require_output_path_tuple(values: object, *, field_name: str) -> tuple[Path, ...]:
+    message = f"{field_name} must be a sequence of paths"
+    paths: list[Path] = []
+    try:
+        if issubclass(
+            type(values), (str, bytes, bytearray, memoryview)
+        ) or not issubclass(type(values), Sequence):
+            raise EvaluationError(message)
+        for index, value in enumerate(cast(Sequence[object], values)):
+            item_name = f"{field_name}[{index}]"
+            item_message = f"{item_name} must be a path"
+            if issubclass(type(value), (str, bytes, bytearray)) or not issubclass(
+                type(value), os.PathLike
+            ):
+                raise EvaluationError(item_message)
+            raw = os.fspath(cast(os.PathLike[str], value))
+            if issubclass(type(raw), bytes):
+                raise EvaluationError(item_message)
+            paths.append(Path(str.__str__(raw)))
+    except EvaluationError:
+        raise
+    except Exception as exc:
+        raise EvaluationError(message) from exc
+    return tuple(paths)
+
+
+def _require_output_choices(
+    values: object, *, field_name: str, allowed: tuple[str, ...]
+) -> tuple[str, ...]:
+    message = f"{field_name} must be a sequence of strings"
+    try:
+        if issubclass(
+            type(values), (str, bytes, bytearray, memoryview)
+        ) or not issubclass(type(values), Sequence):
+            raise EvaluationError(message)
+        items = [
+            _require_output_choice(
+                value, field_name=f"{field_name}[{index}]", allowed=allowed
+            )
+            for index, value in enumerate(cast(Sequence[object], values))
+        ]
+    except EvaluationError:
+        raise
+    except Exception as exc:
+        raise EvaluationError(message) from exc
+    return tuple(items)
 
 
 def _require_output_text(value: object, *, field_name: str) -> str:
