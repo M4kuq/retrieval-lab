@@ -1806,3 +1806,67 @@ def test_experiment_output_preserves_paths_with_parent_components() -> None:
 
     assert output.paths == (Path("out/../reports/result.json"),)
     assert output.to_dict()["files"] == ["result.json"]
+
+
+def _valid_inspection_output(**overrides: object) -> InspectionOutput:
+    values: dict[str, object] = {
+        "result": _valid_evaluation_result(),
+        "query_id": "q1",
+        "evidence": (_valid_query_evidence(),),
+    }
+    values.update(overrides)
+    return InspectionOutput(**values)  # type: ignore[arg-type]
+
+
+def test_inspection_output_direct_construction_round_trips() -> None:
+    output = _valid_inspection_output(evidence=[_valid_query_evidence()])
+
+    assert isinstance(output.evidence, tuple)
+    payload = output.to_dict()
+    assert payload["run_id"] == "run-1"
+    query = payload["query"]
+    assert isinstance(query, dict)
+    assert query["query_id"] == "q1"
+    assert query["evidence"] == [_valid_query_evidence().to_dict()]
+    assert json.loads(output.to_json()) == payload
+
+
+def test_inspection_output_accepts_a_missing_query_id() -> None:
+    output = _valid_inspection_output(query_id=None, evidence=())
+
+    assert output.query_id is None
+    assert "query" not in output.to_dict()
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"result": object()},
+        {"result": None},
+        {"query_id": ""},
+        {"query_id": "  "},
+        {"query_id": "\ud800"},
+        {"query_id": 3},
+        {"query_id": b"q1"},
+        {"evidence": ("x",)},
+        {"evidence": (object(),)},
+        {"evidence": (_valid_query_evidence(), "x")},
+        {"evidence": "x"},
+        {"evidence": None},
+    ],
+)
+def test_inspection_output_rejects_invalid_direct_construction(
+    overrides: dict[str, object],
+) -> None:
+    with pytest.raises(EvaluationError):
+        _valid_inspection_output(**overrides)
+
+
+class _ExplodingEvidence(list):  # type: ignore[type-arg]
+    def __iter__(self):  # type: ignore[no-untyped-def]
+        raise RuntimeError("broken evidence")
+
+
+def test_inspection_output_rejects_a_broken_evidence_container() -> None:
+    with pytest.raises(EvaluationError):
+        _valid_inspection_output(evidence=_ExplodingEvidence([_valid_query_evidence()]))
