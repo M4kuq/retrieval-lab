@@ -1314,3 +1314,11 @@ def test_comparison_row_normalizes_choice_values_before_matching() -> None:
         _valid_comparison_row(classification=_AlwaysEqual("bogus"))
     with pytest.raises(EvaluationError):
         _valid_comparison_row(relative_status=_AlwaysEqual("bogus"))
+
+
+def test_comparison_row_stores_choice_values_as_plain_strings() -> None:
+    row = _valid_comparison_row(classification=_AlwaysEqual("improved"))
+
+    assert type(row.classification) is str
+    assert row.classification == "improved"
+    assert row.classification != "regressed"
