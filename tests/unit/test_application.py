@@ -1276,3 +1276,41 @@ def test_comparison_row_rejects_invalid_direct_construction(
 ) -> None:
     with pytest.raises(EvaluationError):
         _valid_comparison_row(**overrides)
+
+
+def test_comparison_row_accepts_baseline_zero_and_regressed() -> None:
+    row = _valid_comparison_row(
+        baseline=0.0,
+        candidate=0.6,
+        absolute_delta=0.6,
+        relative_delta=None,
+        relative_status="baseline_zero",
+        direction="lower_is_better",
+        classification="regressed",
+    )
+
+    assert row.relative_status == "baseline_zero"
+    assert row.classification == "regressed"
+
+
+def test_comparison_row_rejects_an_oversized_cutoff() -> None:
+    limit = sys.get_int_max_str_digits()
+    if limit == 0:
+        pytest.skip("interpreter int-to-string digit limit is disabled")
+
+    with pytest.raises(EvaluationError):
+        _valid_comparison_row(cutoff=10 ** (limit + 10))
+
+
+class _AlwaysEqual(str):
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    __hash__ = str.__hash__
+
+
+def test_comparison_row_normalizes_choice_values_before_matching() -> None:
+    with pytest.raises(EvaluationError):
+        _valid_comparison_row(classification=_AlwaysEqual("bogus"))
+    with pytest.raises(EvaluationError):
+        _valid_comparison_row(relative_status=_AlwaysEqual("bogus"))

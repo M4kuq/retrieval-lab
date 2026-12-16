@@ -257,7 +257,6 @@ class QueryEvidence:
                     field_name=(
                         f"QueryEvidence.retrieved_ids_by_cutoff[{index}] cutoff"
                     ),
-                    stringifiable=True,
                 ),
                 _require_output_text_tuple(
                     raw_ids,
@@ -386,7 +385,8 @@ class ComparisonRow:
                 self,
                 "cutoff",
                 _require_output_positive_int(
-                    self.cutoff, field_name="ComparisonRow.cutoff"
+                    self.cutoff,
+                    field_name="ComparisonRow.cutoff",
                 ),
             )
         for field_name in ("baseline", "candidate", "absolute_delta"):
@@ -1065,20 +1065,17 @@ def _validate_output_pairs(
     return tuple(pairs)
 
 
-def _require_output_positive_int(
-    value: object, *, field_name: str, stringifiable: bool = False
-) -> int:
+def _require_output_positive_int(value: object, *, field_name: str) -> int:
     message = f"{field_name} must be a positive integer"
     if issubclass(type(value), bool) or not issubclass(type(value), int):
         raise EvaluationError(message)
     plain = int.__add__(cast(int, value), 0)
     if plain <= 0:
         raise EvaluationError(message)
-    if stringifiable:
-        try:
-            str(plain)
-        except (OverflowError, ValueError) as exc:
-            raise EvaluationError(message) from exc
+    try:
+        str(plain)
+    except (OverflowError, ValueError) as exc:
+        raise EvaluationError(message) from exc
     return plain
 
 
