@@ -1081,8 +1081,9 @@ def _require_output_paths(
                 f"{field_name} must be within the target directory"
             ) from exc
         serialized = relative.as_posix()
+        first_part = relative.parts[0] if relative.parts else ""
         if (
-            _WINDOWS_DRIVE_PREFIX.match(serialized)
+            _WINDOWS_DRIVE_PREFIX.match(first_part)
             or serialized.startswith("/")
             or "\\" in serialized
         ):
