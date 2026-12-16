@@ -1,4 +1,5 @@
 import math
+import re
 from collections.abc import Sequence
 
 import pytest
@@ -11,7 +12,7 @@ from retrieval_lab import (
     compare_retrievers_for_query,
     retrieval_metric_explanations,
 )
-from retrieval_lab.demo import DemoSearchHit
+from retrieval_lab.demo import DemoRetrieverView, DemoSearchHit
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
 
 
@@ -257,6 +258,196 @@ def test_compare_rejects_duplicate_chunk_ids() -> None:
             top_k=2,
             clock=SequenceClock(1.0, 1.0),
         )
+
+
+def _hit(**overrides: object) -> DemoSearchHit:
+    values: dict[str, object] = {
+        "document_id": "doc-1",
+        "chunk_id": "chunk-1",
+        "text": "text",
+        "score": 1.0,
+        "rank": 1,
+        "metadata": {"category": "demo"},
+    }
+    values.update(overrides)
+    return DemoSearchHit(**values)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("field", ["document_id", "chunk_id", "text"])
+def test_demo_search_hit_rejects_unencodable_string_fields(field: str) -> None:
+    message = f"DemoSearchHit.{field} contains text that cannot be encoded as UTF-8"
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        _hit(**{field: "\ud800bad"})
+
+
+@pytest.mark.parametrize("field", ["document_id", "chunk_id", "text"])
+@pytest.mark.parametrize("value", ["", "   ", None, 1])
+def test_demo_search_hit_rejects_empty_or_non_string_fields(
+    field: str, value: object
+) -> None:
+    message = f"DemoSearchHit.{field} must be a non-empty string"
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        _hit(**{field: value})
+
+
+def test_demo_search_hit_accepts_non_ascii_text() -> None:
+    hit = _hit(document_id="文書-1", chunk_id="断片-1", text="日本語のテキスト")
+
+    assert hit.document_id == "文書-1"
+    assert hit.text == "日本語のテキスト"
+
+
+@pytest.mark.parametrize("score", [math.nan, math.inf, -math.inf, "1.0", True, None])
+def test_demo_search_hit_rejects_non_finite_score(score: object) -> None:
+    with pytest.raises(EvaluationError, match="score must be a finite number"):
+        _hit(score=score)
+
+
+@pytest.mark.parametrize("rank", [0, -1, True, 1.5, "1"])
+def test_demo_search_hit_rejects_non_positive_rank(rank: object) -> None:
+    with pytest.raises(EvaluationError, match="rank must be a positive integer"):
+        _hit(rank=rank)
+
+
+def test_demo_search_hit_rejects_unencodable_metadata_value() -> None:
+    with pytest.raises(EvaluationError, match="cannot be encoded as UTF-8"):
+        _hit(metadata={"category": "\ud800bad"})
+
+
+def test_demo_search_hit_rejects_unencodable_metadata_key() -> None:
+    with pytest.raises(EvaluationError, match="cannot be encoded as UTF-8"):
+        _hit(metadata={"\ud800bad": "demo"})
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [{"score": math.nan}, {"score": math.inf}, {"nested": ["\ud800bad"]}],
+)
+def test_demo_search_hit_rejects_invalid_metadata_values(
+    metadata: dict[str, object],
+) -> None:
+    with pytest.raises(EvaluationError, match="metadata"):
+        _hit(metadata=metadata)
+
+
+def test_demo_search_hit_rejects_non_mapping_metadata() -> None:
+    with pytest.raises(EvaluationError, match="metadata must be a mapping"):
+        _hit(metadata=[("category", "demo")])
+
+
+def test_demo_search_hit_metadata_is_defensively_copied() -> None:
+    metadata = {"category": "before", "tags": ["a"]}
+    hit = _hit(metadata=metadata)
+    metadata["category"] = "after"
+    metadata["tags"].append("b")  # type: ignore[attr-defined]
+
+    assert hit.metadata == {"category": "before", "tags": ["a"]}
+    with pytest.raises(TypeError):
+        hit.metadata["category"] = "mutated"  # type: ignore[index]
+
+
+def test_demo_search_hit_from_result_normalizes_validated_result() -> None:
+    hit = DemoSearchHit.from_result(_result())
+
+    assert hit.document_id == "doc-1"
+    assert hit.chunk_id == "chunk-1"
+    assert hit.text == "text for chunk-1"
+    assert hit.score == 1.0
+    assert hit.rank == 1
+    assert hit.metadata == {"category": "demo"}
+
+
+def test_demo_retriever_view_rejects_unencodable_retriever() -> None:
+    message = (
+        "DemoRetrieverView.retriever contains text that cannot be encoded as UTF-8"
+    )
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        DemoRetrieverView(retriever="\ud800bad", latency_ms=1.0, results=())
+
+
+@pytest.mark.parametrize("retriever", ["", "   ", None, 1])
+def test_demo_retriever_view_rejects_empty_retriever(retriever: object) -> None:
+    with pytest.raises(EvaluationError, match="retriever must be a non-empty string"):
+        DemoRetrieverView(
+            retriever=retriever,  # type: ignore[arg-type]
+            latency_ms=1.0,
+            results=(),
+        )
+
+
+@pytest.mark.parametrize("latency_ms", [math.nan, math.inf, -math.inf, -1.0, "1.0"])
+def test_demo_retriever_view_rejects_invalid_latency(latency_ms: object) -> None:
+    with pytest.raises(EvaluationError, match="latency_ms must be finite and >= 0"):
+        DemoRetrieverView(
+            retriever="stub",
+            latency_ms=latency_ms,  # type: ignore[arg-type]
+            results=(),
+        )
+
+
+def test_demo_retriever_view_normalizes_results_sequence() -> None:
+    view = DemoRetrieverView(retriever="stub", latency_ms=1, results=[_hit()])  # type: ignore[arg-type]
+
+    assert view.latency_ms == 1.0
+    assert isinstance(view.results, tuple)
+    assert view.results[0].chunk_id == "chunk-1"
+
+
+@pytest.mark.parametrize("results", ["hit", 42, None])
+def test_demo_retriever_view_rejects_non_sequence_results(results: object) -> None:
+    with pytest.raises(EvaluationError, match="results must be a sequence"):
+        DemoRetrieverView(
+            retriever="stub",
+            latency_ms=1.0,
+            results=results,  # type: ignore[arg-type]
+        )
+
+
+def test_demo_retriever_view_rejects_non_hit_results() -> None:
+    with pytest.raises(EvaluationError, match=r"results\[0\] must be a DemoSearchHit"):
+        DemoRetrieverView(
+            retriever="stub",
+            latency_ms=1.0,
+            results=(object(),),  # type: ignore[arg-type]
+        )
+
+
+def test_demo_comparison_rejects_unencodable_query() -> None:
+    message = "query contains text that cannot be encoded as UTF-8"
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        DemoComparison(query="\ud800bad", top_k=5, views=())
+
+
+@pytest.mark.parametrize("query", ["", "   ", None, 1])
+def test_demo_comparison_rejects_empty_query(query: object) -> None:
+    with pytest.raises(EvaluationError, match=r"^query must be a non-empty string$"):
+        DemoComparison(query=query, top_k=5, views=())  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("top_k", [0, -1, True, 1.5, "5"])
+def test_demo_comparison_rejects_non_positive_top_k(top_k: object) -> None:
+    with pytest.raises(EvaluationError, match="top_k must be a positive integer"):
+        DemoComparison(query="query", top_k=top_k, views=())  # type: ignore[arg-type]
+
+
+def test_demo_comparison_normalizes_views_sequence() -> None:
+    view = DemoRetrieverView(retriever="stub", latency_ms=1.0, results=())
+    comparison = DemoComparison(query="query", top_k=5, views=[view])  # type: ignore[arg-type]
+
+    assert isinstance(comparison.views, tuple)
+    assert comparison.views[0].retriever == "stub"
+
+
+def test_demo_comparison_rejects_non_view_items() -> None:
+    message = r"views\[0\] must be a DemoRetrieverView"
+    with pytest.raises(EvaluationError, match=message):
+        DemoComparison(query="query", top_k=5, views=(object(),))  # type: ignore[arg-type]
+
+
+def test_demo_comparison_accepts_non_ascii_query() -> None:
+    comparison = DemoComparison(query="日本語の質問", top_k=5, views=())
+
+    assert comparison.query == "日本語の質問"
 
 
 def test_metric_explanations_cover_public_retrieval_metrics() -> None:
