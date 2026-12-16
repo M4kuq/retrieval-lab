@@ -500,7 +500,10 @@ def _malformed_unicode_array() -> object:
     import array
 
     values = array.array("u")
-    values.frombytes(b"\xff" * 4)
+    if values.itemsize == 2:
+        values.frombytes(b"\x00\xd8")
+    else:
+        values.frombytes(b"\xff" * 4)
     return values
 
 
