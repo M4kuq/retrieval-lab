@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -101,15 +102,11 @@ def test_initialized_project_serializes_deterministic_json(tmp_path: Path) -> No
 def test_initialized_project_rejects_files_outside_the_target(
     tmp_path: Path,
 ) -> None:
-    project = InitializedProject(
-        target=tmp_path / "project",
-        files=(tmp_path / "elsewhere" / "file.md",),
-    )
-
     with pytest.raises(EvaluationError):
-        project.to_dict()
-    with pytest.raises(EvaluationError):
-        project.to_json()
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(tmp_path / "elsewhere" / "file.md",),
+        )
 
 
 def test_initialize_preserves_existing_and_unrelated_files(tmp_path: Path) -> None:
@@ -1415,3 +1412,98 @@ def test_validation_result_normalizes_int_subclass_counts(
     assert type(result.document_count) is int
     assert type(result.query_count) is int
     assert (result.document_count, result.query_count) == (2, 3)
+
+
+class _PathLike(os.PathLike):  # type: ignore[type-arg]
+    def __init__(self, raw: str) -> None:
+        self._raw = raw
+
+    def __fspath__(self) -> str:
+        return self._raw
+
+
+def test_initialized_project_direct_construction_round_trips(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "project"
+    project = InitializedProject(
+        target=_PathLike(str(target)),
+        files=[_PathLike(str(target / "a.md")), target / "b.md"],
+    )
+
+    assert type(project.target) is type(target)
+    assert project.target == target
+    assert project.files == (target / "a.md", target / "b.md")
+    assert project.to_dict() == {"command": "init", "files": ["a.md", "b.md"]}
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"target": "notapath"},
+        {"target": 3},
+        {"target": None},
+        {"files": "notatuple"},
+        {"files": bytearray()},
+        {"files": None},
+        {"files": ("a.md",)},
+        {"files": (3,)},
+        {"files": (Path("/etc/passwd"),)},
+    ],
+)
+def test_initialized_project_rejects_invalid_direct_construction(
+    tmp_path: Path, overrides: dict[str, object]
+) -> None:
+    values: dict[str, object] = {
+        "target": tmp_path / "project",
+        "files": (tmp_path / "project" / "a.md",),
+    }
+    values.update(overrides)
+
+    with pytest.raises(EvaluationError):
+        InitializedProject(**values)  # type: ignore[arg-type]
+
+
+def test_initialized_project_rejects_relative_files_for_an_absolute_target(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(Path("relative.md"),),
+        )
+
+
+class _BrokenPathLike(os.PathLike):  # type: ignore[type-arg]
+    def __fspath__(self) -> str:
+        raise RuntimeError("no path available")
+
+
+def test_initialized_project_rejects_a_path_like_that_cannot_be_read(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=_BrokenPathLike(), files=())
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_BrokenPathLike(),),
+        )
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=_ExplodingSequence([tmp_path / "project" / "a.md"]),
+        )
+
+
+def test_initialized_project_serialization_still_rejects_tampered_files(
+    tmp_path: Path,
+) -> None:
+    project = InitializedProject(
+        target=tmp_path / "project",
+        files=(tmp_path / "project" / "a.md",),
+    )
+    object.__setattr__(project, "files", (tmp_path / "elsewhere" / "file.md",))
+
+    with pytest.raises(EvaluationError):
+        project.to_dict()
