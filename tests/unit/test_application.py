@@ -1137,3 +1137,15 @@ def test_query_evidence_rejects_a_cutoff_beyond_the_int_str_digit_limit() -> Non
         _valid_query_evidence(
             retrieved_ids_by_cutoff=((10 ** (limit + 10), ("doc-1",)),)
         )
+
+
+def test_query_evidence_normalizes_int_numbers_like_query_evaluation() -> None:
+    evidence = _valid_query_evidence(
+        metrics=(("count", 2**53 + 1),),
+        search_latency_ms=2**53 + 1,
+    )
+
+    # QueryEvaluation normalizes through the shared finite/ranged float
+    # helpers, so integer inputs become floats with the same rounding.
+    assert evidence.metrics == (("count", float(2**53 + 1)),)
+    assert evidence.search_latency_ms == float(2**53 + 1)
