@@ -23,7 +23,6 @@ from retrieval_lab.domain._strict_json import reject_constant as _reject_constan
 from retrieval_lab.domain._validation import (
     normalize_json_mapping,
     require_non_empty_string,
-    require_non_negative_int,
 )
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.exceptions import DatasetValidationError
@@ -55,19 +54,13 @@ class DatasetDraftStatus:
         object.__setattr__(
             self,
             "query_count",
-            require_non_negative_int(
-                self.query_count,
-                field_name="DatasetDraftStatus.query_count",
-                error_type=DatasetValidationError,
-            ),
+            _require_count(self.query_count, field_name="query_count"),
         )
         object.__setattr__(
             self,
             "complete_query_count",
-            require_non_negative_int(
-                self.complete_query_count,
-                field_name="DatasetDraftStatus.complete_query_count",
-                error_type=DatasetValidationError,
+            _require_count(
+                self.complete_query_count, field_name="complete_query_count"
             ),
         )
         object.__setattr__(
@@ -159,6 +152,16 @@ class DatasetDraftStatus:
         )
 
 
+def _require_count(value: object, *, field_name: str) -> int:
+    message = f"DatasetDraftStatus.{field_name} must be a non-negative integer"
+    if issubclass(type(value), bool) or not issubclass(type(value), int):
+        raise DatasetValidationError(message)
+    plain = int.__add__(cast(int, value), 0)
+    if plain < 0:
+        raise DatasetValidationError(message)
+    return plain
+
+
 def _require_choice(value: object, *, field_name: str, allowed: tuple[str, ...]) -> str:
     message = f"DatasetDraftStatus.{field_name} must be one of {sorted(allowed)}"
     if not issubclass(type(value), str):
@@ -176,16 +179,21 @@ def _require_pending_query_ids(values: object) -> tuple[str, ...]:
             type(values), Sequence
         ):
             raise DatasetValidationError(message)
-        result = tuple(
-            str.__str__(
+        items: list[str] = []
+        for index, value in enumerate(cast(Sequence[object], values)):
+            if not issubclass(type(value), str):
+                raise DatasetValidationError(
+                    f"DatasetDraftStatus.pending_query_ids[{index}] must be "
+                    "a non-empty string"
+                )
+            items.append(
                 require_non_empty_string(
-                    value,
-                    field_name=(f"DatasetDraftStatus.pending_query_ids[{index}]"),
+                    str.__str__(cast(str, value)),
+                    field_name=f"DatasetDraftStatus.pending_query_ids[{index}]",
                     error_type=DatasetValidationError,
                 )
             )
-            for index, value in enumerate(cast(Sequence[object], values))
-        )
+        result = tuple(items)
     except DatasetValidationError:
         raise
     except Exception as exc:

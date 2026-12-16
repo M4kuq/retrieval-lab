@@ -389,3 +389,61 @@ def test_draft_status_rejects_malformed_unicode_array_pending() -> None:
 
     with pytest.raises(DatasetValidationError, match="pending_query_ids"):
         DatasetDraftStatus(**_status_kwargs(pending_query_ids=values))  # type: ignore[arg-type]
+
+
+class _EvilInt(int):
+    def __lt__(self, other: object) -> bool:
+        return False
+
+    def __add__(self, other: object) -> int:
+        return 999
+
+    def __int__(self) -> int:
+        return 999
+
+
+def test_draft_status_rejects_evil_int_subclass_counts() -> None:
+    with pytest.raises(DatasetValidationError, match="complete_query_count"):
+        DatasetDraftStatus(
+            **_status_kwargs(complete_query_count=_EvilInt(-2))  # type: ignore[arg-type]
+        )
+
+
+def test_draft_status_normalizes_genuine_int_subclass_counts() -> None:
+    class Count(int):
+        pass
+
+    status = DatasetDraftStatus(
+        **_status_kwargs(query_count=Count(2), complete_query_count=Count(1))  # type: ignore[arg-type]
+    )
+
+    assert type(status.query_count) is int
+    assert type(status.complete_query_count) is int
+
+
+def test_draft_status_rejects_class_spoofing_count() -> None:
+    from unittest.mock import Mock
+
+    spoofed = Mock(spec=int)
+
+    with pytest.raises(DatasetValidationError, match="query_count"):
+        DatasetDraftStatus(**_status_kwargs(query_count=spoofed))  # type: ignore[arg-type]
+
+
+class _EvilStr(str):
+    def strip(self, *args: object) -> str:
+        return "x"
+
+    def encode(self, *args: object, **kwargs: object) -> bytes:
+        return b"x"
+
+
+def test_draft_status_rejects_evil_str_subclass_pending_ids() -> None:
+    with pytest.raises(DatasetValidationError, match="pending_query_ids"):
+        DatasetDraftStatus(
+            **_status_kwargs(pending_query_ids=(_EvilStr("\ud800bad"),))  # type: ignore[arg-type]
+        )
+    with pytest.raises(DatasetValidationError, match="pending_query_ids"):
+        DatasetDraftStatus(
+            **_status_kwargs(pending_query_ids=(_EvilStr("   "),))  # type: ignore[arg-type]
+        )
