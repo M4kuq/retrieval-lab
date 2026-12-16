@@ -367,6 +367,28 @@ class InspectionOutput:
     query_id: str | None
     evidence: tuple[QueryEvidence, ...]
 
+    def __post_init__(self) -> None:
+        if not issubclass(type(self.result), EvaluationResult):
+            raise EvaluationError("InspectionOutput.result must be an EvaluationResult")
+        if self.query_id is not None:
+            object.__setattr__(
+                self,
+                "query_id",
+                _require_output_text(
+                    self.query_id, field_name="InspectionOutput.query_id"
+                ),
+            )
+        object.__setattr__(
+            self,
+            "evidence",
+            _require_output_records(
+                self.evidence,
+                field_name="InspectionOutput.evidence",
+                record_type=QueryEvidence,
+                record_name="QueryEvidence",
+            ),
+        )
+
     @property
     def gate_status(self) -> tuple[tuple[int, str, str, bool], ...]:
         """Return gate index, retriever, metric, and pass state."""
@@ -1155,6 +1177,34 @@ def _require_output_choices(
     except Exception as exc:
         raise EvaluationError(message) from exc
     return tuple(items)
+
+
+_RecordT = TypeVar("_RecordT")
+
+
+def _require_output_records(
+    values: object,
+    *,
+    field_name: str,
+    record_type: type[_RecordT],
+    record_name: str,
+) -> tuple[_RecordT, ...]:
+    message = f"{field_name} must be a sequence of {record_name} values"
+    records: list[_RecordT] = []
+    try:
+        if issubclass(
+            type(values), (str, bytes, bytearray, memoryview)
+        ) or not issubclass(type(values), Sequence):
+            raise EvaluationError(message)
+        for index, value in enumerate(cast(Sequence[object], values)):
+            if not issubclass(type(value), record_type):
+                raise EvaluationError(f"{field_name}[{index}] must be a {record_name}")
+            records.append(cast(_RecordT, value))
+    except EvaluationError:
+        raise
+    except Exception as exc:
+        raise EvaluationError(message) from exc
+    return tuple(records)
 
 
 def _require_output_text(value: object, *, field_name: str) -> str:
