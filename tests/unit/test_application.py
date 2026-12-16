@@ -1870,3 +1870,23 @@ class _ExplodingEvidence(list):  # type: ignore[type-arg]
 def test_inspection_output_rejects_a_broken_evidence_container() -> None:
     with pytest.raises(EvaluationError):
         _valid_inspection_output(evidence=_ExplodingEvidence([_valid_query_evidence()]))
+
+
+def test_inspection_output_rejects_empty_string_and_generator_evidence() -> None:
+    with pytest.raises(EvaluationError):
+        _valid_inspection_output(evidence="")
+    with pytest.raises(EvaluationError):
+        _valid_inspection_output(
+            evidence=(item for item in [_valid_query_evidence()])
+        )
+
+
+class _QueryId(str):
+    pass
+
+
+def test_inspection_output_normalizes_the_query_id_to_a_plain_string() -> None:
+    output = _valid_inspection_output(query_id=_QueryId("q1"))
+
+    assert type(output.query_id) is str
+    assert output.query_id == "q1"
