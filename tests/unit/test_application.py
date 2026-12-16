@@ -8,6 +8,7 @@ import pytest
 
 import retrieval_lab.application as application_module
 from retrieval_lab.application import (
+    ComparisonRow,
     ExperimentOutput,
     InitializedProject,
     InspectionOutput,
@@ -20,6 +21,7 @@ from retrieval_lab.application import (
     run_configured_experiment,
     validate_config_inputs,
 )
+from retrieval_lab.comparison import MetricDelta
 from retrieval_lab.domain.results import EvaluationResult
 from retrieval_lab.evaluation.engine import content_hash
 from retrieval_lab.exceptions import (
@@ -1168,3 +1170,155 @@ def test_query_evidence_accepts_boundary_values() -> None:
     without_latency = _valid_query_evidence(search_latency_ms=None)
     assert without_latency.search_latency_ms is None
     assert without_latency.to_dict()["search_latency_ms"] is None
+
+
+def _valid_comparison_row(**overrides: object) -> ComparisonRow:
+    values: dict[str, object] = {
+        "retriever": "keyword",
+        "metric": "ndcg",
+        "cutoff": 3,
+        "baseline": 0.4,
+        "candidate": 0.6,
+        "absolute_delta": 0.2,
+        "relative_delta": 0.5,
+        "relative_status": "defined",
+        "direction": "higher_is_better",
+        "classification": "improved",
+    }
+    values.update(overrides)
+    return ComparisonRow(**values)  # type: ignore[arg-type]
+
+
+def test_comparison_row_direct_construction_round_trips() -> None:
+    row = _valid_comparison_row()
+
+    assert row.to_dict() == {
+        "absolute_delta": 0.2,
+        "baseline": 0.4,
+        "candidate": 0.6,
+        "classification": "improved",
+        "cutoff": 3,
+        "direction": "higher_is_better",
+        "metric": "ndcg",
+        "relative_delta": 0.5,
+        "relative_status": "defined",
+        "retriever": "keyword",
+    }
+
+
+def test_comparison_row_accepts_none_cutoff_and_relative_delta() -> None:
+    row = _valid_comparison_row(
+        cutoff=None,
+        relative_delta=None,
+        relative_status="baseline_zero_both_zero",
+        classification="unchanged",
+        direction="lower_is_better",
+    )
+
+    assert row.cutoff is None
+    assert row.relative_delta is None
+    assert row.to_dict()["relative_status"] == "baseline_zero_both_zero"
+
+
+def test_comparison_row_from_delta_still_round_trips() -> None:
+    delta = MetricDelta(
+        retriever="keyword",
+        metric="ndcg",
+        cutoff=3,
+        baseline=0.4,
+        candidate=0.6,
+        absolute_delta=0.2,
+        relative_delta=0.5,
+        relative_status="defined",
+        classification="improved",
+        direction="higher_is_better",
+    )
+
+    row = ComparisonRow.from_delta(delta)
+
+    assert row.to_dict() == _valid_comparison_row().to_dict()
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"retriever": ""},
+        {"retriever": "\ud800bad"},
+        {"retriever": 3},
+        {"metric": ""},
+        {"metric": "\ud800"},
+        {"cutoff": -3},
+        {"cutoff": 0},
+        {"cutoff": True},
+        {"cutoff": 1.5},
+        {"cutoff": "3"},
+        {"baseline": float("nan")},
+        {"baseline": float("inf")},
+        {"baseline": "high"},
+        {"baseline": True},
+        {"candidate": float("nan")},
+        {"candidate": float("-inf")},
+        {"absolute_delta": float("nan")},
+        {"absolute_delta": 10**400},
+        {"relative_delta": float("nan")},
+        {"relative_delta": float("inf")},
+        {"relative_status": "bogus"},
+        {"relative_status": ""},
+        {"relative_status": None},
+        {"direction": "bogus"},
+        {"direction": "higher-is-better"},
+        {"classification": "bogus"},
+        {"classification": "improved "},
+    ],
+)
+def test_comparison_row_rejects_invalid_direct_construction(
+    overrides: dict[str, object],
+) -> None:
+    with pytest.raises(EvaluationError):
+        _valid_comparison_row(**overrides)
+
+
+def test_comparison_row_accepts_baseline_zero_and_regressed() -> None:
+    row = _valid_comparison_row(
+        baseline=0.0,
+        candidate=0.6,
+        absolute_delta=0.6,
+        relative_delta=None,
+        relative_status="baseline_zero",
+        direction="lower_is_better",
+        classification="regressed",
+    )
+
+    assert row.relative_status == "baseline_zero"
+    assert row.classification == "regressed"
+
+
+def test_comparison_row_rejects_an_oversized_cutoff() -> None:
+    limit = sys.get_int_max_str_digits()
+    if limit == 0:
+        pytest.skip("interpreter int-to-string digit limit is disabled")
+
+    with pytest.raises(EvaluationError):
+        _valid_comparison_row(cutoff=10 ** (limit + 10))
+
+
+class _AlwaysEqual(str):
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    __hash__ = str.__hash__
+
+
+def test_comparison_row_normalizes_choice_values_before_matching() -> None:
+    with pytest.raises(EvaluationError):
+        _valid_comparison_row(classification=_AlwaysEqual("bogus"))
+    with pytest.raises(EvaluationError):
+        _valid_comparison_row(relative_status=_AlwaysEqual("bogus"))
+
+
+def test_comparison_row_stores_choice_values_as_plain_strings() -> None:
+    row = _valid_comparison_row(classification=_AlwaysEqual("improved"))
+
+    assert type(row.classification) is str
+    assert row.classification == "improved"
+    assert row.classification != "regressed"
