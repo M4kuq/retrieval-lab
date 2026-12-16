@@ -1664,3 +1664,16 @@ def test_initialized_project_rejects_an_unordered_files_container(
             target=tmp_path / "project",
             files={tmp_path / "project" / "a.md"},
         )
+
+
+def test_initialized_project_rejects_backslash_path_forms() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=(Path(r"project/..\outside.md"),),
+        )
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=(Path(r"project/\outside.md"),),
+        )

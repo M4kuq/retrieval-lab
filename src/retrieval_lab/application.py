@@ -1078,8 +1078,10 @@ def _require_output_paths(
                 f"{field_name} must be within the target directory"
             ) from exc
         serialized = relative.as_posix()
-        if _WINDOWS_DRIVE_PREFIX.match(serialized) or serialized.startswith(
-            ("/", "\\")
+        if (
+            _WINDOWS_DRIVE_PREFIX.match(serialized)
+            or serialized.startswith("/")
+            or "\\" in serialized
         ):
             raise EvaluationError(f"{field_name} must be within the target directory")
     return tuple(paths)
