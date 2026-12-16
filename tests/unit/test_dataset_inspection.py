@@ -590,6 +590,33 @@ def test_inspection_constructors_reject_expired_weakref_proxies() -> None:
         )
 
 
+class _SpoofedClassSet(set):
+    @property
+    def __class__(self) -> type:  # type: ignore[override]
+        return list
+
+
+def test_inspection_issue_rejects_class_spoofed_unordered_ids() -> None:
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            query_ids=_SpoofedClassSet({"q-1"}),  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_rejects_class_spoofed_unordered_issues() -> None:
+    issue = DatasetInspectionIssue(code="duplicate_query_text", message="m")
+
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=_SpoofedClassSet({issue}),  # type: ignore[arg-type]
+        )
+
+
 def test_inspection_report_allows_more_relevance_ids_than_queries() -> None:
     report = DatasetInspectionReport(
         query_count=1,
