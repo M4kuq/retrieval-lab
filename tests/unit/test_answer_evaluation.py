@@ -1,4 +1,5 @@
 import math
+import re
 import sys
 from collections import UserString
 
@@ -309,6 +310,16 @@ def test_result_rejects_duplicate_query_ids() -> None:
 def test_answer_reference_rejects_invalid_query_id(value: object) -> None:
     with pytest.raises(EvaluationError, match="query_id"):
         AnswerReference(value)  # type: ignore[arg-type]
+
+
+def test_answer_reference_rejects_unencodable_query_id() -> None:
+    message = "AnswerReference.query_id contains text that cannot be encoded as UTF-8"
+    with pytest.raises(EvaluationError, match=rf"^{re.escape(message)}$"):
+        AnswerReference("\ud800bad")
+
+
+def test_answer_reference_accepts_non_ascii_query_id() -> None:
+    assert AnswerReference("質問-1").query_id == "質問-1"
 
 
 def test_answer_reference_rejects_duplicate_required_facts_after_normalization() -> (

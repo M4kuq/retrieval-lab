@@ -46,8 +46,12 @@ class AnswerReference:
         required_facts: Sequence[str] = (),
         answerable: bool = True,
     ) -> None:
-        if not isinstance(query_id, str) or not query_id.strip():
-            raise EvaluationError("AnswerReference.query_id must be non-empty")
+        require_non_empty_string(
+            query_id,
+            field_name="AnswerReference.query_id",
+            error_type=EvaluationError,
+            message="AnswerReference.query_id must be non-empty",
+        )
         if isinstance(relevant_document_ids, (str, bytes)) or not isinstance(
             relevant_document_ids, AbstractSet
         ):
