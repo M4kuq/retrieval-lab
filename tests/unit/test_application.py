@@ -1588,3 +1588,20 @@ def test_initialized_project_normalizes_path_like_strings_before_parsing(
             target=tmp_path / "project",
             files=(_ExplodingPath(),),
         )
+
+
+class _BytesPath:
+    def __fspath__(self) -> bytes:
+        return b"project"
+
+
+def test_initialized_project_rejects_a_bytes_returning_path_like(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=_BytesPath(), files=())
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_BytesPath(),),
+        )
