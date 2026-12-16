@@ -1622,3 +1622,27 @@ def test_initialized_project_rejects_strings_disguised_as_paths(
         )
     with pytest.raises(EvaluationError):
         InitializedProject(target=_DisguisedPath("project"), files=())
+
+
+def test_initialized_project_rejects_string_files_inside_the_target() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=("project/a.md",),
+        )
+
+
+def test_initialized_project_rejects_bytes_paths_inside_the_target(
+    tmp_path: Path,
+) -> None:
+    inside = os.fsencode(tmp_path / "project" / "a.md")
+
+    class _InsideBytesPath:
+        def __fspath__(self) -> bytes:
+            return inside
+
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_InsideBytesPath(),),
+        )
