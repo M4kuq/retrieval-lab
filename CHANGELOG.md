@@ -420,6 +420,14 @@ cut.
 
 ### Fixed
 
+- `ValidationResult` now validates at construction: `config` must be
+  a `RetrievalConfig`, `document_count` and `query_count` must be
+  non-negative integers (booleans rejected), and `retriever_names`
+  must be unique non-empty UTF-8-encodable strings (sequences are
+  normalized to tuples). Previously direct construction accepted
+  negative or boolean counts and duplicate or non-string retriever
+  names, and `to_json()` emitted the broken values verbatim.
+
 - `ComparisonRow` now validates at construction, mirroring the
   `MetricDelta` it is copied from by `from_delta`: `retriever` and
   `metric` must be non-empty UTF-8-encodable strings, `cutoff` must be
