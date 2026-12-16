@@ -420,6 +420,18 @@ cut.
 
 ### Fixed
 
+- `DatasetDraftStatus` now validates at construction: both counts must
+  be non-negative integers (booleans rejected) with
+  `complete_query_count + len(pending_query_ids) == query_count`,
+  pending query IDs must be unique non-empty UTF-8-encodable strings
+  (sequences are normalized to tuples), and `relevance_level`,
+  `origin`, `review_status`, and `reliability` must each be one of
+  their known values (`reliability` is checked against its allowed
+  labels only, not re-derived from the provenance fields). Previously
+  direct construction accepted inconsistent counts, duplicate or
+  surrogate pending IDs, and bogus labels, so a status could be built
+  whose `to_json()` payload fails UTF-8 encoding.
+
 - `DatasetInspectionIssue` and `DatasetInspectionReport` now validate at
   construction: the issue `code` must be one of the known inspection
   codes, `message` and every query/relevance ID must be non-empty
