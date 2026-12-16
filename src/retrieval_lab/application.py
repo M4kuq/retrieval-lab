@@ -978,10 +978,20 @@ def _validate_output_pairs(
                 type(pair), (str, bytes, bytearray, memoryview)
             ) or not issubclass(type(pair), Sequence):
                 raise EvaluationError(f"{field_name}[{index}] must be a pair")
-            items = list(cast(Sequence[object], pair))
-            if len(items) != 2:
+            iterator = iter(cast(Sequence[object], pair))
+            try:
+                first = next(iterator)
+                second = next(iterator)
+            except StopIteration:
+                raise EvaluationError(f"{field_name}[{index}] must be a pair") from None
+            validated = validate(index, first, second)
+            try:
+                next(iterator)
+            except StopIteration:
+                pass
+            else:
                 raise EvaluationError(f"{field_name}[{index}] must be a pair")
-            pairs.append(validate(index, items[0], items[1]))
+            pairs.append(validated)
     except EvaluationError:
         raise
     except Exception as exc:
