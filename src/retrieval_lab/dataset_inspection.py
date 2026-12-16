@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import unicodedata
-import weakref
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -45,10 +44,12 @@ class DatasetInspectionIssue:
         code_message = (
             f"DatasetInspectionIssue.code must be one of {sorted(_INSPECTION_CODES)}"
         )
-        if not isinstance(self.code, str):
-            raise DatasetValidationError(code_message)
         try:
+            if not isinstance(self.code, str):
+                raise DatasetValidationError(code_message)
             code = str.__str__(self.code)
+        except DatasetValidationError:
+            raise
         except Exception as exc:
             raise DatasetValidationError(code_message) from exc
         if code not in _INSPECTION_CODES:
@@ -294,11 +295,13 @@ def _normalize(value: str) -> str:
 
 
 def _require_id_tuple(values: object, *, field_name: str) -> tuple[str, ...]:
-    if isinstance(values, (str, bytes, memoryview)) or not isinstance(values, Sequence):
-        raise DatasetValidationError(
-            f"DatasetInspectionIssue.{field_name} must be a sequence of strings"
-        )
     try:
+        if isinstance(values, (str, bytes, memoryview)) or not isinstance(
+            values, Sequence
+        ):
+            raise DatasetValidationError(
+                f"DatasetInspectionIssue.{field_name} must be a sequence of strings"
+            )
         return tuple(
             require_non_empty_string(
                 value,
@@ -318,17 +321,17 @@ def _require_id_tuple(values: object, *, field_name: str) -> tuple[str, ...]:
 def _require_issues(
     values: object,
 ) -> tuple[DatasetInspectionIssue, ...]:
-    if isinstance(values, (str, bytes, memoryview)) or not isinstance(values, Sequence):
-        raise DatasetValidationError(
-            "DatasetInspectionReport.issues must be a sequence of "
-            "DatasetInspectionIssue values"
-        )
     items: list[DatasetInspectionIssue] = []
     try:
+        if isinstance(values, (str, bytes, memoryview)) or not isinstance(
+            values, Sequence
+        ):
+            raise DatasetValidationError(
+                "DatasetInspectionReport.issues must be a sequence of "
+                "DatasetInspectionIssue values"
+            )
         for index, item in enumerate(values):
-            if isinstance(item, weakref.ProxyTypes) or not isinstance(
-                item, DatasetInspectionIssue
-            ):
+            if not issubclass(type(item), DatasetInspectionIssue):
                 raise DatasetValidationError(
                     f"DatasetInspectionReport.issues[{index}] must be a "
                     "DatasetInspectionIssue instance"

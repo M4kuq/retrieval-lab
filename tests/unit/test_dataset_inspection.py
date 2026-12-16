@@ -394,6 +394,10 @@ class _UnhashableStr(str):
     __hash__ = None  # type: ignore[assignment]
 
 
+class _ListSubclass(list):
+    pass
+
+
 class _CaseInsensitiveStr(str):
     __hash__ = str.__hash__
 
@@ -539,6 +543,50 @@ def test_inspection_report_rejects_weakref_proxy_issues() -> None:
             unique_relevance_id_count=1,
             max_relevance_share=0.5,
             issues=(weakref.proxy(issue),),
+        )
+
+
+def test_inspection_report_rejects_class_spoofing_issue() -> None:
+    from unittest.mock import Mock
+
+    spoofed = Mock(spec=DatasetInspectionIssue)
+
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=(spoofed,),
+        )
+
+
+def test_inspection_constructors_reject_expired_weakref_proxies() -> None:
+    import weakref
+
+    code_holder = _CaseInsensitiveStr("duplicate_query_text")
+    ids_holder = _ListSubclass(["q-1"])
+    issues_holder = _ListSubclass(
+        [DatasetInspectionIssue(code="duplicate_query_text", message="m")]
+    )
+    code_proxy = weakref.proxy(code_holder)
+    ids_proxy = weakref.proxy(ids_holder)
+    issues_proxy = weakref.proxy(issues_holder)
+    del code_holder, ids_holder, issues_holder
+
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(code=code_proxy, message="m")  # type: ignore[arg-type]
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            query_ids=ids_proxy,  # type: ignore[arg-type]
+        )
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=issues_proxy,  # type: ignore[arg-type]
         )
 
 
