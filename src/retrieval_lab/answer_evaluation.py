@@ -10,6 +10,11 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Literal
 
+from retrieval_lab.domain._validation import (
+    require_non_empty_string,
+    require_non_negative_int,
+    require_ranged_float,
+)
 from retrieval_lab.exceptions import EvaluationError
 from retrieval_lab.generation import GenerationOutput, GenerationRequest
 
@@ -120,6 +125,76 @@ class AnswerEvaluation:
     token_usage: int | None
     estimated_cost: float | None
     failure_type: AnswerFailureType
+
+    def __post_init__(self) -> None:
+        if type(self.query_id) is not str:
+            raise EvaluationError("query_id must be a non-empty string")
+        require_non_empty_string(
+            self.query_id, field_name="query_id", error_type=EvaluationError
+        )
+        for name in ("exact_match", "token_f1", "required_fact_coverage"):
+            normalized = _validate_score(getattr(self, name), name, allow_none=True)
+            if normalized is not None:
+                object.__setattr__(self, name, normalized)
+        for name in (
+            "citation_presence",
+            "citation_validity",
+            "citation_precision",
+            "citation_recall",
+            "citation_coverage",
+        ):
+            object.__setattr__(
+                self, name, _validate_score(getattr(self, name), name, allow_none=False)
+            )
+        if type(self.empty_answer) is not bool:
+            raise EvaluationError("AnswerEvaluation.empty_answer must be a bool")
+        object.__setattr__(
+            self,
+            "latency_ms",
+            _ranged_float(
+                self.latency_ms,
+                message="latency_ms must be finite and >= 0",
+                minimum=0.0,
+            ),
+        )
+        if self.token_usage is not None:
+            if isinstance(self.token_usage, bool) or not isinstance(
+                self.token_usage, int
+            ):
+                raise EvaluationError("token_usage must be a non-negative integer")
+            try:
+                normalized_usage = int(self.token_usage)
+            except Exception as exc:
+                raise EvaluationError(
+                    "token_usage must be a non-negative integer"
+                ) from exc
+            object.__setattr__(
+                self,
+                "token_usage",
+                require_non_negative_int(
+                    normalized_usage,
+                    field_name="token_usage",
+                    error_type=EvaluationError,
+                ),
+            )
+        if self.estimated_cost is not None:
+            object.__setattr__(
+                self,
+                "estimated_cost",
+                _ranged_float(
+                    self.estimated_cost,
+                    message="estimated_cost must be a finite number >= 0",
+                    minimum=0.0,
+                ),
+            )
+        if type(self.failure_type) is not str or self.failure_type not in (
+            "success",
+            "retrieval_failure",
+            "generation_failure",
+            "citation_failure",
+            "unscored",
+        ):
+            raise EvaluationError("AnswerEvaluation.failure_type is invalid")
 
     def to_dict(self) -> dict[str, object]:
         """Return a JSON-compatible per-query evaluation record."""
@@ -387,6 +462,38 @@ def evaluate_answers(
         )
     )
     return AnswerEvaluationResult(evaluations)
+
+
+def _ranged_float(
+    value: object,
+    *,
+    message: str,
+    minimum: float,
+    maximum: float | None = None,
+) -> float:
+    try:
+        return require_ranged_float(
+            value,
+            error_type=EvaluationError,
+            message=message,
+            minimum=minimum,
+            maximum=maximum,
+        )
+    except EvaluationError:
+        raise
+    except Exception as exc:
+        raise EvaluationError(message) from exc
+
+
+def _validate_score(value: object, name: str, *, allow_none: bool) -> float | None:
+    if value is None and allow_none:
+        return None
+    return _ranged_float(
+        value,
+        message=f"{name} must be a number between 0.0 and 1.0",
+        minimum=0.0,
+        maximum=1.0,
+    )
 
 
 def _classify_failure(

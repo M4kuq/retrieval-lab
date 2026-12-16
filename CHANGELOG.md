@@ -420,6 +420,18 @@ cut.
 
 ### Fixed
 
+- `AnswerEvaluation` now validates every field at construction, like
+  the sibling `RagEvaluation` record: the query ID must be a non-empty
+  UTF-8-encodable string, the citation and correctness scores must be
+  finite numbers between 0.0 and 1.0 (`exact_match`, `token_f1`, and
+  `required_fact_coverage` still allow `None`), `latency_ms` and
+  `estimated_cost` must be finite and non-negative when present,
+  `token_usage` must be a non-negative integer when present,
+  `empty_answer` must be a bool, and `failure_type` must be one of the
+  declared failure types. Previously an invalid record was accepted
+  and only failed later — or not at all — despite `to_dict()` claiming
+  a JSON-compatible representation.
+
 - The comparison records now reject text that cannot be encoded as
   UTF-8 (such as lone surrogates) at construction instead of letting
   it fail later during serialization: `ComparabilityIssue.field` and
