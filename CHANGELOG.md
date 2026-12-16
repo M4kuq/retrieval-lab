@@ -420,6 +420,18 @@ cut.
 
 ### Fixed
 
+- `QueryEvidence` now validates at construction, mirroring the
+  `QueryEvaluation` it is flattened from: `retriever` and `query_id`
+  must be non-empty UTF-8-encodable strings, `retrieved_ids` must be
+  unique non-empty strings, metric names must be unique non-empty
+  strings with finite values, `search_latency_ms` must be finite and
+  non-negative when present, warnings must be non-empty strings, and
+  every `retrieved_ids_by_cutoff` cutoff must be a positive integer
+  with unique cutoffs and unique IDs (sequence inputs are normalized
+  to tuples). Previously direct construction accepted lone surrogates,
+  duplicate metric names (which `to_dict()` silently dropped), NaN
+  metric values, and negative or boolean cutoffs.
+
 - `DatasetDraftStatus` now validates at construction: both counts must
   be non-negative integers (booleans rejected) with
   `complete_query_count + len(pending_query_ids) == query_count`,

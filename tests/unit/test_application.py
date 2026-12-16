@@ -914,28 +914,16 @@ def test_inspection_output_omits_the_query_without_a_query_id(
     assert "query" not in inspection.to_dict()
 
 
-def test_inspection_output_rejects_non_finite_evidence_metrics(
-    tmp_path: Path,
-) -> None:
-    project = initialize_project(tmp_path / "project")
-    output = run_configured_experiment(project.target / "retrieval-lab.yaml")
-    inspection = InspectionOutput(
-        result=output.result,
-        query_id="q",
-        evidence=(
-            QueryEvidence(
-                retriever="bm25",
-                query_id="q",
-                retrieved_ids=(),
-                metrics=(("recall@1", float("nan")),),
-                search_latency_ms=None,
-                warnings=(),
-            ),
-        ),
-    )
-
-    with pytest.raises(EvaluationError, match="could not be serialized"):
-        inspection.to_json()
+def test_inspection_output_rejects_non_finite_evidence_metrics() -> None:
+    with pytest.raises(EvaluationError, match="must be finite"):
+        QueryEvidence(
+            retriever="bm25",
+            query_id="q",
+            retrieved_ids=(),
+            metrics=(("recall@1", float("nan")),),
+            search_latency_ms=None,
+            warnings=(),
+        )
 
 
 def test_reject_symlink_components_stops_at_the_filesystem_root(
@@ -980,3 +968,117 @@ def test_reject_symlink_components_rejects_a_symlink_above_the_stop(
         application_module._reject_symlink_components(
             linked / "leaf", stop=tmp_path / "unrelated"
         )
+
+
+def _valid_query_evidence(**overrides: object) -> QueryEvidence:
+    values: dict[str, object] = {
+        "retriever": "keyword",
+        "query_id": "q1",
+        "retrieved_ids": ("doc-1", "doc-2"),
+        "metrics": (("ndcg@3", 0.5), ("recall@3", 1.0)),
+        "search_latency_ms": 12.5,
+        "warnings": ("slow",),
+        "retrieved_ids_by_cutoff": ((3, ("doc-1", "doc-2")),),
+    }
+    values.update(overrides)
+    return QueryEvidence(**values)  # type: ignore[arg-type]
+
+
+def test_query_evidence_direct_construction_round_trips() -> None:
+    evidence = _valid_query_evidence()
+
+    assert evidence.to_dict() == {
+        "metrics": {"ndcg@3": 0.5, "recall@3": 1.0},
+        "query_id": "q1",
+        "retrieved_ids": ["doc-1", "doc-2"],
+        "retriever": "keyword",
+        "search_latency_ms": 12.5,
+        "warnings": ["slow"],
+        "retrieved_ids_by_cutoff": {"3": ["doc-1", "doc-2"]},
+    }
+
+
+def test_query_evidence_normalizes_sequence_inputs() -> None:
+    evidence = _valid_query_evidence(
+        retrieved_ids=["doc-1"],
+        metrics=[["ndcg@3", 1]],
+        warnings=["w"],
+        retrieved_ids_by_cutoff=[[3, ["doc-1"]]],
+    )
+
+    assert evidence.retrieved_ids == ("doc-1",)
+    assert evidence.metrics == (("ndcg@3", 1.0),)
+    assert evidence.warnings == ("w",)
+    assert evidence.retrieved_ids_by_cutoff == ((3, ("doc-1",)),)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"retriever": ""},
+        {"retriever": "\ud800bad"},
+        {"retriever": 3},
+        {"query_id": ""},
+        {"query_id": "\ud800"},
+        {"retrieved_ids": "doc-1"},
+        {"retrieved_ids": ("doc-1", "doc-1")},
+        {"retrieved_ids": ("doc-1", "")},
+        {"retrieved_ids": ("doc-1", 3)},
+        {"retrieved_ids": 3},
+        {"metrics": (("ndcg@3", float("nan")),)},
+        {"metrics": (("ndcg@3", float("inf")),)},
+        {"metrics": (("", 0.5),)},
+        {"metrics": (("ndcg@3", 0.1), ("ndcg@3", 0.9))},
+        {"metrics": (("ndcg@3", "high"),)},
+        {"metrics": ("ndcg@3",)},
+        {"metrics": ((("ndcg@3", 0.5, 0.6)),)},
+        {"metrics": "ndcg@3"},
+        {"search_latency_ms": -5.0},
+        {"search_latency_ms": float("nan")},
+        {"search_latency_ms": "fast"},
+        {"warnings": "slow"},
+        {"warnings": ("",)},
+        {"warnings": ("\ud800",)},
+        {"retrieved_ids_by_cutoff": ((-1, ("doc-1",)),)},
+        {"retrieved_ids_by_cutoff": ((True, ("doc-1",)),)},
+        {"retrieved_ids_by_cutoff": ((3, ("doc-1", "doc-1")),)},
+        {"retrieved_ids_by_cutoff": ((3, ("doc-1",)), (3, ("doc-1",)))},
+        {"retrieved_ids_by_cutoff": ((3, "doc-1"),)},
+    ],
+)
+def test_query_evidence_rejects_invalid_direct_construction(
+    overrides: dict[str, object],
+) -> None:
+    with pytest.raises(EvaluationError):
+        _valid_query_evidence(**overrides)
+
+
+class _ExplodingSequence(list):  # type: ignore[type-arg]
+    def __iter__(self):  # type: ignore[no-untyped-def]
+        raise RuntimeError("iteration failed")
+
+
+def test_query_evidence_rejects_containers_that_fail_to_iterate() -> None:
+    with pytest.raises(EvaluationError):
+        _valid_query_evidence(retrieved_ids=_ExplodingSequence(["doc-1"]))
+    with pytest.raises(EvaluationError):
+        _valid_query_evidence(metrics=_ExplodingSequence([("ndcg@3", 0.5)]))
+    with pytest.raises(EvaluationError):
+        _valid_query_evidence(search_latency_ms=10**400)
+
+
+def test_inspection_output_serialization_still_rejects_tampered_evidence(
+    tmp_path: Path,
+) -> None:
+    project = initialize_project(tmp_path / "project")
+    output = run_configured_experiment(project.target / "retrieval-lab.yaml")
+    evidence = _valid_query_evidence()
+    object.__setattr__(evidence, "metrics", (("recall@1", float("nan")),))
+    inspection = InspectionOutput(
+        result=output.result,
+        query_id="q1",
+        evidence=(evidence,),
+    )
+
+    with pytest.raises(EvaluationError, match="could not be serialized"):
+        inspection.to_json()
