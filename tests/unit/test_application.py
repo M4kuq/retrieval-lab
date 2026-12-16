@@ -1876,9 +1876,7 @@ def test_inspection_output_rejects_empty_string_and_generator_evidence() -> None
     with pytest.raises(EvaluationError):
         _valid_inspection_output(evidence="")
     with pytest.raises(EvaluationError):
-        _valid_inspection_output(
-            evidence=(item for item in [_valid_query_evidence()])
-        )
+        _valid_inspection_output(evidence=(item for item in [_valid_query_evidence()]))
 
 
 class _QueryId(str):
