@@ -612,6 +612,10 @@ class GateOutput:
 
     report: QualityGateReport
 
+    def __post_init__(self) -> None:
+        if not issubclass(type(self.report), QualityGateReport):
+            raise EvaluationError("GateOutput.report must be a QualityGateReport")
+
     def to_dict(self) -> dict[str, JSONValue]:
         """Return deterministic machine-readable gate data."""
 

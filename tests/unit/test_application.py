@@ -12,6 +12,7 @@ from retrieval_lab.application import (
     ComparisonOutput,
     ComparisonRow,
     ExperimentOutput,
+    GateOutput,
     InitializedProject,
     InspectionOutput,
     QueryEvidence,
@@ -24,6 +25,7 @@ from retrieval_lab.application import (
     validate_config_inputs,
 )
 from retrieval_lab.comparison import ComparabilityReport, MetricDelta, RunComparison
+from retrieval_lab.domain.gates import QualityGateReport
 from retrieval_lab.domain.results import (
     EvaluationResult,
     QueryEvaluation,
@@ -1941,3 +1943,33 @@ def test_comparison_output_rejects_a_broken_rows_container() -> None:
         _valid_comparison_output(rows=_ExplodingEvidence([_valid_comparison_row()]))
     with pytest.raises(EvaluationError):
         _valid_comparison_output(rows=(row for row in [_valid_comparison_row()]))
+
+
+def _valid_gate_output(**overrides: object) -> GateOutput:
+    values: dict[str, object] = {
+        "report": QualityGateReport("run-1", None, ()),
+    }
+    values.update(overrides)
+    return GateOutput(**values)  # type: ignore[arg-type]
+
+
+def test_gate_output_direct_construction_round_trips() -> None:
+    output = _valid_gate_output()
+
+    assert output.to_dict() == {
+        "command": "gate",
+        "baseline_run_id": None,
+        "candidate_run_id": "run-1",
+        "passed": True,
+        "quality_gates": [],
+    }
+    assert json.loads(output.to_json()) == output.to_dict()
+
+
+@pytest.mark.parametrize(
+    "report",
+    [object(), None, "report", 3, ()],
+)
+def test_gate_output_rejects_a_non_report_value(report: object) -> None:
+    with pytest.raises(EvaluationError):
+        _valid_gate_output(report=report)
