@@ -1155,3 +1155,16 @@ def test_query_evidence_normalizes_int_numbers_like_query_evaluation() -> None:
     # helpers, so integer inputs become floats with the same rounding.
     assert evidence.metrics == (("count", float(2**53 + 1)),)
     assert evidence.search_latency_ms == float(2**53 + 1)
+
+
+def test_query_evidence_accepts_boundary_values() -> None:
+    evidence = _valid_query_evidence(
+        metrics=(("score", -0.5),),
+        search_latency_ms=0.0,
+    )
+    assert evidence.metrics == (("score", -0.5),)
+    assert evidence.search_latency_ms == 0.0
+
+    without_latency = _valid_query_evidence(search_latency_ms=None)
+    assert without_latency.search_latency_ms is None
+    assert without_latency.to_dict()["search_latency_ms"] is None
