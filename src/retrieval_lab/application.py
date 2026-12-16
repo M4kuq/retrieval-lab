@@ -1029,7 +1029,9 @@ def _checked_input_file(value: str | os.PathLike[str], field: str) -> Path:
 def _require_output_path(value: object, *, field_name: str) -> Path:
     message = f"{field_name} must be a path"
     try:
-        if not issubclass(type(value), os.PathLike):
+        if issubclass(type(value), (str, bytes, bytearray)) or not issubclass(
+            type(value), os.PathLike
+        ):
             raise EvaluationError(message)
         raw = os.fspath(cast(os.PathLike[str], value))
         if issubclass(type(raw), bytes):

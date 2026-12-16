@@ -1605,3 +1605,20 @@ def test_initialized_project_rejects_a_bytes_returning_path_like(
             target=tmp_path / "project",
             files=(_BytesPath(),),
         )
+
+
+class _DisguisedPath(str):
+    def __fspath__(self) -> str:
+        return "/outside/file.md"
+
+
+def test_initialized_project_rejects_strings_disguised_as_paths(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files=(_DisguisedPath("project/file.md"),),
+        )
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=_DisguisedPath("project"), files=())
