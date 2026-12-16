@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -20,7 +20,11 @@ from retrieval_lab.domain._strict_json import (
     loads_strict_object as _loads_strict_object,
 )
 from retrieval_lab.domain._strict_json import reject_constant as _reject_constant
-from retrieval_lab.domain._validation import normalize_json_mapping
+from retrieval_lab.domain._validation import (
+    normalize_json_mapping,
+    require_non_empty_string,
+    require_non_negative_int,
+)
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.exceptions import DatasetValidationError
 from retrieval_lab.loaders import load_documents
@@ -28,6 +32,11 @@ from retrieval_lab.synthetic import mark_draft_reviewed
 
 _MAX_MANIFEST_BYTES = 1024 * 1024
 _MAX_DRAFT_BYTES = 64 * 1024 * 1024
+
+_RELEVANCE_LEVELS = ("document", "chunk")
+_ORIGIN_VALUES = ("unknown", "human", "synthetic", "mixed")
+_REVIEW_STATUS_VALUES = ("unreviewed", "in_review", "reviewed")
+_RELIABILITY_VALUES = ("experimental", "unverified", "reviewed")
 
 
 @dataclass(frozen=True)
@@ -41,6 +50,71 @@ class DatasetDraftStatus:
     origin: str
     review_status: str
     reliability: str
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "query_count",
+            require_non_negative_int(
+                self.query_count,
+                field_name="DatasetDraftStatus.query_count",
+                error_type=DatasetValidationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "complete_query_count",
+            require_non_negative_int(
+                self.complete_query_count,
+                field_name="DatasetDraftStatus.complete_query_count",
+                error_type=DatasetValidationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "pending_query_ids",
+            _require_pending_query_ids(self.pending_query_ids),
+        )
+        object.__setattr__(
+            self,
+            "relevance_level",
+            cast(
+                RelevanceLevel,
+                _require_choice(
+                    self.relevance_level,
+                    field_name="relevance_level",
+                    allowed=_RELEVANCE_LEVELS,
+                ),
+            ),
+        )
+        object.__setattr__(
+            self,
+            "origin",
+            _require_choice(self.origin, field_name="origin", allowed=_ORIGIN_VALUES),
+        )
+        object.__setattr__(
+            self,
+            "review_status",
+            _require_choice(
+                self.review_status,
+                field_name="review_status",
+                allowed=_REVIEW_STATUS_VALUES,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "reliability",
+            _require_choice(
+                self.reliability,
+                field_name="reliability",
+                allowed=_RELIABILITY_VALUES,
+            ),
+        )
+        if self.complete_query_count + len(self.pending_query_ids) != self.query_count:
+            raise DatasetValidationError(
+                "DatasetDraftStatus.complete_query_count + "
+                "len(pending_query_ids) must equal query_count"
+            )
 
     @classmethod
     def from_draft(cls, draft: DatasetDraft) -> DatasetDraftStatus:
@@ -83,6 +157,44 @@ class DatasetDraftStatus:
             )
             + "\n"
         )
+
+
+def _require_choice(value: object, *, field_name: str, allowed: tuple[str, ...]) -> str:
+    message = f"DatasetDraftStatus.{field_name} must be one of {sorted(allowed)}"
+    if not issubclass(type(value), str):
+        raise DatasetValidationError(message)
+    plain = str.__str__(cast(str, value))
+    if plain not in allowed:
+        raise DatasetValidationError(message)
+    return plain
+
+
+def _require_pending_query_ids(values: object) -> tuple[str, ...]:
+    message = "DatasetDraftStatus.pending_query_ids must be a sequence of strings"
+    try:
+        if issubclass(type(values), (str, bytes, memoryview)) or not issubclass(
+            type(values), Sequence
+        ):
+            raise DatasetValidationError(message)
+        result = tuple(
+            str.__str__(
+                require_non_empty_string(
+                    value,
+                    field_name=(f"DatasetDraftStatus.pending_query_ids[{index}]"),
+                    error_type=DatasetValidationError,
+                )
+            )
+            for index, value in enumerate(cast(Sequence[object], values))
+        )
+    except DatasetValidationError:
+        raise
+    except Exception as exc:
+        raise DatasetValidationError(message) from exc
+    if len(set(result)) != len(result):
+        raise DatasetValidationError(
+            "DatasetDraftStatus.pending_query_ids must not contain duplicates"
+        )
+    return result
 
 
 def load_dataset_draft(bundle: str | Path) -> DatasetDraft:
