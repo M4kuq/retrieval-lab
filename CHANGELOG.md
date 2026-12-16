@@ -420,6 +420,17 @@ cut.
 
 ### Fixed
 
+- `DatasetInspectionIssue` and `DatasetInspectionReport` now validate at
+  construction: the issue `code` must be one of the known inspection
+  codes, `message` and every query/relevance ID must be non-empty
+  UTF-8-encodable strings (ID sequences are normalized to tuples), the
+  report counts must be non-negative integers (booleans rejected),
+  `max_relevance_share` must be finite and within [0, 1], and `issues`
+  must contain only `DatasetInspectionIssue` values. Previously direct
+  construction accepted bogus codes, lone surrogates, negative or
+  boolean counts, and NaN shares, so a report could be built whose
+  `to_dict()` payload fails UTF-8 encoding or strict JSON encoding.
+
 - The demo comparison records now validate at construction, mirroring
   `SearchResult`: `DemoSearchHit` requires non-empty UTF-8-encodable
   `document_id` / `chunk_id` / `text`, a finite `score`, a positive

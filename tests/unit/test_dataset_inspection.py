@@ -1,6 +1,7 @@
 import pytest
 
 from retrieval_lab import (
+    DatasetInspectionIssue,
     DatasetInspectionReport,
     Document,
     EvaluationDataset,
@@ -279,3 +280,350 @@ def test_inspect_dataset_validates_supplied_corpus_ids() -> None:
 
     with pytest.raises(DatasetValidationError, match="missing"):
         inspect_dataset(dataset, documents=[Document("doc-1", "text")])
+
+
+def test_inspection_issue_direct_construction_round_trips_to_dict() -> None:
+    issue = DatasetInspectionIssue(
+        code="duplicate_query_text",
+        message="duplicates found",
+        query_ids=["q-1", "q-2"],  # type: ignore[arg-type]
+        relevance_ids=["doc-1"],  # type: ignore[arg-type]
+    )
+    report = DatasetInspectionReport(
+        query_count=2,
+        unique_relevance_id_count=3,
+        max_relevance_share=1,
+        issues=[issue],  # type: ignore[arg-type]
+    )
+
+    assert issue.query_ids == ("q-1", "q-2")
+    assert issue.relevance_ids == ("doc-1",)
+    assert report.issues == (issue,)
+    assert report.max_relevance_share == 1.0
+    assert report.to_dict() == {
+        "query_count": 2,
+        "unique_relevance_id_count": 3,
+        "max_relevance_share": 1.0,
+        "issues": [
+            {
+                "code": "duplicate_query_text",
+                "message": "duplicates found",
+                "query_ids": ["q-1", "q-2"],
+                "relevance_ids": ["doc-1"],
+            }
+        ],
+    }
+
+
+def test_inspection_issue_rejects_bogus_code() -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(code="bogus", message="m")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("code", [[], {}, 123, None])
+def test_inspection_issue_rejects_non_string_code(code: object) -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(code=code, message="m")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("message", ["", "   ", "\ud800bad", 123, None])
+def test_inspection_issue_rejects_invalid_message(message: object) -> None:
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message=message,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"query_ids": "q1"},
+        {"query_ids": ("\ud800bad",)},
+        {"query_ids": ("",)},
+        {"query_ids": (123,)},
+        {"query_ids": 123},
+        {"relevance_ids": "doc-1"},
+        {"relevance_ids": ("\ud800bad",)},
+        {"relevance_ids": ("  ",)},
+    ],
+)
+def test_inspection_issue_rejects_invalid_id_sequences(
+    kwargs: dict[str, object],
+) -> None:
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            **kwargs,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"query_count": -1},
+        {"query_count": True},
+        {"query_count": 1.5},
+        {"unique_relevance_id_count": -2},
+        {"unique_relevance_id_count": False},
+        {"max_relevance_share": float("nan")},
+        {"max_relevance_share": float("inf")},
+        {"max_relevance_share": -0.1},
+        {"max_relevance_share": 99.0},
+        {"max_relevance_share": True},
+        {"max_relevance_share": "0.5"},
+    ],
+)
+def test_inspection_report_rejects_invalid_fields(
+    kwargs: dict[str, object],
+) -> None:
+    base: dict[str, object] = {
+        "query_count": 1,
+        "unique_relevance_id_count": 1,
+        "max_relevance_share": 0.5,
+        "issues": (),
+    }
+    base.update(kwargs)
+
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionReport(**base)  # type: ignore[arg-type]
+
+
+class _UnhashableStr(str):
+    __hash__ = None  # type: ignore[assignment]
+
+
+class _ListSubclass(list):
+    pass
+
+
+class _CaseInsensitiveStr(str):
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        return str(self).lower() == str(other).lower()
+
+
+class _RaisingEqStr(str):
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        raise RuntimeError("boom")
+
+
+def test_inspection_issue_rejects_case_insensitive_code_subclass() -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(
+            code=_CaseInsensitiveStr("DUPLICATE_QUERY_TEXT"),  # type: ignore[arg-type]
+            message="m",
+        )
+
+
+class _SelfStrSubclass(str):
+    __hash__ = str.__hash__
+
+    def __str__(self) -> str:
+        return self
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+
+def test_inspection_issue_rejects_self_str_code_subclass() -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(
+            code=_SelfStrSubclass("bogus"),  # type: ignore[arg-type]
+            message="m",
+        )
+
+
+def test_inspection_issue_normalizes_raising_eq_code_subclass() -> None:
+    issue = DatasetInspectionIssue(
+        code=_RaisingEqStr("duplicate_query_text"),  # type: ignore[arg-type]
+        message="m",
+    )
+
+    assert issue.code == "duplicate_query_text"
+    assert type(issue.code) is str
+
+
+def test_inspection_issue_rejects_unhashable_code_subclass() -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(
+            code=_UnhashableStr("bogus"),  # type: ignore[arg-type]
+            message="m",
+        )
+
+
+def test_inspection_report_rejects_huge_range_issues_without_materializing() -> None:
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=range(10**30),  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize("issues", ["x", ("x",), (None,), 123])
+def test_inspection_report_rejects_non_issue_elements(issues: object) -> None:
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=issues,  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_issue_rejects_multidimensional_memoryview_ids() -> None:
+    view = memoryview(b"abcd").cast("B", (2, 2))
+
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            query_ids=view,  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_rejects_multidimensional_memoryview_issues() -> None:
+    view = memoryview(b"abcd").cast("B", (2, 2))
+
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=view,  # type: ignore[arg-type]
+        )
+
+
+def _malformed_unicode_array() -> object:
+    import array
+
+    values = array.array("u")
+    if values.itemsize == 2:
+        import sys
+
+        values.frombytes((0xD800).to_bytes(2, sys.byteorder))
+    else:
+        values.frombytes(b"\xff" * 4)
+    return values
+
+
+def test_inspection_issue_rejects_malformed_unicode_array_ids() -> None:
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            query_ids=_malformed_unicode_array(),  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_rejects_malformed_unicode_array_issues() -> None:
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=_malformed_unicode_array(),  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_rejects_weakref_proxy_issues() -> None:
+    import weakref
+
+    issue = DatasetInspectionIssue(code="duplicate_query_text", message="m")
+
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=(weakref.proxy(issue),),
+        )
+
+
+def test_inspection_report_rejects_class_spoofing_issue() -> None:
+    from unittest.mock import Mock
+
+    spoofed = Mock(spec=DatasetInspectionIssue)
+
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=(spoofed,),
+        )
+
+
+def test_inspection_constructors_reject_expired_weakref_proxies() -> None:
+    import weakref
+
+    code_holder = _CaseInsensitiveStr("duplicate_query_text")
+    ids_holder = _ListSubclass(["q-1"])
+    issues_holder = _ListSubclass(
+        [DatasetInspectionIssue(code="duplicate_query_text", message="m")]
+    )
+    code_proxy = weakref.proxy(code_holder)
+    ids_proxy = weakref.proxy(ids_holder)
+    issues_proxy = weakref.proxy(issues_holder)
+    del code_holder, ids_holder, issues_holder
+
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(code=code_proxy, message="m")  # type: ignore[arg-type]
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            query_ids=ids_proxy,  # type: ignore[arg-type]
+        )
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=issues_proxy,  # type: ignore[arg-type]
+        )
+
+
+class _SpoofedClassSet(set):
+    @property
+    def __class__(self) -> type:  # type: ignore[override]
+        return list
+
+
+def test_inspection_issue_rejects_class_spoofed_unordered_ids() -> None:
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            query_ids=_SpoofedClassSet({"q-1"}),  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_rejects_class_spoofed_unordered_issues() -> None:
+    issue = DatasetInspectionIssue(code="duplicate_query_text", message="m")
+
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=_SpoofedClassSet({issue}),  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_allows_more_relevance_ids_than_queries() -> None:
+    report = DatasetInspectionReport(
+        query_count=1,
+        unique_relevance_id_count=5,
+        max_relevance_share=0.0,
+        issues=(),
+    )
+
+    assert report.unique_relevance_id_count == 5
+    assert not report.has_issues

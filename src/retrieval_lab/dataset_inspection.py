@@ -6,11 +6,15 @@ import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from retrieval_lab.datasets import EvaluationDataset
 from retrieval_lab.domain import Chunk, Document
-from retrieval_lab.domain._validation import require_ranged_float
+from retrieval_lab.domain._validation import (
+    require_non_empty_string,
+    require_non_negative_int,
+    require_ranged_float,
+)
 from retrieval_lab.exceptions import DatasetValidationError
 
 DatasetInspectionCode = Literal[
@@ -18,6 +22,13 @@ DatasetInspectionCode = Literal[
     "relevance_concentration",
     "verbatim_query_in_relevant_text",
 ]
+
+
+_INSPECTION_CODES = (
+    "duplicate_query_text",
+    "relevance_concentration",
+    "verbatim_query_in_relevant_text",
+)
 
 
 @dataclass(frozen=True)
@@ -29,6 +40,41 @@ class DatasetInspectionIssue:
     query_ids: tuple[str, ...] = ()
     relevance_ids: tuple[str, ...] = ()
 
+    def __post_init__(self) -> None:
+        code_message = (
+            f"DatasetInspectionIssue.code must be one of {sorted(_INSPECTION_CODES)}"
+        )
+        try:
+            if not isinstance(self.code, str):
+                raise DatasetValidationError(code_message)
+            code = str.__str__(self.code)
+        except DatasetValidationError:
+            raise
+        except Exception as exc:
+            raise DatasetValidationError(code_message) from exc
+        if code not in _INSPECTION_CODES:
+            raise DatasetValidationError(code_message)
+        object.__setattr__(self, "code", code)
+        object.__setattr__(
+            self,
+            "message",
+            require_non_empty_string(
+                self.message,
+                field_name="DatasetInspectionIssue.message",
+                error_type=DatasetValidationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "query_ids",
+            _require_id_tuple(self.query_ids, field_name="query_ids"),
+        )
+        object.__setattr__(
+            self,
+            "relevance_ids",
+            _require_id_tuple(self.relevance_ids, field_name="relevance_ids"),
+        )
+
 
 @dataclass(frozen=True)
 class DatasetInspectionReport:
@@ -38,6 +84,45 @@ class DatasetInspectionReport:
     unique_relevance_id_count: int
     max_relevance_share: float
     issues: tuple[DatasetInspectionIssue, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "query_count",
+            require_non_negative_int(
+                self.query_count,
+                field_name="DatasetInspectionReport.query_count",
+                error_type=DatasetValidationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "unique_relevance_id_count",
+            require_non_negative_int(
+                self.unique_relevance_id_count,
+                field_name="DatasetInspectionReport.unique_relevance_id_count",
+                error_type=DatasetValidationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "max_relevance_share",
+            require_ranged_float(
+                self.max_relevance_share,
+                error_type=DatasetValidationError,
+                message=(
+                    "DatasetInspectionReport.max_relevance_share must be a "
+                    "finite number in [0, 1]"
+                ),
+                minimum=0.0,
+                maximum=1.0,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "issues",
+            _require_issues(self.issues),
+        )
 
     @property
     def has_issues(self) -> bool:
@@ -207,6 +292,59 @@ def _verbatim_issues(
 
 def _normalize(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+def _require_id_tuple(values: object, *, field_name: str) -> tuple[str, ...]:
+    try:
+        if issubclass(type(values), (str, bytes, memoryview)) or not issubclass(
+            type(values), Sequence
+        ):
+            raise DatasetValidationError(
+                f"DatasetInspectionIssue.{field_name} must be a sequence of strings"
+            )
+        return tuple(
+            require_non_empty_string(
+                value,
+                field_name=f"DatasetInspectionIssue.{field_name}[{index}]",
+                error_type=DatasetValidationError,
+            )
+            for index, value in enumerate(cast(Sequence[object], values))
+        )
+    except DatasetValidationError:
+        raise
+    except Exception as exc:
+        raise DatasetValidationError(
+            f"DatasetInspectionIssue.{field_name} must be a sequence of strings"
+        ) from exc
+
+
+def _require_issues(
+    values: object,
+) -> tuple[DatasetInspectionIssue, ...]:
+    items: list[DatasetInspectionIssue] = []
+    try:
+        if issubclass(type(values), (str, bytes, memoryview)) or not issubclass(
+            type(values), Sequence
+        ):
+            raise DatasetValidationError(
+                "DatasetInspectionReport.issues must be a sequence of "
+                "DatasetInspectionIssue values"
+            )
+        for index, item in enumerate(cast(Sequence[object], values)):
+            if not issubclass(type(item), DatasetInspectionIssue):
+                raise DatasetValidationError(
+                    f"DatasetInspectionReport.issues[{index}] must be a "
+                    "DatasetInspectionIssue instance"
+                )
+            items.append(cast(DatasetInspectionIssue, item))
+    except DatasetValidationError:
+        raise
+    except Exception as exc:
+        raise DatasetValidationError(
+            "DatasetInspectionReport.issues must be a sequence of "
+            "DatasetInspectionIssue values"
+        ) from exc
+    return tuple(items)
 
 
 def _validate_probability(value: object) -> float:
