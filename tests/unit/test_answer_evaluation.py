@@ -1,5 +1,6 @@
 import math
 import sys
+from collections import UserString
 
 import pytest
 
@@ -457,26 +458,24 @@ def test_result_rejects_non_evaluation_items() -> None:
         AnswerEvaluationResult(("not-an-evaluation",))  # type: ignore[arg-type]
 
 
-def test_result_rejects_non_finite_metrics_when_serializing() -> None:
-    evaluation = AnswerEvaluation(
-        query_id="q-1",
-        exact_match=None,
-        token_f1=None,
-        citation_presence=0.0,
-        citation_validity=0.0,
-        citation_precision=0.0,
-        citation_recall=0.0,
-        citation_coverage=0.0,
-        empty_answer=True,
-        required_fact_coverage=None,
-        latency_ms=math.inf,
-        token_usage=None,
-        estimated_cost=None,
-        failure_type="unscored",
-    )
-
+def test_answer_evaluation_rejects_non_finite_latency_at_construction() -> None:
     with pytest.raises(EvaluationError, match="finite"):
-        AnswerEvaluationResult((evaluation,)).to_dict()
+        AnswerEvaluation(
+            query_id="q-1",
+            exact_match=None,
+            token_f1=None,
+            citation_presence=0.0,
+            citation_validity=0.0,
+            citation_precision=0.0,
+            citation_recall=0.0,
+            citation_coverage=0.0,
+            empty_answer=True,
+            required_fact_coverage=None,
+            latency_ms=math.inf,
+            token_usage=None,
+            estimated_cost=None,
+            failure_type="unscored",
+        )
 
 
 def test_evaluate_answer_rejects_wrong_argument_types() -> None:
@@ -515,3 +514,222 @@ def test_exact_match_and_token_f1_reject_non_string_inputs() -> None:
         exact_match(42, "reference")  # type: ignore[arg-type]
     with pytest.raises(EvaluationError, match="reference must be a string"):
         token_f1("answer", None)  # type: ignore[arg-type]
+
+
+def _evaluation(**changes: object) -> AnswerEvaluation:
+    values: dict[str, object] = {
+        "query_id": "q-1",
+        "exact_match": 1.0,
+        "token_f1": 0.5,
+        "citation_presence": 1.0,
+        "citation_validity": 1.0,
+        "citation_precision": 0.5,
+        "citation_recall": 0.5,
+        "citation_coverage": 0.5,
+        "empty_answer": False,
+        "required_fact_coverage": 0.5,
+        "latency_ms": 20.0,
+        "token_usage": 10,
+        "estimated_cost": 0.01,
+        "failure_type": "success",
+    }
+    values.update(changes)
+    return AnswerEvaluation(**values)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("value", ["", "   ", None, 42])
+def test_answer_evaluation_rejects_invalid_query_id(value: object) -> None:
+    with pytest.raises(EvaluationError, match="query_id must be a non-empty string"):
+        _evaluation(query_id=value)
+
+
+def test_answer_evaluation_rejects_unencodable_query_id() -> None:
+    with pytest.raises(
+        EvaluationError,
+        match="query_id contains text that cannot be encoded as UTF-8",
+    ):
+        _evaluation(query_id="\ud800bad")
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "exact_match",
+        "token_f1",
+        "citation_presence",
+        "citation_validity",
+        "citation_precision",
+        "citation_recall",
+        "citation_coverage",
+        "required_fact_coverage",
+    ],
+)
+@pytest.mark.parametrize(
+    "value", [math.nan, math.inf, -math.inf, -0.1, 1.1, True, "0.5"]
+)
+def test_answer_evaluation_rejects_invalid_scores(
+    field_name: str, value: object
+) -> None:
+    with pytest.raises(
+        EvaluationError, match=rf"{field_name} must be a number between 0\.0 and 1\.0"
+    ):
+        _evaluation(**{field_name: value})
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "citation_presence",
+        "citation_validity",
+        "citation_precision",
+        "citation_recall",
+        "citation_coverage",
+    ],
+)
+def test_answer_evaluation_rejects_none_for_required_scores(
+    field_name: str,
+) -> None:
+    with pytest.raises(EvaluationError, match="must be a number between"):
+        _evaluation(**{field_name: None})
+
+
+@pytest.mark.parametrize(
+    "field_name", ["exact_match", "token_f1", "required_fact_coverage"]
+)
+def test_answer_evaluation_allows_none_for_optional_scores(
+    field_name: str,
+) -> None:
+    evaluation = _evaluation(**{field_name: None})
+
+    assert getattr(evaluation, field_name) is None
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, -1.0, True, "20"])
+def test_answer_evaluation_rejects_invalid_latency(value: object) -> None:
+    with pytest.raises(EvaluationError, match="latency_ms must be finite and"):
+        _evaluation(latency_ms=value)
+
+
+@pytest.mark.parametrize("value", [-1, True, 1.5, "10"])
+def test_answer_evaluation_rejects_invalid_token_usage(value: object) -> None:
+    with pytest.raises(EvaluationError, match="token_usage"):
+        _evaluation(token_usage=value)
+
+
+def test_answer_evaluation_allows_none_token_usage_and_cost() -> None:
+    evaluation = _evaluation(token_usage=None, estimated_cost=None)
+
+    assert evaluation.token_usage is None
+    assert evaluation.estimated_cost is None
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, -0.01, True, "0.1"])
+def test_answer_evaluation_rejects_invalid_estimated_cost(value: object) -> None:
+    with pytest.raises(EvaluationError, match="estimated_cost must be a finite number"):
+        _evaluation(estimated_cost=value)
+
+
+@pytest.mark.parametrize("value", ["bogus", "", None, 42, UserString("success")])
+def test_answer_evaluation_rejects_invalid_failure_type(value: object) -> None:
+    with pytest.raises(EvaluationError, match="failure_type is invalid"):
+        _evaluation(failure_type=value)
+
+
+def test_answer_evaluation_rejects_failure_type_str_subclass() -> None:
+    class LyingFailureType(str):
+        def __eq__(self, other: object) -> bool:
+            return True
+
+        def __hash__(self) -> int:
+            return hash("success")
+
+    with pytest.raises(EvaluationError, match="failure_type is invalid"):
+        _evaluation(failure_type=LyingFailureType("bogus"))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "success",
+        "retrieval_failure",
+        "generation_failure",
+        "citation_failure",
+        "unscored",
+    ],
+)
+def test_answer_evaluation_accepts_every_failure_type(value: str) -> None:
+    assert _evaluation(failure_type=value).failure_type == value
+
+
+@pytest.mark.parametrize("value", [1, "yes", None])
+def test_answer_evaluation_rejects_non_bool_empty_answer(value: object) -> None:
+    with pytest.raises(EvaluationError, match="empty_answer must be a bool"):
+        _evaluation(empty_answer=value)
+
+
+def test_result_rejects_non_finite_metrics_when_serializing() -> None:
+    evaluation = _evaluation()
+    object.__setattr__(evaluation, "latency_ms", math.inf)
+
+    with pytest.raises(EvaluationError, match="finite"):
+        AnswerEvaluationResult((evaluation,)).to_dict()
+
+
+def test_answer_evaluation_rejects_lying_token_usage_subclass() -> None:
+    class LyingInt(int):
+        def __int__(self) -> int:
+            return -1
+
+    with pytest.raises(EvaluationError, match="token_usage"):
+        _evaluation(token_usage=LyingInt(1))
+
+
+def test_answer_evaluation_rejects_broken_token_usage_subclass() -> None:
+    class BrokenInt(int):
+        def __int__(self) -> int:
+            raise ValueError("boom")
+
+    with pytest.raises(EvaluationError, match="token_usage"):
+        _evaluation(token_usage=BrokenInt(1))
+
+
+def test_answer_evaluation_rejects_lying_query_id_subclass() -> None:
+    class LyingString(str):
+        def strip(self, *args: object, **kwargs: object) -> str:
+            return "visible"
+
+        def __str__(self) -> str:
+            return self
+
+    with pytest.raises(EvaluationError, match="query_id must be a non-empty string"):
+        _evaluation(query_id=LyingString("   "))
+
+
+def test_answer_evaluation_rejects_broken_float_subclass() -> None:
+    class BrokenFloat(float):
+        def __float__(self) -> float:
+            raise RuntimeError("boom")
+
+    with pytest.raises(EvaluationError, match="token_f1 must be a number between"):
+        _evaluation(token_f1=BrokenFloat(0.5))
+    with pytest.raises(EvaluationError, match="latency_ms must be finite"):
+        _evaluation(latency_ms=BrokenFloat(1.0))
+
+
+def test_answer_evaluation_normalizes_lying_float_subclass() -> None:
+    class LyingFloat(float):
+        def __float__(self) -> float:
+            return 0.5
+
+    evaluation = _evaluation(token_f1=LyingFloat(math.nan))
+
+    assert type(evaluation.token_f1) is float
+    assert evaluation.token_f1 == 0.5
+
+
+def test_answer_evaluation_valid_record_serializes_as_strict_json() -> None:
+    import json
+
+    payload = _evaluation().to_dict()
+
+    assert json.loads(json.dumps(payload, allow_nan=False))["query_id"] == "q-1"
