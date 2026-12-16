@@ -420,6 +420,17 @@ cut.
 
 ### Fixed
 
+- The demo comparison records now validate at construction, mirroring
+  `SearchResult`: `DemoSearchHit` requires non-empty UTF-8-encodable
+  `document_id` / `chunk_id` / `text`, a finite `score`, a positive
+  `rank`, and normalizes `metadata` as a validated JSON mapping;
+  `DemoRetrieverView` requires a non-empty UTF-8-encodable retriever
+  name, a finite non-negative `latency_ms`, and `DemoSearchHit` results;
+  and `DemoComparison` requires a non-empty UTF-8-encodable `query`, a
+  positive `top_k`, and `DemoRetrieverView` views. Previously direct
+  construction accepted lone surrogates and unvalidated metadata, so a
+  record could be built whose `to_dict()` payload fails UTF-8 encoding.
+
 - `AnswerReference.query_id` and `GenerationRequest.query_id` / `query`
   now reject text that cannot be encoded as UTF-8 (such as lone
   surrogates) at construction through the shared

@@ -6,9 +6,16 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
+from typing import TypeVar
 
+from retrieval_lab.domain._validation import (
+    normalize_json_mapping,
+    require_finite_float,
+    require_non_empty_string,
+    require_positive_int,
+    require_ranged_float,
+)
 from retrieval_lab.domain._validation import read_clock as _read_clock
-from retrieval_lab.domain._validation import require_positive_int
 from retrieval_lab.domain.json_types import JSONValue
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
 from retrieval_lab.generation import Clock
@@ -26,6 +33,45 @@ class DemoSearchHit:
     score: float
     rank: int
     metadata: Mapping[str, JSONValue]
+
+    def __post_init__(self) -> None:
+        for field_name in ("document_id", "chunk_id", "text"):
+            object.__setattr__(
+                self,
+                field_name,
+                require_non_empty_string(
+                    getattr(self, field_name),
+                    field_name=f"DemoSearchHit.{field_name}",
+                    error_type=EvaluationError,
+                ),
+            )
+        object.__setattr__(
+            self,
+            "score",
+            require_finite_float(
+                self.score,
+                field_name="DemoSearchHit.score",
+                error_type=EvaluationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "rank",
+            require_positive_int(
+                self.rank,
+                field_name="DemoSearchHit.rank",
+                error_type=EvaluationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "metadata",
+            normalize_json_mapping(
+                self.metadata,
+                field_name="DemoSearchHit.metadata",
+                error_type=EvaluationError,
+            ),
+        )
 
     @classmethod
     def from_result(cls, result: SearchResult) -> DemoSearchHit:
@@ -65,6 +111,36 @@ class DemoRetrieverView:
     latency_ms: float
     results: tuple[DemoSearchHit, ...]
 
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "retriever",
+            require_non_empty_string(
+                self.retriever,
+                field_name="DemoRetrieverView.retriever",
+                error_type=EvaluationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "latency_ms",
+            require_ranged_float(
+                self.latency_ms,
+                error_type=EvaluationError,
+                message="DemoRetrieverView.latency_ms must be finite and >= 0",
+                minimum=0.0,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "results",
+            _require_items(
+                self.results,
+                item_type=DemoSearchHit,
+                field_name="DemoRetrieverView.results",
+            ),
+        )
+
     def to_dict(self) -> dict[str, JSONValue]:
         """Return a JSON-compatible retriever comparison view."""
 
@@ -82,6 +158,35 @@ class DemoComparison:
     query: str
     top_k: int
     views: tuple[DemoRetrieverView, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "query",
+            require_non_empty_string(
+                self.query,
+                field_name="query",
+                error_type=EvaluationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "top_k",
+            require_positive_int(
+                self.top_k,
+                field_name="top_k",
+                error_type=EvaluationError,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "views",
+            _require_items(
+                self.views,
+                item_type=DemoRetrieverView,
+                field_name="DemoComparison.views",
+            ),
+        )
 
     def to_dict(self) -> dict[str, JSONValue]:
         """Return a deterministic JSON-compatible comparison payload."""
@@ -181,6 +286,26 @@ def retrieval_metric_explanations() -> Mapping[str, str]:
             "recall": "Share of known relevant items recovered within the cutoff.",
         }
     )
+
+
+_ItemT = TypeVar("_ItemT")
+
+
+def _require_items(
+    values: object,
+    *,
+    item_type: type[_ItemT],
+    field_name: str,
+) -> tuple[_ItemT, ...]:
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+        raise EvaluationError(f"{field_name} must be a sequence of values")
+    items = tuple(values)
+    for position, item in enumerate(items):
+        if not isinstance(item, item_type):
+            raise EvaluationError(
+                f"{field_name}[{position}] must be a {item_type.__name__} instance"
+            )
+    return items
 
 
 def _require_query(value: object) -> str:
