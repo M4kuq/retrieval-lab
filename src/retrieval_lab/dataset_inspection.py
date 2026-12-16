@@ -290,14 +290,21 @@ def _require_id_tuple(values: object, *, field_name: str) -> tuple[str, ...]:
         raise DatasetValidationError(
             f"DatasetInspectionIssue.{field_name} must be a sequence of strings"
         )
-    return tuple(
-        require_non_empty_string(
-            value,
-            field_name=f"DatasetInspectionIssue.{field_name}[{index}]",
-            error_type=DatasetValidationError,
+    try:
+        return tuple(
+            require_non_empty_string(
+                value,
+                field_name=f"DatasetInspectionIssue.{field_name}[{index}]",
+                error_type=DatasetValidationError,
+            )
+            for index, value in enumerate(values)
         )
-        for index, value in enumerate(values)
-    )
+    except DatasetValidationError:
+        raise
+    except Exception as exc:
+        raise DatasetValidationError(
+            f"DatasetInspectionIssue.{field_name} must be a sequence of strings"
+        ) from exc
 
 
 def _require_issues(
@@ -309,13 +316,21 @@ def _require_issues(
             "DatasetInspectionIssue values"
         )
     items: list[DatasetInspectionIssue] = []
-    for index, item in enumerate(values):
-        if not isinstance(item, DatasetInspectionIssue):
-            raise DatasetValidationError(
-                f"DatasetInspectionReport.issues[{index}] must be a "
-                "DatasetInspectionIssue instance"
-            )
-        items.append(item)
+    try:
+        for index, item in enumerate(values):
+            if not isinstance(item, DatasetInspectionIssue):
+                raise DatasetValidationError(
+                    f"DatasetInspectionReport.issues[{index}] must be a "
+                    "DatasetInspectionIssue instance"
+                )
+            items.append(item)
+    except DatasetValidationError:
+        raise
+    except Exception as exc:
+        raise DatasetValidationError(
+            "DatasetInspectionReport.issues must be a sequence of "
+            "DatasetInspectionIssue values"
+        ) from exc
     return tuple(items)
 
 

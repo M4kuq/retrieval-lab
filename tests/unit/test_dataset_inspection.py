@@ -446,6 +446,33 @@ def test_inspection_report_rejects_multidimensional_memoryview_issues() -> None:
         )
 
 
+def _malformed_unicode_array() -> object:
+    import array
+
+    values = array.array("u")
+    values.frombytes(b"\xff" * 4)
+    return values
+
+
+def test_inspection_issue_rejects_malformed_unicode_array_ids() -> None:
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            query_ids=_malformed_unicode_array(),  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_rejects_malformed_unicode_array_issues() -> None:
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=_malformed_unicode_array(),  # type: ignore[arg-type]
+        )
+
+
 def test_inspection_report_allows_more_relevance_ids_than_queries() -> None:
     report = DatasetInspectionReport(
         query_count=1,
