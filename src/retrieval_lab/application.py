@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -1026,6 +1027,9 @@ def _checked_input_file(value: str | os.PathLike[str], field: str) -> Path:
     return path
 
 
+_WINDOWS_DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
+
+
 def _require_output_path(value: object, *, field_name: str) -> Path:
     message = f"{field_name} must be a path"
     try:
@@ -1068,11 +1072,16 @@ def _require_output_paths(
         if path == target:
             raise EvaluationError(f"{field_name} must be within the target directory")
         try:
-            path.relative_to(target)
+            relative = path.relative_to(target)
         except ValueError as exc:
             raise EvaluationError(
                 f"{field_name} must be within the target directory"
             ) from exc
+        serialized = relative.as_posix()
+        if _WINDOWS_DRIVE_PREFIX.match(serialized) or serialized.startswith(
+            ("/", "\\")
+        ):
+            raise EvaluationError(f"{field_name} must be within the target directory")
     return tuple(paths)
 
 

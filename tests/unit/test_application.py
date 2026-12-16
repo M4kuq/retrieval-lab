@@ -1646,3 +1646,21 @@ def test_initialized_project_rejects_bytes_paths_inside_the_target(
             target=tmp_path / "project",
             files=(_InsideBytesPath(),),
         )
+
+
+def test_initialized_project_rejects_a_windows_drive_in_the_relative_name() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=Path("project"),
+            files=(Path("project/C:/outside.md"),),
+        )
+
+
+def test_initialized_project_rejects_an_unordered_files_container(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(
+            target=tmp_path / "project",
+            files={tmp_path / "project" / "a.md"},
+        )
