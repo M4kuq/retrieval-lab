@@ -1389,3 +1389,29 @@ def test_validation_result_rejects_counts_beyond_the_int_str_digit_limit(
 
     with pytest.raises(EvaluationError):
         _valid_validation_result(tmp_path, document_count=10 ** (limit + 10))
+
+
+def test_validation_result_accepts_zero_counts(tmp_path: Path) -> None:
+    result = _valid_validation_result(
+        tmp_path, document_count=0, query_count=0, retriever_names=()
+    )
+
+    assert result.document_count == 0
+    assert result.query_count == 0
+    assert result.to_dict()["retrievers"] == []
+
+
+class _Count(int):
+    pass
+
+
+def test_validation_result_normalizes_int_subclass_counts(
+    tmp_path: Path,
+) -> None:
+    result = _valid_validation_result(
+        tmp_path, document_count=_Count(2), query_count=_Count(3)
+    )
+
+    assert type(result.document_count) is int
+    assert type(result.query_count) is int
+    assert (result.document_count, result.query_count) == (2, 3)
