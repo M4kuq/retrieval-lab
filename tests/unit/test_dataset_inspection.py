@@ -390,6 +390,28 @@ def test_inspection_report_rejects_invalid_fields(
         DatasetInspectionReport(**base)  # type: ignore[arg-type]
 
 
+class _UnhashableStr(str):
+    __hash__ = None  # type: ignore[assignment]
+
+
+def test_inspection_issue_rejects_unhashable_code_subclass() -> None:
+    with pytest.raises(DatasetValidationError, match="code"):
+        DatasetInspectionIssue(
+            code=_UnhashableStr("bogus"),  # type: ignore[arg-type]
+            message="m",
+        )
+
+
+def test_inspection_report_rejects_huge_range_issues_without_materializing() -> None:
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=range(10**30),  # type: ignore[arg-type]
+        )
+
+
 @pytest.mark.parametrize("issues", ["x", ("x",), (None,), 123])
 def test_inspection_report_rejects_non_issue_elements(issues: object) -> None:
     with pytest.raises(DatasetValidationError, match="issues"):

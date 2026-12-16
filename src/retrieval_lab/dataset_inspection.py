@@ -24,12 +24,10 @@ DatasetInspectionCode = Literal[
 ]
 
 
-_INSPECTION_CODES = frozenset(
-    {
-        "duplicate_query_text",
-        "relevance_concentration",
-        "verbatim_query_in_relevant_text",
-    }
+_INSPECTION_CODES = (
+    "duplicate_query_text",
+    "relevance_concentration",
+    "verbatim_query_in_relevant_text",
 )
 
 
@@ -310,14 +308,15 @@ def _require_issues(
             "DatasetInspectionReport.issues must be a sequence of "
             "DatasetInspectionIssue values"
         )
-    items = tuple(values)
-    for index, item in enumerate(items):
+    items: list[DatasetInspectionIssue] = []
+    for index, item in enumerate(values):
         if not isinstance(item, DatasetInspectionIssue):
             raise DatasetValidationError(
                 f"DatasetInspectionReport.issues[{index}] must be a "
                 "DatasetInspectionIssue instance"
             )
-    return items
+        items.append(item)
+    return tuple(items)
 
 
 def _validate_probability(value: object) -> float:
