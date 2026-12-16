@@ -1691,3 +1691,9 @@ def test_initialized_project_rejects_embedded_nul_characters() -> None:
             target=Path("project"),
             files=(Path("project/a\x00.md"),),
         )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows path semantics")
+def test_initialized_project_rejects_a_rooted_windows_relative_name() -> None:
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=Path("C:"), files=(Path("C:/outside.md"),))
