@@ -1521,8 +1521,10 @@ def test_initialized_project_rejects_parent_directory_traversal(
     with pytest.raises(EvaluationError):
         InitializedProject(
             target=tmp_path / ".." / "project",
-            files=(target / "a.md",),
+            files=(),
         )
+    with pytest.raises(EvaluationError):
+        InitializedProject(target=target, files=(target,))
 
 
 class _UnhashableMeta(type):

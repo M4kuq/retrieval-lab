@@ -1059,6 +1059,10 @@ def _require_output_paths(
     except Exception as exc:
         raise EvaluationError(message) from exc
     for path in paths:
+        if path == target:
+            raise EvaluationError(
+                f"{field_name} must be within the target directory"
+            )
         try:
             path.relative_to(target)
         except ValueError as exc:
