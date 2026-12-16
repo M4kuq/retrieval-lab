@@ -42,8 +42,7 @@ class DatasetInspectionIssue:
 
     def __post_init__(self) -> None:
         code_message = (
-            "DatasetInspectionIssue.code must be one of "
-            f"{sorted(_INSPECTION_CODES)}"
+            f"DatasetInspectionIssue.code must be one of {sorted(_INSPECTION_CODES)}"
         )
         if not isinstance(self.code, str):
             raise DatasetValidationError(code_message)
