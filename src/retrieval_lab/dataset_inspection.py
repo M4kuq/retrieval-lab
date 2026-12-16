@@ -336,7 +336,7 @@ def _require_issues(
                     f"DatasetInspectionReport.issues[{index}] must be a "
                     "DatasetInspectionIssue instance"
                 )
-            items.append(item)
+            items.append(cast(DatasetInspectionIssue, item))
     except DatasetValidationError:
         raise
     except Exception as exc:
