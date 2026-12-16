@@ -1445,6 +1445,8 @@ def test_initialized_project_direct_construction_round_trips(
         {"target": None},
         {"files": "notatuple"},
         {"files": bytearray()},
+        {"files": b""},
+        {"files": memoryview(b"")},
         {"files": None},
         {"files": ("a.md",)},
         {"files": (3,)},
