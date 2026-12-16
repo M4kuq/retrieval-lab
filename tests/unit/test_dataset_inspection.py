@@ -423,6 +423,29 @@ def test_inspection_report_rejects_non_issue_elements(issues: object) -> None:
         )
 
 
+def test_inspection_issue_rejects_multidimensional_memoryview_ids() -> None:
+    view = memoryview(b"abcd").cast("B", (2, 2))
+
+    with pytest.raises(DatasetValidationError):
+        DatasetInspectionIssue(
+            code="duplicate_query_text",
+            message="m",
+            query_ids=view,  # type: ignore[arg-type]
+        )
+
+
+def test_inspection_report_rejects_multidimensional_memoryview_issues() -> None:
+    view = memoryview(b"abcd").cast("B", (2, 2))
+
+    with pytest.raises(DatasetValidationError, match="issues"):
+        DatasetInspectionReport(
+            query_count=1,
+            unique_relevance_id_count=1,
+            max_relevance_share=0.5,
+            issues=view,  # type: ignore[arg-type]
+        )
+
+
 def test_inspection_report_allows_more_relevance_ids_than_queries() -> None:
     report = DatasetInspectionReport(
         query_count=1,

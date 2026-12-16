@@ -286,7 +286,7 @@ def _normalize(value: str) -> str:
 
 
 def _require_id_tuple(values: object, *, field_name: str) -> tuple[str, ...]:
-    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+    if isinstance(values, (str, bytes, memoryview)) or not isinstance(values, Sequence):
         raise DatasetValidationError(
             f"DatasetInspectionIssue.{field_name} must be a sequence of strings"
         )
@@ -303,7 +303,7 @@ def _require_id_tuple(values: object, *, field_name: str) -> tuple[str, ...]:
 def _require_issues(
     values: object,
 ) -> tuple[DatasetInspectionIssue, ...]:
-    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+    if isinstance(values, (str, bytes, memoryview)) or not isinstance(values, Sequence):
         raise DatasetValidationError(
             "DatasetInspectionReport.issues must be a sequence of "
             "DatasetInspectionIssue values"
