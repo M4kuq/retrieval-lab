@@ -420,6 +420,16 @@ cut.
 
 ### Fixed
 
+- The benchmark configuration examples (`examples/beir-config.yaml`,
+  `examples/msmarco-config.yaml`, and
+  `examples/natural-questions-config.yaml`) now declare a `report:`
+  block (`output_dir: reports`, `formats: [json]`), so the documented
+  `retrieval-lab run` command works on them without a `--format`
+  flag. Previously they passed `validate` but `run` failed with
+  `ConfigurationError: at least one report format is required`,
+  because only the Python API path was covered by the example tests;
+  a CLI-path regression test now covers all three configurations.
+
 - `CacheRead` now validates at construction: `status` must be a
   `CacheStatus`, `reason` must be a string or `None`, on a hit the
   `payload` must not be `None` and `reason` must be `None`, and on a

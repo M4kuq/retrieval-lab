@@ -19,6 +19,7 @@ from retrieval_lab import (
     load_natural_questions_dataset,
     load_result,
 )
+from retrieval_lab.cli.app import main
 
 
 def test_file_input_example_runs_without_network_access() -> None:
@@ -79,6 +80,31 @@ def test_natural_questions_config_example_runs_the_bundled_dataset() -> None:
     assert result.manifest["excluded_query_ids"] == ["103"]
     assert set(result.metrics) == {"keyword", "bm25"}
     assert result.metrics["keyword"] == direct.metrics["keyword"]
+
+
+@pytest.mark.parametrize(
+    "config_name",
+    ["beir-config.yaml", "msmarco-config.yaml", "natural-questions-config.yaml"],
+)
+def test_benchmark_config_examples_run_through_the_cli_without_a_format_flag(
+    config_name: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = Path(__file__).parents[2]
+    output_dir = tmp_path / "reports"
+
+    status = main(
+        [
+            "run",
+            "--config",
+            str(root / "examples" / config_name),
+            "--output-dir",
+            str(output_dir),
+        ]
+    )
+
+    assert status == 0
+    assert "Evaluation complete (result.json)" in capsys.readouterr().out
+    assert (output_dir / "result.json").exists()
 
 
 def test_readme_result_report_example_runs_without_network_access(
