@@ -420,6 +420,41 @@ cut.
 
 ### Fixed
 
+- `CacheRead` now validates at construction: `status` must be a
+  `CacheStatus`, `reason` must be a string or `None`, on a hit the
+  `payload` must not be `None` and `reason` must be `None`, and on a
+  non-hit the `payload` must be `None`. Previously direct construction
+  accepted a non-`CacheStatus` status, a payload on a miss, and a
+  reason on a hit, so a read result could be built whose fields
+  contradict its status.
+
+- `GateOutput` now validates at construction: `report` must be a
+  `QualityGateReport`. Previously direct construction accepted any
+  `report` value, so a mistyped output could fail later, when
+  `to_dict()` called the report's own `to_dict()`.
+
+- `ComparisonOutput` now validates at construction: `comparison` must
+  be a `RunComparison`, and `rows` must be a sequence of
+  `ComparisonRow` values (sequences are normalized to tuples).
+  Previously direct construction accepted a mistyped comparison or
+  non-row entries, so the output could fail later during
+  serialization.
+
+- `InspectionOutput` now validates at construction: `result` must be
+  an `EvaluationResult`, `query_id` must be a non-blank
+  UTF-8-encodable string when present, and `evidence` must be a
+  sequence of `QueryEvidence` values (sequences are normalized to
+  tuples). Previously direct construction accepted a mistyped result,
+  an empty or unencodable query ID, and non-evidence entries.
+
+- `ExperimentOutput` now validates at construction: `result` must be
+  an `EvaluationResult`, `formats` must be a sequence of supported
+  format names (`csv`, `html`, `json`; sequences are normalized to
+  tuples), and `paths` must be a sequence of `os.PathLike[str]`
+  values (normalized to a tuple of plain `Path` values). Previously
+  direct construction accepted a mistyped result, unsupported format
+  names (which `to_dict()` emitted verbatim), and non-path entries.
+
 - `InitializedProject` now validates at construction: `target` must
   be a path (`os.PathLike` values are normalized to plain `Path`),
   `files` must be a sequence of paths (normalized to a tuple of plain
