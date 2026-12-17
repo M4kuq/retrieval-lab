@@ -4,6 +4,14 @@ Retrieval Lab can evaluate a saved candidate result against a saved baseline
 without running a retriever or downloading a model. The checked-in files under
 `examples/ci/` are a small, offline schema-version 1 contract for this flow.
 
+The example configuration is gate-only. The `gate` command reads only its
+`quality_gates` section, so the `corpus.path` (`./corpus`) and
+`dataset.path` (`./dataset.jsonl`) values are placeholders that do not
+exist under `examples/ci/`. As checked in, `validate` and `run` therefore
+fail on this file with exit status `2`; replace those paths with real
+corpus and dataset locations before using the configuration with
+`validate` or `run`.
+
 ```console
 retrieval-lab gate \
   --config examples/ci/retrieval-lab.yaml \

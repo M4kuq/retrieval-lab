@@ -1,3 +1,8 @@
+# Gate-only example: the `gate` command reads only the `quality_gates`
+# section below. The `corpus.path` and `dataset.path` values are
+# placeholders and do not exist in this directory, so `validate` and
+# `run` fail on this file as checked in; replace those paths with real
+# locations before using it with `validate` or `run`.
 schema_version: 1
 corpus:
   path: ./corpus

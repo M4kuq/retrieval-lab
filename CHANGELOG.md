@@ -7,6 +7,15 @@ Versioning once the first public release is published.
 
 ## [Unreleased]
 
+### Documentation
+
+- The CI regression guide and the `examples/ci/retrieval-lab.yaml`
+  header now state that the example is gate-only: its `corpus.path` and
+  `dataset.path` values are placeholders that do not exist under
+  `examples/ci/`, so `validate` and `run` fail on the file as checked
+  in and the paths must be replaced with real locations first. The
+  `gate` command is unaffected because it reads only `quality_gates`.
+
 ### Added
 
 - `BootstrapDelta.to_dict()`: the bootstrap result returned by
