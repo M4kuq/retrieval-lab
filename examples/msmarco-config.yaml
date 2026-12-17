@@ -19,3 +19,7 @@ retrievers:
 
 evaluation:
   top_k: [1, 3, 5, 10]
+
+report:
+  output_dir: reports
+  formats: [json]
