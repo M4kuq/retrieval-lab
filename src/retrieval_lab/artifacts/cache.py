@@ -63,6 +63,19 @@ class CacheRead:
     payload: object | None = None
     reason: str | None = None
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.status, CacheStatus):
+            raise EvaluationError("CacheRead.status must be a CacheStatus")
+        if self.reason is not None and not isinstance(self.reason, str):
+            raise EvaluationError("CacheRead.reason must be a string or None")
+        if self.status is CacheStatus.HIT:
+            if self.payload is None:
+                raise EvaluationError("CacheRead.payload must not be None on a hit")
+            if self.reason is not None:
+                raise EvaluationError("CacheRead.reason must be None on a hit")
+        elif self.payload is not None:
+            raise EvaluationError("CacheRead.payload must be None on a non-hit")
+
 
 def canonical_json_bytes(value: JSONValue) -> bytes:
     """Serialize a JSON value deterministically and reject non-finite floats."""

@@ -24,6 +24,7 @@ from retrieval_lab import (
 from retrieval_lab.artifacts import cache as cache_module
 from retrieval_lab.artifacts.cache import (
     CacheCapacityError,
+    CacheRead,
     CacheStatus,
     canonical_json_bytes,
     chunk_path,
@@ -176,6 +177,62 @@ def test_chunk_artifact_round_trip_and_generated_safe_path(tmp_path: Path) -> No
     assert result.status is CacheStatus.HIT
     assert result.payload == (_chunk(),)
     assert "pickle" not in path.read_text(encoding="utf-8").lower()
+
+
+@pytest.mark.parametrize(
+    ("status", "payload", "reason"),
+    [
+        (CacheStatus.HIT, {"key": "value"}, None),
+        (CacheStatus.HIT, (), None),
+        (CacheStatus.MISS, None, None),
+        (CacheStatus.MISS, None, "artifact does not exist"),
+        (CacheStatus.CORRUPT, None, "invalid JSON"),
+        (CacheStatus.VERSION_MISMATCH, None, "unknown schema"),
+    ],
+)
+def test_cache_read_accepts_valid_outcomes(
+    status: CacheStatus, payload: object, reason: str | None
+) -> None:
+    read = CacheRead(status, payload=payload, reason=reason)
+
+    assert read.status is status
+    assert read.payload == payload
+    assert read.reason == reason
+
+
+@pytest.mark.parametrize("status", ["bogus", "hit", None, 1, object()])
+def test_cache_read_rejects_a_non_status_value(status: object) -> None:
+    with pytest.raises(EvaluationError, match=r"CacheRead\.status"):
+        CacheRead(status)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "status",
+    [CacheStatus.MISS, CacheStatus.CORRUPT, CacheStatus.VERSION_MISMATCH],
+)
+def test_cache_read_rejects_a_payload_on_a_non_hit(status: CacheStatus) -> None:
+    with pytest.raises(EvaluationError, match=r"CacheRead\.payload"):
+        CacheRead(status, payload={"key": "value"})
+
+
+def test_cache_read_rejects_a_hit_without_a_payload() -> None:
+    with pytest.raises(EvaluationError, match=r"CacheRead\.payload"):
+        CacheRead(CacheStatus.HIT)
+
+
+def test_cache_read_rejects_a_reason_on_a_hit() -> None:
+    with pytest.raises(EvaluationError, match=r"CacheRead\.reason"):
+        CacheRead(CacheStatus.HIT, payload={"key": "value"}, reason="on a hit")
+
+
+@pytest.mark.parametrize("status", [CacheStatus.HIT, CacheStatus.MISS])
+@pytest.mark.parametrize("reason", [123, object(), b"bytes"])
+def test_cache_read_rejects_a_non_string_reason(
+    status: CacheStatus, reason: object
+) -> None:
+    payload = {"key": "value"} if status is CacheStatus.HIT else None
+    with pytest.raises(EvaluationError, match=r"CacheRead\.reason"):
+        CacheRead(status, payload=payload, reason=reason)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("value", [float("nan"), object()])
