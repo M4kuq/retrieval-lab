@@ -420,6 +420,14 @@ cut.
 
 ### Fixed
 
+- Install guidance for the dense extra now uses the real distribution
+  name `retrieval-lab-sdk[dense]` in `docs/faq.md`,
+  `docs/api-minimum.md`, and the `DenseRetriever`
+  `OptionalDependencyError` message. All three previously said
+  `retrieval-lab[dense]`, which names a different PyPI project and
+  cannot resolve this package's extra; a packaging guard test now
+  rejects the wrong name in user-facing docs and sources.
+
 - The benchmark configuration examples (`examples/beir-config.yaml`,
   `examples/msmarco-config.yaml`, and
   `examples/natural-questions-config.yaml`) now declare a `report:`

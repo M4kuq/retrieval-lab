@@ -162,7 +162,7 @@ class _SentenceTransformersEmbeddingBackend:
             ):
                 raise OptionalDependencyError(
                     "Dense retrieval requires the optional dependency; install it with "
-                    "`pip install retrieval-lab[dense]`."
+                    "`pip install 'retrieval-lab-sdk[dense]'`."
                 ) from None
             raise RetrieverContractError(
                 "dense embedding backend failed while importing sentence-transformers"

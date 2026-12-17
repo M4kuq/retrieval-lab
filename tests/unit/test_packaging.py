@@ -72,6 +72,20 @@ def test_readme_install_guidance_uses_the_distribution_name() -> None:
     assert all(target == "retrieval-lab-sdk" for target in targets)
 
 
+def test_user_facing_text_uses_the_distribution_name() -> None:
+    paths = [
+        path for path in (ROOT / "docs").rglob("*.md") if path.name != "product-plan.md"
+    ]
+    paths += list((ROOT / "src").rglob("*.py"))
+    wrong_name = re.compile(r"(?<![\w.-])retrieval[-_]lab\[")
+    offenders = [
+        str(path.relative_to(ROOT))
+        for path in paths
+        if wrong_name.search(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []
+
+
 def test_readme_documents_both_chunking_strategies() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     section = readme.split("## Chunking strategies", 1)[1].split("\n## ", 1)[0]

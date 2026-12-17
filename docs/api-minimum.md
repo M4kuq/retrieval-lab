@@ -187,7 +187,7 @@ and records detailed values separately under `retriever_settings`.
 normalizes document and query vectors unless `normalize_embeddings=False` is set.
 It accepts a typed `EmbeddingBackend` for custom embedding services. The default
 sentence-transformers adapter is lazy; install it only when needed with
-`pip install retrieval-lab[dense]`.
+`pip install 'retrieval-lab-sdk[dense]'`.
 
 `HybridRetriever` combines two or more already-configured public retrievers with
 reciprocal-rank fusion (RRF). Its constructor takes a `sources` sequence of

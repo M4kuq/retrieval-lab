@@ -353,7 +353,7 @@ def test_default_adapter_is_lazy_and_missing_extra_has_an_actionable_error(
     retriever = DenseRetriever()
 
     with pytest.raises(
-        OptionalDependencyError, match=r"pip install retrieval-lab\[dense\]"
+        OptionalDependencyError, match=r"pip install 'retrieval-lab-sdk\[dense\]'"
     ):
         retriever.index([_chunk("document", "document")])
 
