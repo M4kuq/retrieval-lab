@@ -28,7 +28,7 @@ ground truth や tutorial の ranking を、そのまま本番の品質基準・
 ## Q. Dense を使うとモデルが自動でダウンロードされますか？
 
 `DenseRetriever()` の既定 backend は最初の index/search まで optional dependency の
-import とモデルロードを遅延します。Dense の実行には `retrieval-lab[dense]` とモデル
+import とモデルロードを遅延します。Dense の実行には `retrieval-lab-sdk[dense]` とモデル
 キャッシュが必要です。ネットワークを使いたくない場合は、
 `examples/dense_hybrid_comparison.py` のように決定的なローカル `EmbeddingBackend` を
 注入してください。この例の backend はモデルをダウンロードしません。
