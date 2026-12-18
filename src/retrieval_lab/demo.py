@@ -252,6 +252,11 @@ def retrieval_metric_explanations() -> Mapping[str, str]:
 
     return MappingProxyType(
         {
+            "ap": (
+                "Average precision within the cutoff, rewarding relevant "
+                "items ranked early; averaged across queries this is MAP "
+                "(mean average precision)."
+            ),
             "dcg": (
                 "Discounted cumulative gain within the cutoff: gains "
                 "2**grade - 1 discounted by log2(rank + 1), without "
@@ -264,10 +269,6 @@ def retrieval_metric_explanations() -> Mapping[str, str]:
             ),
             "f1": "Harmonic mean of precision and recall within the cutoff.",
             "hit_rate": "Whether at least one relevant item appears within the cutoff.",
-            "map": (
-                "Mean average precision across queries, rewarding relevant items "
-                "ranked early."
-            ),
             "mrr": "Mean reciprocal rank of the first relevant result.",
             "ndcg": (
                 "Normalized discounted cumulative gain, supporting graded relevance."

@@ -7,6 +7,15 @@ Versioning once the first public release is published.
 
 ## [Unreleased]
 
+### Fixed
+
+- `retrieval_metric_explanations()` now keys the average-precision
+  explanation by the canonical metric name `ap` instead of `map`, so
+  every explanation can be looked up by the metric name used in
+  evaluation results (the `ap` text notes that its cross-query mean is
+  MAP). `docs/demo.md` now lists all eleven explained metrics instead
+  of the original six.
+
 ### Documentation
 
 - The CI regression guide and the `examples/ci/retrieval-lab.yaml`

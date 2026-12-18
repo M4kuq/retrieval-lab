@@ -13,6 +13,7 @@ from retrieval_lab import (
     retrieval_metric_explanations,
 )
 from retrieval_lab.demo import DemoRetrieverView, DemoSearchHit
+from retrieval_lab.evaluation.engine import METRIC_NAMES
 from retrieval_lab.exceptions import EvaluationError, RetrieverContractError
 
 
@@ -467,12 +468,13 @@ def test_demo_comparison_accepts_non_ascii_query() -> None:
 def test_metric_explanations_cover_public_retrieval_metrics() -> None:
     explanations = retrieval_metric_explanations()
 
+    assert set(explanations) == set(METRIC_NAMES)
     assert set(explanations) == {
+        "ap",
         "dcg",
         "err",
         "f1",
         "hit_rate",
-        "map",
         "mrr",
         "ndcg",
         "precision",
@@ -480,6 +482,7 @@ def test_metric_explanations_cover_public_retrieval_metrics() -> None:
         "rbp",
         "recall",
     }
+    assert "MAP" in explanations["ap"]
     assert all(explanations.values())
     with pytest.raises(TypeError):
         explanations["new"] = "value"  # type: ignore[index]

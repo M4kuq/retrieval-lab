@@ -40,7 +40,7 @@ The returned `DemoComparison` is typed and JSON-compatible through `to_dict()`. 
 
 ## Metric explanations
 
-`retrieval_metric_explanations()` returns short descriptions for Hit Rate, Recall, Precision, MRR, nDCG, and MAP. It is intended for notebooks and presentation layers; metric computation continues to live in the evaluation engine.
+`retrieval_metric_explanations()` returns short descriptions keyed by the canonical metric names used in evaluation results (`hit_rate`, `recall`, `precision`, `mrr`, `ndcg`, `ap`, `f1`, `r_precision`, `rbp`, `err`, and `dcg`). The `ap` description notes that average precision averaged across queries is MAP (mean average precision). It is intended for notebooks and presentation layers; metric computation continues to live in the evaluation engine.
 
 ## Optional Streamlit example
 
